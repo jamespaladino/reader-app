@@ -180,15 +180,15 @@ export function StylesPage({ book }: { book?: Metadata }) {
 }
 
 // Where covers appear, each at its largest size, with the same classes as the app.
-const coverPlaces: { name: string; where: string; source: string; render: (book: Metadata, index: number) => ReactNode }[] = [
+const coverPlaces: { name: string; where: string; source: string; render: (book: Metadata) => ReactNode }[] = [
   { name: 'Library grid', where: 'Grid cards, up to 9rem wide', source: '.cover',
-    render: (book, index) => <div className="w-36"><Cover book={book} index={index} /></div> },
+    render: book => <div className="w-36"><Cover book={book} /></div> },
   { name: 'Library list', where: 'List rows and search results', source: '.list .book-cover-link',
-    render: (book, index) => <div className="list"><div className="book-cover-link"><Cover book={book} index={index} /></div></div> },
+    render: book => <div className="list"><div className="book-cover-link"><Cover book={book} /></div></div> },
   { name: 'Book page', where: 'Beside the title, up to 230px wide', source: '.detail-sidebar > .cover',
-    render: (book, index) => <div className="w-[230px]"><Cover book={book} index={index} /></div> },
+    render: book => <div className="w-[230px]"><Cover book={book} /></div> },
   { name: 'Home shelf', where: 'Currently reading on Home', source: '.home-cover',
-    render: (book, index) => <Cover book={book} index={index} className="home-cover" /> },
+    render: book => <Cover book={book} className="home-cover" /> },
 ]
 
 function Covers({ book }: { book?: Metadata }) {
@@ -212,23 +212,10 @@ function Covers({ book }: { book?: Metadata }) {
           <span className="text-muted-foreground">{place.where}</span>
         </div>
         <div className="flex flex-wrap items-end gap-8">
-          {book && <figure className="grid gap-2">{place.render(book, 0)}<figcaption className="text-xs text-muted-foreground">Image</figcaption></figure>}
-          <figure className="grid gap-2">{place.render(placeholder, 0)}<figcaption className="text-xs text-muted-foreground">Placeholder</figcaption></figure>
+          {book && <figure className="grid gap-2">{place.render(book)}<figcaption className="text-xs text-muted-foreground">Image</figcaption></figure>}
+          <figure className="grid gap-2">{place.render(placeholder)}<figcaption className="text-xs text-muted-foreground">Placeholder</figcaption></figure>
         </div>
       </div>)}
-      <div className="grid gap-4 border-t py-5">
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="font-medium">Placeholder colours</span>
-          <Badge variant="secondary" className="font-mono">.cover-0 – .cover-5</Badge>
-          <span className="text-muted-foreground">Books take these in turn</span>
-        </div>
-        <div className="flex flex-wrap gap-4">
-          {Array.from({ length: 6 }, (_, index) => <figure key={index} className="grid w-24 gap-2">
-            <Cover book={placeholder} index={index} />
-            <figcaption className="font-mono text-xs text-muted-foreground">.cover-{index}</figcaption>
-          </figure>)}
-        </div>
-      </div>
     </Card>
   </section>
 }

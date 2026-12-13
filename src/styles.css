@@ -180,14 +180,16 @@ body[data-entry-page] .mobile-bar { display: none !important; }
 .books.grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%, 220px),1fr)); gap: 1.5rem; }
 .book-item { position: relative; min-width: 0; }
 /* Covers are rounded like a card; small thumbnails in lists and search results use a smaller radius. */
-.cover { width: 100%; aspect-ratio: 2 / 3; overflow: hidden; border-radius: var(--cover-radius, 10px); position: relative; background: #405547; color: #f3ebd4; }
-.cover-1 { background: #8f4b36; color: #fff2d4; }
-.cover-2 { background: #d9bc76; color: #312a2d; }
-.cover-3 { background: #334c54; color: #f2e7cd; }
-.cover-4 { background: #e1d4b5; color: #48382b; }
-.cover-5 { background: #5d4d63; color: #f5ebdb; }
-.cover-art { position: absolute; inset: 6%; border: 1px solid currentColor; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 7%; padding: 8%; text-align: center; overflow: hidden; }
-.cover-art span { font: clamp(.88rem, 1.8vw, 1.65rem)/1.12 var(--serif); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+/* Without an image, a cover is a plain card: Card's background and outline, with the title and author in the
+   muted text colour, at the bottom left. The left padding is wider to clear the spine shading. An image covers all of it. Every cover, wherever it appears, casts the same layered shadow. */
+.cover { width: 100%; aspect-ratio: 2 / 3; overflow: hidden; border-radius: var(--cover-radius, 10px); position: relative; background: var(--card); color: var(--muted-foreground);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent),
+    0 1.1px 1.5px rgb(0 0 0 / .15), 0 2.8px 3.9px rgb(0 0 0 / .1), 0 5.8px 7.9px rgb(0 0 0 / .08), 0 12px 16.4px rgb(0 0 0 / .06), 0 33px 45px rgb(0 0 0 / .04); }
+/* Spine and page-edge shading over every cover, image or not, so a flat cover reads as a book. */
+.cover::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  background: linear-gradient(90deg, rgb(0 0 0 / .18), rgb(0 0 0 / .03) 4%, rgb(255 255 255 / .08) 5.5%, transparent 9%, transparent 96%, rgb(0 0 0 / .08)); }
+.cover-art { position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: flex-end; flex-direction: column; gap: 5%; padding: 12% 12% 12% 17%; text-align: left; overflow: hidden; }
+.cover-art span { font: clamp(.75rem, 1.2vw, 1.1rem)/1.15 var(--serif); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .cover-art small { font-size: .67rem; }
 .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .book-cover-link { display: block; border-radius: var(--cover-radius, 10px); }
@@ -425,15 +427,12 @@ body[data-entry-page] .mobile-bar { display: none !important; }
 
 /* Home */
 .home { min-height: calc(100dvh - 7.5rem); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3.5rem; text-align: center; padding-block: 2rem; }
-.home-header { display: grid; gap: .9rem; }
+.home-header { display: grid; gap: .6rem; }
 .home-subtitle { color: var(--muted-foreground); font-size: 1.05rem; }
 .home-shelf { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: clamp(1.5rem, 4vw, 3rem); list-style: none; margin: 0; padding: 0; }
 .home-book { display: block; border-radius: var(--cover-radius, 10px); transition: transform .2s ease; }
 .home-book:hover { transform: translateY(-4px); }
 .home-book:focus-visible { outline: 1px solid var(--ring); outline-offset: 6px; }
-.home-cover { width: clamp(7.5rem, 12vw, 11rem); box-shadow: 0 1px 2px rgb(0 0 0 / .25), 0 18px 40px -12px rgb(0 0 0 / .55); }
-/* Spine and page-edge shading so a flat cover reads as a book. */
-.home-cover::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1;
-  background: linear-gradient(90deg, rgb(0 0 0 / .28), rgb(0 0 0 / .05) 4%, rgb(255 255 255 / .12) 5.5%, transparent 9%, transparent 96%, rgb(0 0 0 / .12)); }
+.home-cover { width: clamp(7.5rem, 12vw, 11rem); }
 .home-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
 @media (prefers-reduced-motion: reduce) { .home-book { transition: none; } .home-book:hover { transform: none; } .book-selection, .books.list .book-item { transition: none; } }

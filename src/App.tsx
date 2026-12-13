@@ -747,7 +747,7 @@ function Workspace({ session }: { session: Session | null }) {
     // While selecting on a phone, tapping a book selects it rather than opening it.
     const open = selectMode ? (event: React.MouseEvent) => { event.preventDefault(); selectBook(item.id, false) } : undefined
     const StatusIcon = statusIcons[item.status]
-    const cover = <Cover book={item.book} index={entries.indexOf(item)} />
+    const cover = <Cover book={item.book} />
     const authors = item.book.authors.join(', ')
     const selection = <div className="book-selection" data-selected={selected.has(item.id)}>
       <SelectionCheckbox label={'Select ' + item.book.title} ids={[item.id]} selected={selected} disabled={busy} toggle={([id], extend) => selectBook(id, extend)} />

@@ -95,9 +95,9 @@ export function Insights({ entries, profile, drill }: { entries: Entry[]; profil
   const stats = useMemo(() => readingStatistics(entries, profile, { ...defaultFinishedInsightFilters, status: 'finished' }, year), [entries, profile, year])
   const showYear = (label: string, ids: string[]) => drill('Completed · ' + label, ids, { status: 'finished', year: label === 'Unknown year' ? 'unknown' : label })
 
-  // Every card sits on one 24px grid: the same gap across a row as between rows.
-  return <div className="@container grid gap-6">
-    <section className="grid grid-cols-2 gap-6 @2xl:grid-cols-3" aria-label="Reading overview">
+  // Every card sits on one 20px grid: the same gap across a row as between rows.
+  return <div className="@container grid gap-5">
+    <section className="grid grid-cols-2 gap-5 @2xl:grid-cols-3" aria-label="Reading overview">
       <Stat label="Books read" value={stats.finished} />
       <Stat label={'Read in ' + year} value={stats.finishedThisYear} />
       <Stat label="Authors" value={stats.authors.length} />
@@ -109,7 +109,7 @@ export function Insights({ entries, profile, drill }: { entries: Entry[]; profil
       </CardHeader>
       <CardContent><YearChart rows={stats.evolution} select={showYear} /></CardContent>
     </InsightCard>
-    <div className="grid gap-6 @xl:grid-cols-2">
+    <div className="grid gap-5 @xl:grid-cols-2">
       <InsightCard>
         <CardHeader>
           <CardTitle><h2 className="text-2xl">Genres</h2></CardTitle>

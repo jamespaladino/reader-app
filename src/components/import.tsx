@@ -455,7 +455,7 @@ export function ImportBooks({ entries, add, close, report, done, finished }: {
                 </li>)}
               </ul>
             </InputGroupAddon>}
-            <InputGroupTextarea id={listId} className="min-h-40 font-mono text-sm" value={source} onChange={event => setSource(event.target.value)}
+            <InputGroupTextarea id={listId} className="min-h-40 font-mono" value={source} onChange={event => setSource(event.target.value)}
               placeholder={'## Read 2026\n- The Left Hand of Darkness — Ursula K. Le Guin\n\n## To read\n- Walden — Henry David Thoreau'} />
             <InputGroupAddon align="block-end" className="border-t">
               <InputGroupButton variant="outline" size="sm" onClick={() => attachInput.current?.click()}><Paperclip /> Add files</InputGroupButton>
@@ -496,7 +496,7 @@ export function ImportBooks({ entries, add, close, report, done, finished }: {
               : book ? 'Matched' : ''
             const shown = book ?? entered
             return <Fragment key={row.id}>{index > 0 && <ItemSeparator className="my-0" />}<Item size="sm" className="px-0">
-              <ItemMedia className="w-10 shrink-0 self-start [&_.cover-art]:hidden"><Cover book={shown} index={row.id} /></ItemMedia>
+              <ItemMedia className="w-10 shrink-0 self-start [&_.cover-art]:hidden"><Cover book={shown} /></ItemMedia>
               <ItemContent className="min-w-0">
                 <ItemTitle className="wrap-anywhere">{shown.title || 'Untitled'}</ItemTitle>
                 <ItemDescription>{[shown.authors.join(', '), shown.publication_year].filter(Boolean).join(' · ') || 'No author'}</ItemDescription>
@@ -580,7 +580,7 @@ export function ImportBooks({ entries, add, close, report, done, finished }: {
                   const name = row.title || 'untitled book'
                   return <Fragment key={row.id}>{index > 0 && <ItemSeparator className="my-0" />}<Item size="sm" className="px-0">
                     <SlideIn show={showChecks} gap="row"><SelectionCheckbox label={'Select ' + name} ids={[row.id]} selected={selected} disabled={busy} toggle={toggleSelection} /></SlideIn>
-                    <ItemMedia className="w-10 shrink-0 self-start [&_.cover-art]:hidden"><Cover book={shown} index={row.id} /></ItemMedia>
+                    <ItemMedia className="w-10 shrink-0 self-start [&_.cover-art]:hidden"><Cover book={shown} /></ItemMedia>
                     <ItemContent className="min-w-0">
                       <ItemTitle className="wrap-anywhere">{shown.title || 'Untitled'}</ItemTitle>
                       <ItemDescription>{[shown.authors.join(', '), shown.publication_year].filter(Boolean).join(' · ') || 'No author'}</ItemDescription>

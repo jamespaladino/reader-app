@@ -133,7 +133,7 @@ export function SearchResults({ query, select, entries = [], fill = false }: { q
         <div role="listitem"><Item asChild size="sm" className="rounded-[7px] hover:bg-accent focus-visible:bg-accent disabled:opacity-60 disabled:hover:bg-transparent">
           <button type="button" className="search-result w-full text-left"
             onClick={() => select(result)} disabled={exists}>
-            <ItemMedia className="w-9 shrink-0 self-center"><Cover book={result.book} index={i} /></ItemMedia>
+            <ItemMedia className="w-9 shrink-0 self-center"><Cover book={result.book} /></ItemMedia>
             <ItemContent className="min-w-0">
               <ItemTitle className="wrap-anywhere">{result.book.title}</ItemTitle>
               <ItemDescription>{[result.book.authors.join(', '), result.book.publication_year].filter(Boolean).join(' · ')}</ItemDescription>

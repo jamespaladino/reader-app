@@ -1,5 +1,5 @@
 // Folio compositions built from the shadcn/ui components in ./ui.
-import { Barcode, BookOpen, Calendar, ChevronDown, ChevronLeft, ChevronRight, FileText, Hash, Search, Star, Tag, XIcon, type LucideIcon } from 'lucide-react'
+import { Barcode, Calendar, ChevronDown, ChevronLeft, ChevronRight, FileText, Hash, Search, Star, Tag, XIcon, type LucideIcon } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { Children, Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type FocusEventHandler, type ReactNode } from 'react'
 import type { Metadata } from '@/library'
@@ -305,11 +305,11 @@ export function ChoicePicker<T extends string>({ label, value, options, icons, c
 
 // A search box outside a Command: shadcn's input group, styled exactly as shadcn's CommandInput (ui/command.tsx) so
 // every search in Folio looks the same: a soft filled field, a faded search icon, and 14px text. Anything else, such as
-// a clear button, goes after the input. The viewport's maximum-scale stops iOS zooming in on 14px text.
+// a clear button, goes after the input.
 export function SearchField({ className, end, ...props }: ComponentProps<typeof InputGroupInput> & { end?: ReactNode }) {
   return <InputGroup className={cn('h-8 rounded-lg border-input/30 bg-input/30 shadow-none *:data-[slot=input-group-addon]:pl-2', className)}>
     <InputGroupAddon><Search aria-hidden="true" className="size-4 shrink-0 opacity-50" /></InputGroupAddon>
-    <InputGroupInput role="searchbox" {...props} className="text-sm" />
+    <InputGroupInput role="searchbox" {...props} />
     {end}
   </InputGroup>
 }
@@ -440,11 +440,12 @@ export function SelectionCheckbox<Id extends string | number>({ label, ids, sele
     onClick={event => { event.preventDefault(); toggle(ids, event.shiftKey) }} />
 }
 
-export function Cover({ book, index = 0, className = '' }: { book: Metadata; index?: number; className?: string }) {
+// A book's cover image. Without one, a plain card shows the title and first author in the usual text colours.
+export function Cover({ book, className = '' }: { book: Metadata; className?: string }) {
   const [failed, setFailed] = useState('')
   const url = book.cover_url && /^https?:\/\//i.test(book.cover_url) ? book.cover_url : ''
-  return <div className={'cover cover-' + (index % 6) + ' ' + className}>
-    <div className="cover-art" aria-hidden="true"><BookOpen size={20} /><span>{book.title}</span><small>{book.authors[0]}</small></div>
+  return <div className={'cover ' + className}>
+    <div className="cover-art" aria-hidden="true"><span>{book.title}</span><small>{book.authors[0]}</small></div>
     {url && failed !== url && <img src={url} alt="" loading="lazy" onError={() => setFailed(url)} />}
   </div>
 }

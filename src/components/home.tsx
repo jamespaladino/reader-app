@@ -38,7 +38,7 @@ export function Home({ entries, addBook, importLibrary }: { entries: Entry[]; ad
           <TooltipTrigger asChild>
             <a className="home-book" href={'#book/' + entry.id}
               aria-label={entry.book.title + (entry.book.authors.length ? ' by ' + entry.book.authors.join(', ') : '')}>
-              <Cover book={entry.book} index={entries.indexOf(entry)} className="home-cover" />
+              <Cover book={entry.book} className="home-cover" />
             </a>
           </TooltipTrigger>
           <TooltipContent side="bottom">
