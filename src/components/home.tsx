@@ -18,8 +18,8 @@ export function Home({ entries, addBook, importLibrary }: { entries: Entry[]; ad
     {entries.length ? <>
       <Button variant="outline" asChild><a href="#all">Browse your library</a></Button>
     </> : <>
-      <Button onClick={addBook}><Plus /> Add a book</Button>
-      <Button variant="outline" onClick={importLibrary}><ArrowDownToLine /> Import</Button>
+      <Button onClick={addBook}><Plus /> Add book</Button>
+      <Button variant="outline" onClick={importLibrary}><ArrowDownToLine /> Import books</Button>
     </>}
   </BlankState>
 

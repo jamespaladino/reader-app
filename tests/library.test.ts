@@ -13,13 +13,13 @@ function entry(title: string, status: Status, year: number | null = null): Entry
 }
 
 describe('reading-list import', () => {
-  it('preserves ambiguous section years and asks for status', () => {
+  it('preserves ambiguous section years and defaults to Read', () => {
     const rows = parseMarkdown(excerpt)
     expect(rows).toHaveLength(6)
-    expect(rows[0]).toMatchObject({ title: 'On Killing', authors: 'Lt. Col. Dave Grossman', year: '2026', status: '', section: 'Up Next / 2026' })
+    expect(rows[0]).toMatchObject({ title: 'On Killing', authors: 'Lt. Col. Dave Grossman', year: '2026', status: 'finished', section: 'Up Next / 2026' })
     expect(splitAuthors(rows[1].authors)).toEqual(['Bruder', 'Cohn', 'Olnek', 'Pollack', 'Previto', 'Zigler'])
-    expect(rows[2]).toMatchObject({ year: '2025', status: '' })
-    expect(importValues(rows[4]).reading).toMatchObject({ status: 'finished', finished_year: null, finished_at: null })
+    expect(rows[2]).toMatchObject({ year: '2025', status: 'finished' })
+    expect(importValues(rows[4]).reading).toMatchObject({ status: 'finished', finished_year: Number(localToday().slice(0, 4)), finished_at: null })
     expect(importValues({ ...rows[0], status: 'finished' }).reading).toMatchObject({ finished_year: 2026, finished_at: null })
     expect(importValues({ ...rows[0], status: 'want' }).reading.finished_year).toBeNull()
   })
@@ -34,7 +34,8 @@ describe('reading-list import', () => {
 
   it('identifies missing statuses and rejects invalid completion years only for finished books', () => {
     const [row] = parseMarkdown(excerpt)
-    expect(importIssues(row)).toEqual(['Choose a reading status.'])
+    expect(importIssues(row)).toEqual([])
+    expect(importIssues({ ...row, status: '' })).toEqual(['Choose a reading status.'])
     expect(importIssues({ ...row, status: 'finished', title: '', year: '10000' })).toEqual([
       'Enter a title.', 'Enter a completion year from 1 to 9999.',
     ])

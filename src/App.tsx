@@ -751,7 +751,7 @@ function Workspace({ session }: { session: Session | null }) {
     // While selecting on a phone, tapping a book selects it rather than opening it.
     const open = selectMode ? (event: React.MouseEvent) => { event.preventDefault(); selectBook(item.id, false) } : undefined
     const StatusIcon = statusIcons[item.status]
-    const cover = <Cover book={item.book} />
+    const cover = <Cover book={item.book} size={isGridView ? 'default' : 'sm'} />
     const authors = item.book.authors.join(', ')
     const selection = <div className="book-selection" data-selected={selected.has(item.id)}>
       <SelectionCheckbox label={'Select ' + item.book.title} ids={[item.id]} selected={selected} disabled={busy} toggle={([id], extend) => selectBook(id, extend)} />
@@ -864,6 +864,8 @@ function Workspace({ session }: { session: Session | null }) {
   const addMenuItems = <>
     <DropdownMenuItem disabled={!entries.length} onSelect={() => setDialog('highlight')}><PenLine /> Note</DropdownMenuItem>
     <DropdownMenuItem onSelect={() => setDialog('add')}><BookIcon /> Book</DropdownMenuItem>
+    <DropdownMenuSeparator />
+    <DropdownMenuItem onSelect={startImport}><ArrowDownToLine /> Import books</DropdownMenuItem>
   </>
   const libraryMenuItems = <>
     <DropdownMenuItem asChild><a href="#all" aria-current={route === 'all' ? 'page' : undefined}>All books</a></DropdownMenuItem>
@@ -1130,7 +1132,7 @@ function Workspace({ session }: { session: Session | null }) {
             description={hasFilters ? 'Try a different search or clear your filters.' : 'Add a book or bring in your reading list.'}>
             {hasFilters && <Button variant="outline" onClick={clearLibraryFilters}>Clear filters</Button>}
             {!hasFilters && <><Button onClick={() => setDialog('add')}><Plus /> Add book</Button>
-              <Button variant="outline" onClick={startImport}>Import list</Button></>}
+              <Button variant="outline" onClick={startImport}><ArrowDownToLine /> Import books</Button></>}
           </BlankState> : visibleGroups.length ? <div className="year-groups">{visibleGroups.map(({ key, label, items }) => (
             <section key={key}><h2>{label} <span className="text-base text-muted-foreground tabular-nums">{items.length}</span></h2>{grid(items)}</section>
           ))}</div> : grid(filtered)}

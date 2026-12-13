@@ -88,7 +88,9 @@ export function BookDetail({ entry, back, remove, updateReading, classifiedMetad
     const { finished_at, finished_year } = changeStatus(reading, status)
     changeReading({ status, finished_at, finished_year })
   }
-  return <div className="detail-page">
+  // The shared page layout (the same width, centring and phone inset as every page); the book page brings its own
+  // header, so it uses the class rather than Page.
+  return <div className="page detail-page">
     <div className="detail-top-bar">
       <Button variant="ghost" className="back-button" onClick={back}><ChevronLeft size={17} /> Library</Button>
       <div className="detail-title-actions">

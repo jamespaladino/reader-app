@@ -1,6 +1,6 @@
 import { exportProfile, profileMarkdown } from './insights/export'
 import type { ProfileData } from './insights/classification'
-import { blankBook, blankReading, statuses, type Entry, type Metadata, type Reading, type Status } from './library'
+import { blankBook, blankReading, localToday, statuses, type Entry, type Metadata, type Reading, type Status } from './library'
 
 export type ImportRow = { id: number; section: string; title: string; authors: string; status: Status | ''; year: string; date: string }
 
@@ -44,7 +44,10 @@ export function parseMarkdown(source: string): ImportRow[] {
     const year = yearHeading?.label.match(/\b\d{4}\b/)?.[0] ?? ''
     const statusHeading = [...trail].reverse().find(heading => headingStatus(heading.label))
     const suggested = statusHeading ? headingStatus(statusHeading.label) : ''
-    const status = year && suggested !== 'finished' ? '' : suggested
+    // A book is Read unless its heading says otherwise, so every row can be imported as it stands. A year heading
+    // under another status (such as "Up Next / 2026") is ambiguous, so that book is Read in that year too. A Read
+    // book with no year in its heading or line is finished this year, the same as marking a book Read elsewhere.
+    const status: Status = (year && suggested !== 'finished' ? '' : suggested) || 'finished'
     const date = item[1].match(/\s+\((?:read|finished) (\d{4}-\d{2}-\d{2})\)$/i)?.[1] ?? ''
     const content = item[1].replace(/\s+\((?:read|finished) \d{4}-\d{2}-\d{2}\)$/i, '')
     const dash = content.match(/\s+[-–—]\s+/)
@@ -54,7 +57,7 @@ export function parseMarkdown(source: string): ImportRow[] {
     const author = delimiter ? content.slice(delimiter.index! + delimiter[0].length) : ''
     const clean = (value: string) => value.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\*\*|__|^\*|\*$/g, '').trim()
     if (!clean(title)) continue
-    rows.push({ id: rows.length, section: trail.map(heading => heading.label).join(' / ') || 'Unheaded entries', title: clean(title), authors: clean(author), status, year: year || date.slice(0, 4), date })
+    rows.push({ id: rows.length, section: trail.map(heading => heading.label).join(' / ') || 'Unheaded entries', title: clean(title), authors: clean(author), status, year: year || date.slice(0, 4) || (status === 'finished' ? localToday().slice(0, 4) : ''), date })
   }
   return rows
 }

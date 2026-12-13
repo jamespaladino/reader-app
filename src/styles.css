@@ -165,8 +165,9 @@
 /* Every titled page is a Page (common.tsx), and this is its one layout: a side inset (none on larger screens, .75rem
    on phones), the same 2rem (32px) under the header, and one of two widths, centred: narrow for reading and forms,
    wide for grids and charts. */
-.page { --page-inset: 0rem; --page-gap: 2rem; width: 100%; max-width: 72rem; margin-inline: auto; padding-inline: var(--page-inset); }
-.page[data-width="narrow"] { max-width: 48rem; }
+/* --page-width is the page's maximum width, so bars fixed outside the page's flow can line up with it. */
+.page { --page-inset: 0rem; --page-gap: 2rem; --page-width: 72rem; width: 100%; max-width: var(--page-width); margin-inline: auto; padding-inline: var(--page-inset); }
+.page[data-width="narrow"] { --page-width: 48rem; }
 .page-heading { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: var(--page-gap, 2rem); }
 .page-heading p { margin-top: .6rem; }
 .page-heading[data-size="sm"] h1 { font-size: 1.65rem; line-height: 1.2; letter-spacing: -.01em; }
@@ -193,7 +194,7 @@ body[data-entry-page] .mobile-bar { display: none !important; }
 .cover-art small { font-size: .67rem; }
 .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .book-cover-link { display: block; border-radius: var(--cover-radius, 10px); }
-.list .book-cover-link, .search-result { --cover-radius: 6px; }
+.list .book-cover-link { --cover-radius: 6px; }
 .book-cover-link:hover .cover { filter: brightness(.94); }
 .book-text { min-width: 0; }
 .book-title { display: block; font: 1.13rem/1.21 var(--serif); font-weight: 400; overflow-wrap: anywhere; }
@@ -202,8 +203,10 @@ body[data-entry-page] .mobile-bar { display: none !important; }
 
 .stars { color: var(--gold); display: inline-flex; gap: .12rem; }
 .books.list .book-item { display: grid; grid-template-columns: 42px minmax(0,1fr) auto auto; align-items: center; gap: .85rem; border-radius: 7px; min-height: 78px; padding: .45rem .75rem .45rem 2.65rem; }
-.list .book-cover-link { width: 37px; }
-.list .book-cover-link .cover-art, .search-result .cover-art { display: none; }
+/* The small cover is the list thumbnail: the Library's list view, Import's rows and Add book's results. */
+.cover[data-size="sm"] { --cover-radius: 6px; width: 37px; }
+.cover[data-size="sm"] .cover-art { display: none; }
+.list .book-cover-link { width: fit-content; }
 .book-status { display: grid; place-items: center; }
 
 .library-selection {
@@ -264,7 +267,7 @@ body[data-entry-page] .mobile-bar { display: none !important; }
 .settings-standalone-row { width: 100%; padding: 0; }
 .settings-provider-url { width: min(15rem, 47vw); }
 .settings-actions { display: flex; flex-wrap: wrap; gap: .54rem; }
-.detail-page { max-width: 1000px; container: detail / inline-size; }
+.detail-page { container: detail / inline-size; }
 .back-button { margin: 0 0 1.35rem -.55rem; }
 .detail-layout {
   --detail-section-gap: 2.5rem;
@@ -381,7 +384,7 @@ body[data-entry-page] .mobile-bar { display: none !important; }
   .mobile-bar a, .mobile-bar button { padding-inline: 0; font-size: .6875rem; }
   .books.grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .books.list .book-item { grid-template-columns: 36px minmax(0,1fr) auto auto; gap: .1rem .5rem; min-height: 76px; }
-  .list .book-cover-link { width: 34px; }
+  .cover[data-size="sm"] { width: 34px; }
   .list .stars svg { width: 10px; }
   .form-grid { gap: .65rem; }
   .group-heading { align-items: start; flex-direction: column; }

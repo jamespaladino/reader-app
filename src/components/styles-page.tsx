@@ -184,7 +184,7 @@ const coverPlaces: { name: string; where: string; source: string; render: (book:
   { name: 'Library grid', where: 'Grid cards, up to 9rem wide', source: '.cover',
     render: book => <div className="w-36"><Cover book={book} /></div> },
   { name: 'Library list', where: 'List rows and search results', source: '.list .book-cover-link',
-    render: book => <div className="list"><div className="book-cover-link"><Cover book={book} /></div></div> },
+    render: book => <Cover book={book} size="sm" /> },
   { name: 'Book page', where: 'Beside the title, up to 230px wide', source: '.detail-sidebar > .cover',
     render: book => <div className="w-[230px]"><Cover book={book} /></div> },
   { name: 'Home shelf', where: 'Currently reading on Home', source: '.home-cover',

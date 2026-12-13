@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { Children, Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type FocusEventHandler, type ReactNode } from 'react'
 import type { Metadata } from '@/library'
 import { cn } from '@/lib/utils'
+import { Skeleton } from '@/components/ui/skeleton'
 import {
   AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
@@ -273,9 +274,10 @@ export function ListRow({ media, title, description, value, end, destructive, bu
 // while it's chosen, such as Read's completion dates. With `icons`, each option shows its icon before its name, in
 // the button and in the rows.
 // `trigger` replaces the full-width button, such as the book page's status tile; the popover then takes its own width.
-export function ChoicePicker<T extends string>({ label, value, options, icons, change, details, trigger }: {
+// `align` lines the popover up with the trigger's start (the default) or end, such as a button at the end of a row.
+export function ChoicePicker<T extends string>({ label, value, options, icons, change, details, trigger, align = 'start' }: {
   label: string; value: T; options: Record<T, string>; icons?: Partial<Record<T, LucideIcon>>; change: (value: T) => void
-  details?: Partial<Record<T, ReactNode>>; trigger?: ReactNode
+  details?: Partial<Record<T, ReactNode>>; trigger?: ReactNode; align?: 'start' | 'end'
 }) {
   const id = useId()
   const Chosen: LucideIcon | undefined = icons?.[value]
@@ -286,7 +288,7 @@ export function ChoicePicker<T extends string>({ label, value, options, icons, c
         <ChevronDown className="text-muted-foreground" aria-hidden="true" />
       </Button>}
     </PopoverTrigger>
-    <PopoverContent align="start" className={cn('p-1', trigger ? 'w-[min(20rem,calc(100vw-2rem))]' : 'w-(--radix-popover-trigger-width)')}>
+    <PopoverContent align={align} className={cn('p-1', trigger ? 'w-[min(20rem,calc(100vw-2rem))]' : 'w-(--radix-popover-trigger-width)')}>
       <RadioGroup aria-label={label} value={value} onValueChange={next => change(next as T)} className="gap-0">
         {(Object.entries(options) as [T, string][]).map(([option, text]) => {
           const Icon: LucideIcon | undefined = icons?.[option]
@@ -441,12 +443,22 @@ export function SelectionCheckbox<Id extends string | number>({ label, ids, sele
 }
 
 // A book's cover image. Without one, a plain card shows the title and first author in the usual text colours.
-export function Cover({ book, className = '' }: { book: Metadata; className?: string }) {
+// A book's cover. While its image loads, a skeleton holds the space and the image fades in once
+// it's ready; an image already in the browser's cache shows at once. A book with no image, or
+// one that fails to load, shows its title and author. The small size is the thumbnail used in lists, such as the
+// Library's list view, Import's rows and Add book's results: 6px corners and no title or author.
+export function Cover({ book, size = 'default', className = '' }: { book: Metadata; size?: 'default' | 'sm'; className?: string }) {
   const [failed, setFailed] = useState('')
+  const [loaded, setLoaded] = useState('')
   const url = book.cover_url && /^https?:\/\//i.test(book.cover_url) ? book.cover_url : ''
-  return <div className={'cover ' + className}>
-    <div className="cover-art" aria-hidden="true"><span>{book.title}</span><small>{book.authors[0]}</small></div>
-    {url && failed !== url && <img src={url} alt="" loading="lazy" onError={() => setFailed(url)} />}
+  const image = url && failed !== url
+  const ready = loaded === url
+  return <div data-size={size} className={'cover ' + className}>
+    {image ? !ready && <Skeleton className="absolute inset-0 rounded-none" />
+      : <div className="cover-art" aria-hidden="true"><span>{book.title}</span><small>{book.authors[0]}</small></div>}
+    {image && <img src={url} alt="" loading="lazy" className={cn('transition-opacity duration-300', ready ? 'opacity-100' : 'opacity-0')}
+      ref={img => { if (img?.complete && img.naturalWidth) setLoaded(url) }}
+      onLoad={() => setLoaded(url)} onError={() => setFailed(url)} />}
   </div>
 }
 

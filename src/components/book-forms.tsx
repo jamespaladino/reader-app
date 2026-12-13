@@ -115,8 +115,10 @@ export function SearchResults({ query, select, entries = [], fill = false }: { q
     return () => { clearTimeout(timer); controller.abort() }
   }, [query, attempt])
   // Every state shares one fixed-height area so the dialog doesn't change size while searching.
-  // `fill` takes the remaining height of a fixed-height dialog; otherwise a fixed 320px.
-  const area = 'search-area my-3 ' + (fill ? 'min-h-0 flex-1' : 'h-80')
+  // `fill` takes the rest of a dialog or drawer: it runs down over the body's 24px bottom padding to the footer's
+  // edge, so the list scrolls right up to it rather than stopping short; its own bottom padding keeps the last row
+  // clear of the edge. Otherwise a fixed 320px.
+  const area = 'search-area mt-3 ' + (fill ? '-mb-6 min-h-0 flex-1 pb-3' : 'mb-3 h-80')
   const blank = (media: ReactNode, title: string, description: string, extra?: { role?: 'status' | 'alert'; action?: ReactNode }) =>
     <BlankState role={extra?.role} className={area + (fill ? ' min-h-0' : ' flex-none')}
       title={title} description={description} icon={media}>{extra?.action}</BlankState>
@@ -133,10 +135,10 @@ export function SearchResults({ query, select, entries = [], fill = false }: { q
         <div role="listitem"><Item asChild size="sm" className="rounded-[7px] hover:bg-accent focus-visible:bg-accent disabled:opacity-60 disabled:hover:bg-transparent">
           <button type="button" className="search-result w-full text-left"
             onClick={() => select(result)} disabled={exists}>
-            <ItemMedia className="w-9 shrink-0 self-center"><Cover book={result.book} /></ItemMedia>
+            <ItemMedia className="shrink-0 self-center"><Cover book={result.book} size="sm" /></ItemMedia>
             <ItemContent className="min-w-0">
               <ItemTitle className="wrap-anywhere">{result.book.title}</ItemTitle>
-              <ItemDescription>{[result.book.authors.join(', '), result.book.publication_year].filter(Boolean).join(' · ')}</ItemDescription>
+              <ItemDescription>{result.book.authors.join(', ')}</ItemDescription>
             </ItemContent>
             {exists && <ItemActions><Badge variant="secondary">In library</Badge></ItemActions>}
           </button>

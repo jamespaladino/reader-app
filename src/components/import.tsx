@@ -1,11 +1,11 @@
 // Import library: a full-page flow in four steps (add books, review, confirm, import).
 // The page stays mounted while an import runs, so leaving it doesn't stop the job.
-import { CalendarCheck, Check, CircleAlert, Command as CommandIcon, Info, CircleCheck, FileText, Library, Paperclip, Pen, RotateCw, Search, X } from 'lucide-react'
+import { CalendarCheck, Check, ChevronDown, CircleAlert, Command as CommandIcon, Info, CircleCheck, FileText, Library, Paperclip, Pen, RotateCw, Search, X } from 'lucide-react'
 import { Fragment, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { duplicate, statuses, type Entry, type Metadata, type Reading, type Status } from '../library'
+import { duplicate, localToday, statuses, type Entry, type Metadata, type Reading, type Status } from '../library'
 import { importIssues, importValues, parseMarkdown, type ImportRow } from '../markdown'
 import { bookDetails, matchBookMetadata, type Result } from '../open-library'
-import { errorMessage, SearchResults } from './book-forms'
+import { Completion, errorMessage, SearchResults } from './book-forms'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Button } from '@/components/ui/button'
@@ -17,8 +17,8 @@ import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGr
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { Cover, FormField, Modal, Page, SearchField, SelectionCheckbox, usePhone } from './common'
-import { Command, CommandEmpty, CommandInput } from '@/components/ui/command'
+import { ChoicePicker, Cover, FormField, Modal, Page, SearchField, SelectionCheckbox, usePhone } from './common'
+import { Command } from '@/components/ui/command'
 import { CommandPalette, CommandResults, CommandRow, CommandSection } from './command'
 import { statusIcons } from './status-icons'
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemSeparator, ItemTitle } from '@/components/ui/item'
@@ -78,17 +78,40 @@ async function fileText(file: File) {
   } finally { await task.destroy() }
 }
 
+// A row's status set the way the Library sets one: choosing Read with no completion year fills in this year.
+function withStatus(row: ImportRow, status: Status): ImportRow {
+  return status === 'finished' && !row.year ? { ...row, status, year: localToday().slice(0, 4), date: '' } : { ...row, status }
+}
+
+// A Review row's status: the book page's status picker, with the completion year or date under Read. It shows as a
+// small outline button with the status's icon, and turns red when the row can't be imported as it stands.
+function RowStatus({ row, name, invalid, disabled, change }: {
+  row: ImportRow; name: string; invalid: boolean; disabled: boolean; change: (update: Partial<ImportRow>) => void
+}) {
+  const status: Status = row.status || 'finished'
+  const Icon = statusIcons[status]
+  const reading: Reading = { status, rating: null, started_at: null, finished_year: Number(row.year) || null, finished_at: row.date || null }
+  return <ChoicePicker label={'Status for ' + name} value={status} options={statuses} icons={statusIcons} align="end"
+    change={next => change(withStatus(row, next))}
+    trigger={<Button variant="outline" size="sm" disabled={disabled} aria-invalid={invalid || undefined} aria-label={'Status for ' + name + ': ' + statuses[status]}>
+      <Icon aria-hidden="true" />{statuses[status]}<ChevronDown className="text-muted-foreground" aria-hidden="true" />
+    </Button>}
+    details={{ finished: <Completion reading={reading} change={update => change({
+      ...('finished_year' in update && { year: update.finished_year ? String(update.finished_year) : '' }),
+      ...('finished_at' in update && { date: update.finished_at ?? '' }),
+    })} /> }} />
+}
+
 function Stepper({ current, complete = false }: { current: Step; complete?: boolean }) {
   // Once the import has finished every step shows as done.
   const index = complete ? steps.length : steps.findIndex(step => step.id === current)
-  // On phones each step takes an equal share of the width with its label below its number, and a line runs from the
-  // previous number to this one, stopping 4px short of each.
-  return <ol className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm max-md:flex-nowrap max-md:items-start max-md:gap-x-0 max-md:text-xs" aria-label="Import steps">
+  // At every size each step takes an equal share of the width, up to 32rem in all, with its label below its number,
+  // and a line runs from the previous number to this one, stopping 4px short of each.
+  return <ol className="flex max-w-lg items-start text-xs" aria-label="Import steps">
     {steps.map((step, i) => <Fragment key={step.id}>
-      {i > 0 && <li aria-hidden="true" className="h-px w-6 bg-border sm:w-10 max-md:hidden" />}
-      <li className={'relative flex items-center gap-2 max-md:flex-1 max-md:basis-0 max-md:flex-col max-md:gap-1 max-md:text-center ' + (i === index ? 'font-medium text-foreground' : 'text-muted-foreground')}
+      <li className={'relative flex flex-1 basis-0 flex-col items-center gap-1 text-center ' + (i === index ? 'font-medium text-foreground' : 'text-muted-foreground')}
         aria-current={i === index ? 'step' : undefined}>
-        {i > 0 && <span aria-hidden="true" className="absolute top-3 right-[calc(50%+16px)] left-[calc(-50%+16px)] hidden h-px bg-border max-md:block" />}
+        {i > 0 && <span aria-hidden="true" className="absolute top-3 right-[calc(50%+16px)] left-[calc(-50%+16px)] h-px bg-border" />}
         <span className={'grid size-6 place-items-center rounded-full border text-xs tabular-nums ' +
           (i < index ? 'border-primary bg-primary text-primary-foreground' : i === index ? 'border-primary text-foreground' : '')}>
           {i < index ? <Check className="size-3.5" /> : i + 1}
@@ -260,7 +283,7 @@ export function ImportBooks({ entries, add, close, report, done, finished }: {
   // Bulk actions for the selected rows, the same as the Library's: a status, or a completion year for those marked Read.
   function setSelectedStatus(status: Status) {
     const ids = new Set(selectedRows.map(row => row.id))
-    setRows(current => current.map(row => ids.has(row.id) ? { ...row, status } : row))
+    setRows(current => current.map(row => ids.has(row.id) ? withStatus(row, status) : row))
   }
 
   function setSelectedYear(year: string) {
@@ -386,6 +409,13 @@ export function ImportBooks({ entries, add, close, report, done, finished }: {
   // Matching the whole list takes over the screen. Fetching the details for one chosen match doesn't, so the list
   // stays where it was scrolled. Only whole-list runs mark their progress `canPause`.
   const matchingAll = !!progress?.canPause
+  // When the match list appears (after matching, or a retry), the books needing attention move to the top. The order
+  // is fixed then, so a book you match while working through them stays where it is rather than jumping down the list.
+  const matchListShown = step === 'match' && !matchingAll
+  const [attentionFirst, setAttentionFirst] = useState<{ shown: boolean; ids: Set<number> }>({ shown: false, ids: new Set() })
+  if (attentionFirst.shown !== matchListShown) setAttentionFirst({ shown: matchListShown,
+    ids: matchListShown ? new Set(candidates.filter(row => review[row.id] && !review[row.id].book).map(row => row.id)) : attentionFirst.ids })
+  const matchOrder = [...candidates.filter(row => attentionFirst.ids.has(row.id)), ...candidates.filter(row => !attentionFirst.ids.has(row.id))]
   // For the Match step's summary: books Open Library matched, and checked books it couldn't.
   const matchedRows = candidates.filter(row => review[row.id]?.book).length
   const needsReview = candidates.filter(row => review[row.id] && !review[row.id].book).length
@@ -485,7 +515,7 @@ export function ImportBooks({ entries, add, close, report, done, finished }: {
         <div>
         <div className="import-bulk border-b"><h2 className="text-sm font-medium">Books <span className="font-normal text-muted-foreground tabular-nums">({candidates.length})</span></h2></div>
         <ItemGroup className="gap-0 has-data-[size=sm]:gap-0">
-          {candidates.map((row, index) => {
+          {matchOrder.map((row, index) => {
             const outcome = review[row.id]
             const entered = importValues(row).book
             const findMatch = () => { setSelection(row); setQuery([row.title, entered.authors[0]].filter(Boolean).join(' ')) }
@@ -496,7 +526,7 @@ export function ImportBooks({ entries, add, close, report, done, finished }: {
               : book ? 'Matched' : ''
             const shown = book ?? entered
             return <Fragment key={row.id}>{index > 0 && <ItemSeparator className="my-0" />}<Item size="sm" className="px-0">
-              <ItemMedia className="w-10 shrink-0 self-start [&_.cover-art]:hidden"><Cover book={shown} /></ItemMedia>
+              <ItemMedia className="shrink-0 self-start"><Cover book={shown} size="sm" /></ItemMedia>
               <ItemContent className="min-w-0">
                 <ItemTitle className="wrap-anywhere">{shown.title || 'Untitled'}</ItemTitle>
                 <ItemDescription>{shown.authors.join(', ') || 'No author'}</ItemDescription>
@@ -529,10 +559,9 @@ export function ImportBooks({ entries, add, close, report, done, finished }: {
           </Button>
           {bulkActionsOpen && <CommandPalette open onOpenChange={open => { if (!open) setBulkActionsOpen(false) }}
             title="Import actions" description="Choose an action for the selected books.">
-            <Command label="Search import actions">
-              <CommandInput placeholder="Search actions…" autoFocus />
-              <CommandResults>
-                <CommandEmpty>No matching actions</CommandEmpty>
+            {/* No search field: the root takes focus, so the arrow keys still move through the actions. */}
+            <Command label="Import actions" tabIndex={0} className="outline-none">
+              <CommandResults className="pt-1">
                 <CommandSection heading="Status">
                   {(Object.entries(statuses) as [Status, string][]).map(([value, label]) => {
                     const Icon = statusIcons[value]
@@ -571,8 +600,8 @@ export function ImportBooks({ entries, add, close, report, done, finished }: {
             return <section key={section}>
               {section !== 'Unheaded entries' && <div className="group-heading"><div className="import-group-title"><SlideIn show={showChecks} gap="heading"><SelectionCheckbox label={'Select section ' + section} ids={group.filter(row => !saved.includes(row.id)).map(row => row.id)} selected={selected} disabled={busy} toggle={toggleSelection} /></SlideIn><h3 className="text-sm font-medium">{section}</h3></div><NativeSelect aria-label={'Status for section ' + section} disabled={busy} value={common} onChange={e => {
                 const status = e.target.value as Status | ''
-                setRows(current => current.map(row => row.section === section && !saved.includes(row.id) && !duplicateIds.has(row.id) ? { ...row, status } : row))
-              }}><NativeSelectOption value="">Status</NativeSelectOption>{Object.entries(statuses).map(([key, label]) => <NativeSelectOption value={key} key={key}>{label}</NativeSelectOption>)}</NativeSelect></div>}
+                setRows(current => current.map(row => row.section === section && !saved.includes(row.id) && !duplicateIds.has(row.id) ? (status ? withStatus(row, status) : { ...row, status }) : row))
+              }}><NativeSelectOption value="" disabled>Status</NativeSelectOption>{Object.entries(statuses).map(([key, label]) => <NativeSelectOption value={key} key={key}>{label}</NativeSelectOption>)}</NativeSelect></div>}
               <ItemGroup className="gap-0 has-data-[size=sm]:gap-0">
                 {group.map((row, index) => {
                   const rowIssues = issues.get(row.id) ?? []
@@ -580,24 +609,13 @@ export function ImportBooks({ entries, add, close, report, done, finished }: {
                   const name = row.title || 'untitled book'
                   return <Fragment key={row.id}>{index > 0 && <ItemSeparator className="my-0" />}<Item size="sm" className="px-0">
                     <SlideIn show={showChecks} gap="row"><SelectionCheckbox label={'Select ' + name} ids={[row.id]} selected={selected} disabled={busy} toggle={toggleSelection} /></SlideIn>
-                    <ItemMedia className="w-10 shrink-0 self-start [&_.cover-art]:hidden"><Cover book={shown} /></ItemMedia>
+                    <ItemMedia className="shrink-0 self-start"><Cover book={shown} size="sm" /></ItemMedia>
                     <ItemContent className="min-w-0">
                       <ItemTitle className="wrap-anywhere">{shown.title || 'Untitled'}</ItemTitle>
                       <ItemDescription>{shown.authors.join(', ') || 'No author'}</ItemDescription>
                     </ItemContent>
-                    <ItemActions className="flex-wrap justify-end max-md:flex-col-reverse max-md:items-end">
-                      <>
-                        {/* The year sits to the left of the status, so the status doesn't move when it appears; on phones
-                          it sits below the status instead. */}
-                        {row.status === 'finished' && <Input className="h-7 w-20" aria-label={'Completion year for ' + name} placeholder="Year"
-                          aria-invalid={rowIssues.includes('Enter a completion year from 1 to 9999.')} type="number" min="1" max="9999" value={row.year} disabled={busy}
-                          onChange={e => patch(row.id, { year: e.target.value, date: '' })} />}
-                        <NativeSelect size="sm" aria-label={'Status for ' + name} value={row.status} disabled={busy}
-                          onChange={e => patch(row.id, { status: e.target.value as Status | '' })}>
-                          <NativeSelectOption value="">Status</NativeSelectOption>
-                          {Object.entries(statuses).map(([key, label]) => <NativeSelectOption value={key} key={key}>{label}</NativeSelectOption>)}
-                        </NativeSelect>
-                      </>
+                    <ItemActions>
+                      <RowStatus row={row} name={name} invalid={rowIssues.some(issue => issue !== 'Enter a title.')} disabled={busy} change={update => patch(row.id, update)} />
                     </ItemActions>
                   </Item></Fragment>
                 })}
@@ -663,8 +681,8 @@ export function ImportBooks({ entries, add, close, report, done, finished }: {
 
     {/* On larger screens the buttons sit in a bar fixed to the bottom of the main area, beside the sidebar, lined up
       with the page's content. */}
-    {actions && <div className="fixed right-0 bottom-0 left-(--content-offset) z-10 hidden border-t bg-background/95 backdrop-blur md:block">
-      <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 px-[clamp(1.65rem,4vw,4.4rem)] py-3 box-content">
+    {actions && <div className="fixed right-0 bottom-0 left-(--content-offset) z-10 hidden border-t bg-background/95 px-[clamp(1.65rem,4vw,4.4rem)] backdrop-blur md:block">
+      <div className="mx-auto flex max-w-(--page-width) flex-wrap items-center justify-between gap-2 py-3">
         {actions}
       </div>
     </div>}
