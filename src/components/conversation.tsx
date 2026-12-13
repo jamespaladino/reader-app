@@ -28,7 +28,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { BlankState, FormField, Modal, useHeight, usePhone, usePhonePage } from './common'
+import { BlankState, FormField, Modal, PageLoader, useHeight, usePhone, usePhonePage } from './common'
 import { EntryDialog, PhotoInput, type PhotoSource } from './capture'
 import { Conversation, ConversationContent, ConversationScrollButton } from './ai-elements/conversation'
 import { Message, MessageAction, MessageActions, MessageContent, MessageResponse } from './ai-elements/message'
@@ -385,7 +385,7 @@ export function ConversationView({ notebook, book, close, changed }: {
     {/* The drawer turns off text selection for dragging; Folio's drawers don't drag, and the thread's text is for keeping. */}
     <ConversationContent data-selectable-thread="" className={cn('min-h-full gap-6 select-text', pageRoot ? 'px-[18px] pt-4' : 'px-[26px] pt-2')} style={{ paddingBottom: composerHeight + space }}>
       {loadError && <p role="alert" className="text-sm text-destructive">{loadError}</p>}
-      {!loaded && !loadError && <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner /> Opening…</p>}
+      {!loaded && !loadError && <PageLoader label="Opening conversation…" className="flex-1" />}
       {loaded && !shown.length && !answering && !passages.length && <BlankState className="flex-1" icon={<MessageCircle />}
         title={'Ask about ' + book.book.title} description="Without a passage, answers come from the model's general knowledge of the book." />}
       {listed.map(message => message.role === 'user'

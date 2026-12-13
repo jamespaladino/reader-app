@@ -94,8 +94,10 @@ function useRoute() {
   return route
 }
 
-function Theme({ value }: { value: Preferences['theme'] }) {
+// `remember` keeps the account's theme on this device, so index.html can paint the next start in it before Folio loads.
+function Theme({ value, remember = false }: { value: Preferences['theme']; remember?: boolean }) {
   useEffect(() => {
+    if (remember) localStorage.setItem('folio-theme', value)
     const scheme = matchMedia('(prefers-color-scheme: dark)')
     const apply = () => {
       const dark = value === 'dark' || (value === 'system' && scheme.matches)
@@ -105,7 +107,7 @@ function Theme({ value }: { value: Preferences['theme'] }) {
     apply()
     scheme.addEventListener('change', apply)
     return () => scheme.removeEventListener('change', apply)
-  }, [value])
+  }, [value, remember])
   return null
 }
 
@@ -157,9 +159,15 @@ export function App() {
     }).catch(error => { setAuthError(errorMessage(error)); setSession(null) })
     return () => data.subscription.unsubscribe()
   }, [])
-  if (session === undefined) return <main className="initial" role="status">Opening your library…</main>
+  if (session === undefined) return <StartupLoader />
   if (supabase && !session) return <>{authError && <Alert variant="destructive" className="auth-error"><AlertDescription>{authError}</AlertDescription></Alert>}<Auth /></>
   return <Workspace key={session?.user.id ?? 'demo'} session={session} />
+}
+
+// The one loader from opening Folio until the library is ready: checking the session, then loading the library,
+// show the same screen in the same place, so it reads as a single step.
+function StartupLoader() {
+  return <main className="initial"><PageLoader label="Loading library…" /></main>
 }
 
 function Brand() {
@@ -871,8 +879,10 @@ function Workspace({ session }: { session: Session | null }) {
       </DropdownMenuItem>
     })}
   </>
+  // Until the account's preferences arrive, keep the theme index.html painted from this device's last visit.
+  if (loading) return <StartupLoader />
   return <LibraryContext.Provider value={entries}><TooltipProvider><SidebarProvider className="workspace" open={!collapsed} onOpenChange={setSidebarOpen}>
-    <Theme value={theme} />
+    <Theme value={theme} remember />
     <Sidebar collapsible="icon">
       <SidebarHeader className="flex-row items-center justify-between gap-2 pt-5 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:pt-3">
         <Brand />
@@ -970,7 +980,7 @@ function Workspace({ session }: { session: Session | null }) {
       <div id="entry-page-root" />
       {error && <Alert variant="destructive" className="mb-4"><AlertDescription>{error}</AlertDescription>
         <AlertAction><Button variant="ghost" size="sm" onClick={() => setError('')}>Dismiss</Button></AlertAction></Alert>}
-      {loading ? <PageLoader label="Loading library…" /> : loadError ? <BlankState role="alert" title="Couldn't load your library" description={loadError}>
+      {loadError ? <BlankState role="alert" title="Couldn't load your library" description={loadError}>
           <Button variant="outline" onClick={() => void initialize()}>Retry</Button>
         </BlankState> :
         isImport ? null :
