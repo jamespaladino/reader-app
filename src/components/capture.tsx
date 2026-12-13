@@ -16,7 +16,7 @@ import { Progress } from '@/components/ui/progress'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { CommandPalette, CommandResults, CommandRow } from './command'
-import { Cover, FormSheet, Modal, useHeight, usePhone, usePhonePage } from './common'
+import { Cover, FormSheet, Modal, usePhone } from './common'
 import { cn } from '@/lib/utils'
 import { BookOpen, ChevronDown, File, ScanText, XIcon } from 'lucide-react'
 
@@ -74,10 +74,8 @@ export function EntryDialog({ notebook, entries, chooseBook = false, initialBook
   const reading = progress !== null
   const locked = busy || opening
 
-  // On phones the form is a page in the main content rather than a drawer, with its button bar floating above it.
+  // On phones the form is a drawer from the bottom, with its button bar pinned along the drawer's bottom.
   const phone = usePhone()
-  const { root: pageRoot, visible } = usePhonePage(close)
-  const [barRef, barHeight] = useHeight(128)
 
   // A photo is read on the device and its text added to the end of the passage; the photo itself isn't kept.
   async function openPhoto({ file, method }: PhotoSource) {
@@ -208,10 +206,10 @@ export function EntryDialog({ notebook, entries, chooseBook = false, initialBook
       {detailButton('chapter', BookOpen, chapter.trim() ? 'Chapter ' + chapter.trim() : 'Chapter')}
     </div>
   </div>
-  // The text fills the form without a border; on phones the button bar floats above the keyboard.
+  // The text fills the form without a border; on phones the button bar is the drawer's footer instead.
   const writing = 'min-h-[40dvh] flex-1 resize-none rounded-none border-0 bg-transparent px-0 py-1 text-base shadow-none focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent md:text-base'
   const form = <>
-    <form id={formId} style={pageRoot ? { paddingBottom: barHeight + 16 } : undefined}
+    <form id={formId}
       className={cn('flex flex-1 flex-col gap-4 rounded-lg', dragging && 'outline-2 outline-offset-4 outline-primary outline-dashed')}
       onSubmit={event => void submit(event)}
       onDragOver={event => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDragging(true) } }}
@@ -240,13 +238,11 @@ export function EntryDialog({ notebook, entries, chooseBook = false, initialBook
         </div>}
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      {pageRoot ? <div ref={barRef} className="fixed inset-x-0 z-10 border-t bg-background/95 px-4 pt-3 backdrop-blur"
-        style={{ bottom: visible?.below ?? 0, paddingBottom: visible?.below ? 12 : 'max(12px, env(safe-area-inset-bottom))' }}>{bar}</div>
-        : bar}
+      {!phone && bar}
     </form>
     {detailEditor}
   </>
-  return <FormSheet page={{ root: pageRoot, visible }} title={title} description={description} close={close} busy={busy} action={save}>
+  return <FormSheet phoneDrawer footer={phone && bar} title={title} description={description} close={close} busy={busy} action={save}>
     {form}
   </FormSheet>
 }

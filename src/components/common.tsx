@@ -211,9 +211,9 @@ export function PhoneDrawer({ open, close, title, description, className, childr
 // back, for a later step), the title, and the main action. On larger screens it's a drawer from the right, with Cancel
 // (or Back) and the main action in its footer. `page` is the caller's usePhonePage, which also gives it the visible area.
 // With `phoneDrawer`, on phones it's a PhoneDrawer in place of a page (no `page` needed): the same top bar, with the
-// content scrolling below it.
-export function FormSheet({ page, phoneDrawer = false, title, description, hideTitle = false, search, close, back, busy = false, action, children }: {
-  page?: ReturnType<typeof usePhonePage>; phoneDrawer?: boolean; title: string; description?: string
+// content scrolling below it and `footer`, if any, pinned along the bottom (above the keyboard while typing).
+export function FormSheet({ page, phoneDrawer = false, footer, title, description, hideTitle = false, search, close, back, busy = false, action, children }: {
+  page?: ReturnType<typeof usePhonePage>; phoneDrawer?: boolean; footer?: ReactNode; title: string; description?: string
   // The content names itself, such as a chosen book, so the title is for screen readers only.
   hideTitle?: boolean
   // A search field for a step that starts by searching. On phones it takes the top bar in place of the title, with
@@ -239,6 +239,7 @@ export function FormSheet({ page, phoneDrawer = false, title, description, hideT
       {description && <p className="-mt-2 text-center text-sm text-muted-foreground">{description}</p>}
       {children}
     </div>
+    {footer && <div className="shrink-0 border-t px-4 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">{footer}</div>}
   </PhoneDrawer>
   const bar = 'sticky top-0 z-10 -mx-4 -mt-[max(1.65rem,env(safe-area-inset-top))] border-b bg-background px-4 pt-[max(.5rem,env(safe-area-inset-top))] pb-2'
   if (page?.root) return createPortal(<section className="flex min-h-[calc(100dvh-7rem)] flex-col gap-4" aria-labelledby={titleId}>
