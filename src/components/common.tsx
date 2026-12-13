@@ -192,12 +192,21 @@ export function Page({ title, description, media, actions, width = 'wide', size 
 // the bottom bar, stays above the keyboard, and closes by dragging it down (it shows no handle) or tapping above it.
 // shadcn's bottom drawer keeps a 6rem top margin and an 80vh cap for a short drawer; both are lifted so this one
 // starts 2.5rem below the status bar. The title is for screen readers; the content shows its own.
+// Its search field, if it has one, is focused only once the drawer has finished sliding up, so the keyboard follows
+// it. Focused any earlier, the field sits below the screen's edge mid-slide, and iOS scrolls the page underneath up to
+// show it and leaves it there. Until then the drawer itself holds focus.
 export function PhoneDrawer({ open, close, title, description, className, children }: {
   open: boolean; close: () => void; title: string; description?: string; className?: string; children: ReactNode
 }) {
   const visible = useVisibleArea(open)
-  return <Drawer open={open} onOpenChange={next => { if (!next) close() }} repositionInputs={false}>
-    <DrawerContent {...(!description && { 'aria-describedby': undefined })}
+  const content = useRef<HTMLDivElement>(null)
+  const focusSearch = (opened: boolean) => {
+    if (!opened) return
+    content.current?.querySelector<HTMLElement>('[data-slot=command-input], [role=searchbox]')?.focus({ preventScroll: true })
+  }
+  return <Drawer open={open} onOpenChange={next => { if (!next) close() }} repositionInputs={false} onAnimationEnd={focusSearch}>
+    <DrawerContent ref={content} {...(!description && { 'aria-describedby': undefined })}
+      onOpenAutoFocus={event => { event.preventDefault(); (event.currentTarget as HTMLElement).focus({ preventScroll: true }) }}
       style={{ top: `calc(${visible?.top ?? 0}px + env(safe-area-inset-top) + 2.5rem)`, bottom: visible?.below ?? 0 }}
       className={cn('mt-0! max-h-none! [&>div:first-child]:hidden', className)}>
       <DrawerTitle className="sr-only">{title}</DrawerTitle>

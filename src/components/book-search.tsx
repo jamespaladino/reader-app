@@ -88,7 +88,7 @@ export default function BookSearch({ entries, recent, classifications, store, lo
 
   // The palette around it is App's, so it stays open (and doesn't animate in again) while this loads.
   return <Command label="Search library" shouldFilter={false} loop vimBindings={false}>
-      <CommandInput placeholder="Search books and notes…" value={query} onValueChange={setQuery} autoFocus />
+      <CommandInput placeholder="Search books and notes…" value={query} onValueChange={setQuery} />
       <CommandResults label="Library search results" fixed>
         {pending ? <CommandMessage role="status"><Spinner />Searching…</CommandMessage> : <>
           {!notebookPending && !reply?.failed && <CommandEmpty className="flex flex-1 items-center justify-center">{entries.length ? 'No matches found.' : 'Your library is empty.'}</CommandEmpty>}
