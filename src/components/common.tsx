@@ -253,7 +253,7 @@ export function ListRow({ media, title, description, value, end, destructive, bu
   const body = <>
     {media}
     <ItemContent className="min-w-0">
-      <ItemTitle className="text-base font-normal">{title}</ItemTitle>
+      <ItemTitle className="font-normal">{title}</ItemTitle>
       {description && <ItemDescription className="truncate">{description}</ItemDescription>}
     </ItemContent>
     {(value || end || button) && <ItemActions>

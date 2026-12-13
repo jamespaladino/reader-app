@@ -499,7 +499,7 @@ export function ImportBooks({ entries, add, close, report, done, finished }: {
               <ItemMedia className="w-10 shrink-0 self-start [&_.cover-art]:hidden"><Cover book={shown} /></ItemMedia>
               <ItemContent className="min-w-0">
                 <ItemTitle className="wrap-anywhere">{shown.title || 'Untitled'}</ItemTitle>
-                <ItemDescription>{[shown.authors.join(', '), shown.publication_year].filter(Boolean).join(' · ') || 'No author'}</ItemDescription>
+                <ItemDescription>{shown.authors.join(', ') || 'No author'}</ItemDescription>
               </ItemContent>
               <ItemActions className="flex-wrap justify-end">
                 {state && <span role="img" aria-label={state} title={state} className="flex size-8 items-center justify-center">
@@ -583,7 +583,7 @@ export function ImportBooks({ entries, add, close, report, done, finished }: {
                     <ItemMedia className="w-10 shrink-0 self-start [&_.cover-art]:hidden"><Cover book={shown} /></ItemMedia>
                     <ItemContent className="min-w-0">
                       <ItemTitle className="wrap-anywhere">{shown.title || 'Untitled'}</ItemTitle>
-                      <ItemDescription>{[shown.authors.join(', '), shown.publication_year].filter(Boolean).join(' · ') || 'No author'}</ItemDescription>
+                      <ItemDescription>{shown.authors.join(', ') || 'No author'}</ItemDescription>
                     </ItemContent>
                     <ItemActions className="flex-wrap justify-end max-md:flex-col-reverse max-md:items-end">
                       <>

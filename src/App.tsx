@@ -395,13 +395,9 @@ function Workspace({ session }: { session: Session | null }) {
   // where it opened from, or to the profile page when the app opened on Settings.
   const phone = usePhone()
   const phoneSettings = route === 'settings' && phone
-  const lastRoute = useRef<string>(undefined)
-  const settingsHasBack = useRef(false)
-  useEffect(() => {
-    if (route === 'settings' && lastRoute.current !== 'settings') settingsHasBack.current = lastRoute.current !== undefined
-    lastRoute.current = route
-  }, [route])
-  const closeSettings = () => { if (settingsHasBack.current) history.back(); else window.location.hash = 'profile' }
+  // Settings opens from Profile on phones, so closing it always goes there, wherever Settings was reached from.
+  // (Going back in history instead could land on a page Settings had opened, such as Import, and loop.)
+  const closeSettings = () => { window.location.hash = 'profile' }
   const isLibrary = route !== 'settings' && !isProfile && !isInsights && !isHome && !isNotebook && !isImport && route !== 'styles'
   const view = libraryStatusViews.find(item => item.page === route)
   const previousRoute = useRef(route)
@@ -1143,7 +1139,7 @@ function Workspace({ session }: { session: Session | null }) {
       {importing && !loading && <div hidden={!isImport} className="contents">
         <ImportBooks entries={entries} add={add} report={setImportStatus}
           finished={(imported, failed) => setPastImports(importHistory.add({ at: new Date().toISOString(), imported, failed }))}
-          close={() => { setImportStatus(null); setImporting(false); window.location.hash = importReturn.current }}
+          close={() => { setImportStatus(null); setImporting(false); location.replace('#' + importReturn.current) }}
           done={() => { setImportStatus(null); setImporting(false); window.location.hash = 'all' }} />
       </div>}
     </div>
