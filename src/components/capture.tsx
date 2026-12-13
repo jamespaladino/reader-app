@@ -15,8 +15,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Progress } from '@/components/ui/progress'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
-import { CommandPalette, CommandResults, CommandRow } from './command'
-import { Cover, FormSheet, Modal, usePhone } from './common'
+import { CommandResults, CommandRow } from './command'
+import { Cover, FormSheet, Modal, useHeight, usePhone, usePhonePage } from './common'
 import { cn } from '@/lib/utils'
 import { BookOpen, ChevronDown, File, ScanText, XIcon } from 'lucide-react'
 
@@ -74,8 +74,10 @@ export function EntryDialog({ notebook, entries, chooseBook = false, initialBook
   const reading = progress !== null
   const locked = busy || opening
 
-  // On phones the form is a drawer from the bottom, with its button bar pinned along the drawer's bottom.
+  // On phones the form is a page in the main content rather than a drawer, with its button bar floating above it.
   const phone = usePhone()
+  const { root: pageRoot, visible } = usePhonePage(close)
+  const [barRef, barHeight] = useHeight(128)
 
   // A photo is read on the device and its text added to the end of the passage; the photo itself isn't kept.
   async function openPhoto({ file, method }: PhotoSource) {
@@ -206,10 +208,10 @@ export function EntryDialog({ notebook, entries, chooseBook = false, initialBook
       {detailButton('chapter', BookOpen, chapter.trim() ? 'Chapter ' + chapter.trim() : 'Chapter')}
     </div>
   </div>
-  // The text fills the form without a border; on phones the button bar is the drawer's footer instead.
+  // The text fills the form without a border; on phones the button bar floats above the keyboard.
   const writing = 'min-h-[40dvh] flex-1 resize-none rounded-none border-0 bg-transparent px-0 py-1 text-base shadow-none focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent md:text-base'
   const form = <>
-    <form id={formId}
+    <form id={formId} style={pageRoot ? { paddingBottom: barHeight + 16 } : undefined}
       className={cn('flex flex-1 flex-col gap-4 rounded-lg', dragging && 'outline-2 outline-offset-4 outline-primary outline-dashed')}
       onSubmit={event => void submit(event)}
       onDragOver={event => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDragging(true) } }}
@@ -238,11 +240,13 @@ export function EntryDialog({ notebook, entries, chooseBook = false, initialBook
         </div>}
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      {!phone && bar}
+      {pageRoot ? <div ref={barRef} className="fixed inset-x-0 z-10 border-t bg-background/95 px-4 pt-3 backdrop-blur"
+        style={{ bottom: visible?.below ?? 0, paddingBottom: visible?.below ? 12 : 'max(12px, env(safe-area-inset-bottom))' }}>{bar}</div>
+        : bar}
     </form>
     {detailEditor}
   </>
-  return <FormSheet phoneDrawer footer={phone && bar} title={title} description={description} close={close} busy={busy} action={save}>
+  return <FormSheet page={{ root: pageRoot, visible }} title={title} description={description} close={close} busy={busy} action={save}>
     {form}
   </FormSheet>
 }
@@ -251,39 +255,35 @@ function BookPicker({ entries, value, disabled, change }: { entries: Entry[]; va
   const [open, setOpen] = useState(false)
   const entry = entries.find(item => item.id === value)
   // No visible label: the cover and title say what it is; screen readers hear "Book".
-  const phone = usePhone()
-  const trigger = <Button variant="outline" onClick={phone ? () => setOpen(true) : undefined} aria-label={'Book: ' + (entry?.book.title ?? 'choose a book')} disabled={disabled} className="h-auto min-h-20 w-full justify-start gap-3 rounded-xl px-3 py-2 text-left">
-      <span className="w-10 shrink-0" aria-hidden="true">
-        {entry ? <Cover key={entry.id} book={entry.book} className="[&_.cover-art_small]:hidden [&_.cover-art_span]:hidden" />
-          : <span className="flex aspect-[2/3] items-center justify-center rounded-sm bg-muted text-muted-foreground"><BookOpen /></span>}
-      </span>
-      <span className="grid min-w-0 flex-1 gap-0.5">
-        <span className="truncate font-medium">{entry?.book.title ?? 'Choose a book'}</span>
-        {entry && entry.book.authors.length > 0 && <span className="truncate text-xs font-normal text-muted-foreground">{entry.book.authors.join(', ')}</span>}
-      </span>
-      <ChevronDown className="ml-auto size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-    </Button>
-  const search = <Command label="Book search">
-      <CommandInput placeholder="Search by title or author…" />
-      <CommandResults className="max-h-[min(18rem,calc(var(--radix-popover-content-available-height)-3rem))]">
-        <CommandEmpty>No matching books</CommandEmpty>
-        {entries.map(item => <CommandRow key={item.id} value={item.id} keywords={[item.book.title, ...item.book.authors]}
-          data-checked={item.id === value} onSelect={() => { change(item.id); setOpen(false) }}>
-          <BookOpen aria-hidden="true" />
-          <span className="grid min-w-0">
-            <span className="truncate font-medium">{item.book.title}</span>
-            {item.book.authors.length > 0 && <small className="truncate text-xs text-muted-foreground">{item.book.authors.join(', ')}</small>}
-          </span>
-        </CommandRow>)}
-      </CommandResults>
-    </Command>
-  // On phones the search is a drawer, like Search library; elsewhere it drops down from the button.
-  if (phone) return <>
-    {trigger}
-    <CommandPalette drawerOnPhone open={open} onOpenChange={setOpen} title="Choose a book">{search}</CommandPalette>
-  </>
   return <Popover modal open={open} onOpenChange={setOpen}>
-    <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-    <PopoverContent align="start" aria-label="Choose a book" className="w-(--radix-popover-trigger-width) p-0">{search}</PopoverContent>
+    <PopoverTrigger asChild>
+      <Button variant="outline" aria-label={'Book: ' + (entry?.book.title ?? 'choose a book')} disabled={disabled} className="h-auto min-h-20 w-full justify-start gap-3 rounded-xl px-3 py-2 text-left">
+        <span className="w-10 shrink-0" aria-hidden="true">
+          {entry ? <Cover key={entry.id} book={entry.book} className="[&_.cover-art_small]:hidden [&_.cover-art_span]:hidden" />
+            : <span className="flex aspect-[2/3] items-center justify-center rounded-sm bg-muted text-muted-foreground"><BookOpen /></span>}
+        </span>
+        <span className="grid min-w-0 flex-1 gap-0.5">
+          <span className="truncate font-medium">{entry?.book.title ?? 'Choose a book'}</span>
+          {entry && entry.book.authors.length > 0 && <span className="truncate text-xs font-normal text-muted-foreground">{entry.book.authors.join(', ')}</span>}
+        </span>
+        <ChevronDown className="ml-auto size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      </Button>
+    </PopoverTrigger>
+    <PopoverContent align="start" aria-label="Choose a book" className="w-(--radix-popover-trigger-width) p-0">
+      <Command label="Book search">
+        <CommandInput placeholder="Search by title or author…" />
+        <CommandResults className="max-h-[min(18rem,calc(var(--radix-popover-content-available-height)-3rem))]">
+          <CommandEmpty>No matching books</CommandEmpty>
+          {entries.map(item => <CommandRow key={item.id} value={item.id} keywords={[item.book.title, ...item.book.authors]}
+            data-checked={item.id === value} onSelect={() => { change(item.id); setOpen(false) }}>
+            <BookOpen aria-hidden="true" />
+            <span className="grid min-w-0">
+              <span className="truncate font-medium">{item.book.title}</span>
+              {item.book.authors.length > 0 && <small className="truncate text-xs text-muted-foreground">{item.book.authors.join(', ')}</small>}
+            </span>
+          </CommandRow>)}
+        </CommandResults>
+      </Command>
+    </PopoverContent>
   </Popover>
 }

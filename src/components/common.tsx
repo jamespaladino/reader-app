@@ -188,41 +188,11 @@ export function Page({ title, description, media, actions, width = 'wide', size 
   </div>
 }
 
-// A bottom drawer for phones, such as the search palettes and Add book. It rises most of the way up the screen, over
-// the bottom bar, stays above the keyboard, and closes by dragging it down (it shows no handle) or tapping above it.
-// shadcn's bottom drawer keeps a 6rem top margin and an 80vh cap for a short drawer; both are lifted so this one
-// starts 2.5rem below the status bar. The title is for screen readers; the content shows its own.
-// Its search field, if it has one, is focused only once the drawer has finished sliding up, so the keyboard follows
-// it. Focused any earlier, the field sits below the screen's edge mid-slide, and iOS scrolls the page underneath up to
-// show it and leaves it there. Until then the drawer itself holds focus.
-export function PhoneDrawer({ open, close, title, description, className, children }: {
-  open: boolean; close: () => void; title: string; description?: string; className?: string; children: ReactNode
-}) {
-  const visible = useVisibleArea(open)
-  const content = useRef<HTMLDivElement>(null)
-  const focusSearch = (opened: boolean) => {
-    if (!opened) return
-    content.current?.querySelector<HTMLElement>('[data-slot=command-input], [role=searchbox]')?.focus({ preventScroll: true })
-  }
-  return <Drawer open={open} onOpenChange={next => { if (!next) close() }} repositionInputs={false} onAnimationEnd={focusSearch}>
-    <DrawerContent ref={content} {...(!description && { 'aria-describedby': undefined })}
-      onOpenAutoFocus={event => { event.preventDefault(); (event.currentTarget as HTMLElement).focus({ preventScroll: true }) }}
-      style={{ top: `calc(${visible?.top ?? 0}px + env(safe-area-inset-top) + 2.5rem)`, bottom: visible?.below ?? 0 }}
-      className={cn('mt-0! max-h-none! [&>div:first-child]:hidden', className)}>
-      <DrawerTitle className="sr-only">{title}</DrawerTitle>
-      {description && <DrawerDescription className="sr-only">{description}</DrawerDescription>}
-      {children}
-    </DrawerContent>
-  </Drawer>
-}
-
 // A form that takes over, such as Add note and Add book. On phones it's a full-screen page with a top bar: close (or
 // back, for a later step), the title, and the main action. On larger screens it's a drawer from the right, with Cancel
 // (or Back) and the main action in its footer. `page` is the caller's usePhonePage, which also gives it the visible area.
-// With `phoneDrawer`, on phones it's a PhoneDrawer in place of a page (no `page` needed): the same top bar, with the
-// content scrolling below it and `footer`, if any, pinned along the bottom (above the keyboard while typing).
-export function FormSheet({ page, phoneDrawer = false, footer, title, description, hideTitle = false, search, close, back, busy = false, action, children }: {
-  page?: ReturnType<typeof usePhonePage>; phoneDrawer?: boolean; footer?: ReactNode; title: string; description?: string
+export function FormSheet({ page, title, description, hideTitle = false, search, close, back, busy = false, action, children }: {
+  page: ReturnType<typeof usePhonePage>; title: string; description?: string
   // The content names itself, such as a chosen book, so the title is for screen readers only.
   hideTitle?: boolean
   // A search field for a step that starts by searching. On phones it takes the top bar in place of the title, with
@@ -231,27 +201,8 @@ export function FormSheet({ page, phoneDrawer = false, footer, title, descriptio
   close: () => void; back?: () => void; busy?: boolean; action?: ReactNode; children: ReactNode
 }) {
   const titleId = useId()
-  const phone = usePhone()
-  if (phoneDrawer && phone) return <PhoneDrawer open title={title} description={description} close={() => { if (!busy) close() }}>
-    {search ? <div className="flex shrink-0 items-center gap-2 px-4 pt-3 pb-2">
-      <div className="min-w-0 flex-1">{search}</div>
-      <Button variant="ghost" disabled={busy} onClick={close}>Cancel</Button>
-    </div>
-    : <div className="grid shrink-0 grid-cols-[minmax(5rem,1fr)_minmax(0,auto)_minmax(5rem,1fr)] items-center gap-2 border-b px-4 pt-2 pb-2">
-      {back
-        ? <Button variant="ghost" size="icon" className="-ml-2" aria-label="Back" disabled={busy} onClick={back}><ChevronLeft /></Button>
-        : <Button variant="ghost" size="icon" className="-ml-2" aria-label="Close" disabled={busy} onClick={close}><XIcon /></Button>}
-      <p aria-hidden="true" className={cn('truncate text-center font-serif text-lg font-normal leading-tight', hideTitle && 'invisible')}>{title}</p>
-      <span className="col-start-3 justify-self-end">{action}</span>
-    </div>}
-    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-      {description && <p className="-mt-2 text-center text-sm text-muted-foreground">{description}</p>}
-      {children}
-    </div>
-    {footer && <div className="shrink-0 border-t px-4 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">{footer}</div>}
-  </PhoneDrawer>
   const bar = 'sticky top-0 z-10 -mx-4 -mt-[max(1.65rem,env(safe-area-inset-top))] border-b bg-background px-4 pt-[max(.5rem,env(safe-area-inset-top))] pb-2'
-  if (page?.root) return createPortal(<section className="flex min-h-[calc(100dvh-7rem)] flex-col gap-4" aria-labelledby={titleId}>
+  if (page.root) return createPortal(<section className="flex min-h-[calc(100dvh-7rem)] flex-col gap-4" aria-labelledby={titleId}>
     {/* The search field and a ghost Cancel button as they come, inside the page's edges, with no line below. */}
     {search ? <div className={cn(bar, 'flex items-center gap-2 border-b-0')}>
       <h1 id={titleId} className="sr-only">{title}</h1>

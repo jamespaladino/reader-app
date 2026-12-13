@@ -4,7 +4,7 @@ import { words } from '../insights/classification'
 import type { Entry, Metadata } from '../library'
 import { type Highlight, type HighlightStore, type NotebookMatch } from '../highlights'
 import { Command, CommandEmpty, CommandInput } from '@/components/ui/command'
-import { CommandMessage, CommandResults, CommandRow, CommandSection } from '@/components/command'
+import { CommandMessage, CommandPalette, CommandResults, CommandRow, CommandSection } from '@/components/command'
 import { Spinner } from '@/components/ui/spinner'
 
 function excerpt(text: string, term: string) {
@@ -14,9 +14,9 @@ function excerpt(text: string, term: string) {
 }
 
 // Before anything is typed, the books opened most recently (`recent`, newest first) come first, then the rest.
-export default function BookSearch({ entries, recent, classifications, store, loading, openBook }: {
+export default function BookSearch({ entries, recent, classifications, store, loading, openBook, close }: {
   entries: Entry[]; recent: string[]; classifications: ReadonlyMap<string, Pick<Metadata, 'genres' | 'subjects'>>; store: HighlightStore; loading: boolean
-  openBook: (id: string, match?: NotebookMatch) => void
+  openBook: (id: string, match?: NotebookMatch) => void; close: () => void
 }) {
   const [query, setQuery] = useState('')
   const [reply, setReply] = useState<{ term: string; items: Highlight[]; failed?: boolean }>()
@@ -86,9 +86,10 @@ export default function BookSearch({ entries, recent, classifications, store, lo
   const notebook = term && reply?.term === term ? reply.items : []
   const highlights = notebook.filter(item => booksById.has(item.entry_id))
 
-  // The palette around it is App's, so it stays open (and doesn't animate in again) while this loads.
-  return <Command label="Search library" shouldFilter={false} loop vimBindings={false}>
-      <CommandInput placeholder="Search books and notes…" value={query} onValueChange={setQuery} />
+  return <CommandPalette open onOpenChange={open => { if (!open) close() }} title="Search library"
+    description="Search book details and highlights in your library.">
+    <Command label="Search library" shouldFilter={false} loop vimBindings={false}>
+      <CommandInput placeholder="Search books and notes…" value={query} onValueChange={setQuery} autoFocus />
       <CommandResults label="Library search results" fixed>
         {pending ? <CommandMessage role="status"><Spinner />Searching…</CommandMessage> : <>
           {!notebookPending && !reply?.failed && <CommandEmpty className="flex flex-1 items-center justify-center">{entries.length ? 'No matches found.' : 'Your library is empty.'}</CommandEmpty>}
@@ -125,4 +126,5 @@ export default function BookSearch({ entries, recent, classifications, store, lo
         </>}
       </CommandResults>
     </Command>
+  </CommandPalette>
 }

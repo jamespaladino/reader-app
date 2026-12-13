@@ -864,8 +864,6 @@ function Workspace({ session }: { session: Session | null }) {
   const addMenuItems = <>
     <DropdownMenuItem disabled={!entries.length} onSelect={() => setDialog('highlight')}><PenLine /> Note</DropdownMenuItem>
     <DropdownMenuItem onSelect={() => setDialog('add')}><BookIcon /> Book</DropdownMenuItem>
-    <DropdownMenuSeparator />
-    <DropdownMenuItem onSelect={startImport}><ArrowDownToLine /> Import books</DropdownMenuItem>
   </>
   const libraryMenuItems = <>
     <DropdownMenuItem asChild><a href="#all" aria-current={route === 'all' ? 'page' : undefined}>All books</a></DropdownMenuItem>
@@ -1146,17 +1144,17 @@ function Workspace({ session }: { session: Session | null }) {
       </div>}
     </div>
     {/* While search loads, the same palette at its full height, so it doesn't change size when search is ready. */}
-    {bookSearchOpen && <CommandPalette drawerOnPhone open onOpenChange={open => { if (!open) setBookSearchOpen(false) }} title="Search library"
+    {bookSearchOpen && <Suspense fallback={<CommandPalette open onOpenChange={open => { if (!open) setBookSearchOpen(false) }} title="Search library"
       description="Search book details and highlights in your library.">
-      <Suspense fallback={<Command label="Search library">
+      <Command label="Search library">
         <CommandInput placeholder="Search books and notes…" disabled />
         <CommandResults fixed><CommandMessage role="status"><Spinner />Loading search…</CommandMessage></CommandResults>
-      </Command>}><BookSearch entries={entries} recent={recentBooks.load()} classifications={classes} store={highlightStore} loading={loading} openBook={(id, match) => {
-        setNotebookSearch(match ? { entryId: id, match } : undefined)
-        setBookSearchOpen(false)
-        window.location.hash = 'book/' + id
-      }} /></Suspense>
-    </CommandPalette>}
+      </Command>
+    </CommandPalette>}><BookSearch entries={entries} recent={recentBooks.load()} classifications={classes} store={highlightStore} loading={loading} close={() => setBookSearchOpen(false)} openBook={(id, match) => {
+      setNotebookSearch(match ? { entryId: id, match } : undefined)
+      setBookSearchOpen(false)
+      window.location.hash = 'book/' + id
+    }} /></Suspense>}
     <Toaster theme={theme} position="bottom-right" duration={3500}
       mobileOffset={{ bottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }} />
     {dialog === 'highlight' && <EntryDialog entries={entries} chooseBook initialBookId={entry?.id}

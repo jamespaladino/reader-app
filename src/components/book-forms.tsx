@@ -16,7 +16,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { statusIcons } from './status-icons'
-import { BlankState, BookInfo, ChoicePicker, Cover, FormField, FormSheet, Menu, Modal, SearchField } from './common'
+import { BlankState, BookInfo, ChoicePicker, Cover, FormField, FormSheet, Menu, Modal, SearchField, usePhonePage } from './common'
 
 export const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong. Try again.'
 
@@ -186,14 +186,15 @@ export function AddBook({ close, add, entries, status }: {
   }
 
   const formId = useId()
-  // The same shell as Add note, as a drawer: from the bottom on phones, from the right on larger screens.
+  // The same shell as Add note: a page on phones, a drawer on larger screens.
+  const page = usePhonePage(close)
   const back = () => { request.current?.abort(); setMetadataLoading(false); setBook(null); setError(''); setNotice('') }
   const action = book && <Button type="submit" form={formId} disabled={busy || metadataLoading} aria-busy={busy}>
     {busy ? <Spinner /> : null} Add to library
   </Button>
 
   // Once a book is chosen it names the sheet, so the title is for screen readers only.
-  return <FormSheet phoneDrawer title="Add a book" hideTitle={Boolean(book)} close={close} back={book ? back : undefined} busy={busy} action={action}
+  return <FormSheet page={page} title="Add a book" hideTitle={Boolean(book)} close={close} back={book ? back : undefined} busy={busy} action={action}
     search={!book && <SearchField aria-label="Search Open Library" placeholder="Search title, author, or ISBN" value={query} onChange={e => setQuery(e.target.value)} />}>
     {!book ? <SearchResults query={query} select={choose} entries={entries} fill /> : <form id={formId} onSubmit={save} className="grid gap-6 pt-2">
       {/* The book and where it goes, centred; then its completion dates when it's Read; then what it's about, as on
