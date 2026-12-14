@@ -47,7 +47,7 @@ function TooltipContent({
         {...props}
       >
         {children}
-        {/* Folio: tooltips match the theme (popover colors) and have no arrow. */}
+        {/* Bolster: tooltips match the theme (popover colors) and have no arrow. */}
       </TooltipPrimitive.Content>
     </TooltipPrimitive.Portal>
   )

@@ -1,6 +1,6 @@
-# Folio
+# Bolster
 
-Folio is a personal reading library built with React, TypeScript, Vite, Tailwind CSS, shadcn/ui and Radix primitives, Lucide, Supabase, and Open Library.
+Bolster is a personal reading library built with React, TypeScript, Vite, Tailwind CSS, shadcn/ui and Radix primitives, Lucide, Supabase, and Open Library.
 
 ## Run locally
 
@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. With both Supabase values unset, Folio opens a labeled demo with sample books. Demo changes persist in that browser's local storage, and the demo Notebook (highlights, notes, photos and conversations) persists in that browser's IndexedDB. Demo data and account data are independent. Export the demo to Markdown and import it into an account if you want to transfer its titles, authors, statuses, and completion dates.
+Open the URL printed by Vite. With both Supabase values unset, Bolster opens a labeled demo with sample books. Demo changes persist in that browser's local storage, and the demo Notebook (highlights, notes, photos and conversations) persists in that browser's IndexedDB. Demo data and account data are independent. Export the demo to Markdown and import it into an account if you want to transfer its titles, authors, statuses, and completion dates.
 
 ```sh
 npm test
@@ -32,10 +32,10 @@ Check the project's email delivery settings if confirmation messages do not arri
 
 ## Import and export
 
-Open **Settings → Import & Export → Import** and upload or paste Markdown. Folio reads numbered or bulleted entries under status and year headings. Use `Title — First Author; Second Author` for predictable parsing. The import is a page of five steps:
+Open **Settings → Import & Export → Import** and upload or paste Markdown. Bolster reads numbered or bulleted entries under status and year headings. Use `Title — First Author; Second Author` for predictable parsing. The import is a page of five steps:
 
 1. **Add books:** paste or upload the list.
-2. **Match:** Folio looks up each book on Open Library for its cover and details, then lists them with a tick for a match and a warning for one that needs review. **Edit match** picks a different match. Books Open Library couldn't check can be retried. Books already in your library are skipped.
+2. **Match:** Bolster looks up each book on Open Library for its cover and details, then lists them with a tick for a match and a warning for one that needs review. **Edit match** picks a different match. Books Open Library couldn't check can be retried. Books already in your library are skipped.
 3. **Review:** choose a status for each book or section, and a completion year for books marked Read. Select several books (on a phone, **Select books** first) to set a status or year for all of them.
 4. **Confirm:** counts of the books to import by status, and the books being skipped.
 5. **Import:** the books are saved. **Keep browsing** leaves the import running in the same tab; its progress shows under Activity in Settings. Leave the tab open until it finishes. Any failures are listed by title.
@@ -67,9 +67,9 @@ Ask questions about a book, or about a highlight in its Notebook, and keep the c
 **Setup.** Copy `.env.example` to `.env.local` and set:
 
 - `ANTHROPIC_API_KEY`: a key from the [Anthropic Console](https://console.anthropic.com). It stays on the server and never reaches the browser.
-- `FOLIO_ACCESS_TOKEN`: any long random string. Other devices, such as your phone, enter it once; this computer never needs it.
-- `FOLIO_MONTHLY_BUDGET_USD`: the most the companion may spend in a calendar month (default 5). Once you change the budget in Settings, that value is used instead.
-- `FOLIO_AI_PROVIDER=mock`: optional, for free canned answers while trying things out.
+- `BOLSTER_ACCESS_TOKEN`: any long random string. Other devices, such as your phone, enter it once; this computer never needs it.
+- `BOLSTER_MONTHLY_BUDGET_USD`: the most the companion may spend in a calendar month (default 5). Once you change the budget in Settings, that value is used instead.
+- `BOLSTER_AI_PROVIDER=mock`: optional, for free canned answers while trying things out.
 
 Restart `npm run dev` (or `npm run build && npm run preview`) after changing them. The companion runs inside the Vite dev and preview servers at `/api/companion`; a static deployment has no companion.
 
@@ -77,19 +77,58 @@ Restart `npm run dev` (or `npm run build && npm run preview`) after changing the
 
 **Context.** The **Context** button (the settings icon next to Send) opens a sheet with two optional extras: a reading angle for the book (what you want to explore in it; saved per book and used whenever it has text; clear it to stop), and **Compare with other books I've read**, which sends the titles and authors (and ratings) of up to 60 books you're reading or have read. Both are off until you set them.
 
-**Spending limit.** Before each request the server reserves its worst possible cost (every input character counted as a token, plus the full output allowance) and refuses the request if that would exceed the month's budget. When the answer finishes, the reservation is replaced by the cost from the token counts Anthropic reports. A stopped or failed request that had started is counted at its worst case. Every paid request is recorded in `.folio/ai-ledger.json`, which is not committed. These are Folio's estimates, not your Anthropic invoice; also set a spend limit in the Anthropic Console as a second safeguard.
+**Spending limit.** Before each request the server reserves its worst possible cost (every input character counted as a token, plus the full output allowance) and refuses the request if that would exceed the month's budget. When the answer finishes, the reservation is replaced by the cost from the token counts Anthropic reports. A stopped or failed request that had started is counted at its worst case. Every paid request is recorded in `.bolster/ai-ledger.json`, which is not committed. These are Bolster's estimates, not your Anthropic invoice; also set a spend limit in the Anthropic Console as a second safeguard.
 
-**Usage in Settings.** The **Usage** section in Settings shows this month's spending against the budget, today's, the all-time total, the average per conversation, and spending by model and by feature, all from the server's ledger. The monthly budget can be changed there only on the computer running Folio; an unlocked phone sees it but can't raise it.
+**Usage in Settings.** The **Usage** section in Settings shows this month's spending against the budget, today's, the all-time total, the average per conversation, and spending by model and by feature, all from the server's ledger. The monthly budget can be changed there only on the computer running Bolster; an unlocked phone sees it but can't raise it.
 
 **What is sent.** Each question sends the book's title, authors, year and publisher description, the attached passages and notes, the reading angle (when set in Context), the titles of other books you've read (only when library context is on), and the most recent part of the conversation (up to 16 turns or about 16,000 characters). The whole conversation stays in the Notebook. Nothing is sent until you ask a question. Photos are read on your device and never sent.
 
 **Security limits of this prototype.** There are no user accounts on the companion server. Requests from this computer are always allowed; other devices need the access code, which the server remembers in an HttpOnly cookie. Requests from other websites are refused. The phone reaches the dev server over plain HTTP, so the code and conversations cross your Wi-Fi unencrypted: use it only on a network you trust, and never expose the server to the internet.
 
+## Use your library from Claude (MCP)
+
+Bolster has an [MCP](https://modelcontextprotocol.io) server, so Claude or another MCP client can read your library and answer questions about it ("what did I rate highest last year?", "find my highlights about habits", "suggest what to read next from my To Read list"). It is read-only and needs accounts and sync (above): the demo library lives in the browser and can't be reached. There are two ways to run it, with the same tools:
+
+- **Hosted**, for claude.ai, the Claude apps on phone and desktop, and any client that supports remote MCP servers with OAuth: a Supabase Edge Function. You sign in to Bolster when you connect.
+- **Local**, for Claude Desktop and Claude Code on the computer that has this folder: `server/mcp.ts`, run by the client over stdio.
+
+### Hosted server
+
+Set up once (the Supabase CLI is needed: `brew install supabase/tap/supabase`, then `supabase login`):
+
+1. In the Supabase dashboard, **Authentication → URL Configuration**: set **Site URL** to the address Bolster is served from, such as `https://<user>.github.io/<repo>`. Supabase sends you to the consent screen at that address.
+2. **Authentication → OAuth Server**: enable it, set **Authorization Path** to `/oauth/consent/index.html`, and turn on **dynamic client registration** (Claude registers itself when you add the connector). The project needs asymmetric JWT signing keys (ES256 or RS256, under **Project Settings → JWT Keys**); new projects have them.
+3. Deploy the function from this folder: `supabase functions deploy bolster-mcp --no-verify-jwt --project-ref <project-ref>` (the project ref is the subdomain of `VITE_SUPABASE_URL`). `--no-verify-jwt` lets clients reach the OAuth metadata before they have a token; the function checks every other request's token itself. Deploy again after changing `server/` or `src/library.ts`.
+4. Push to `main` so GitHub Pages has the consent screen.
+
+Then connect: in claude.ai, **Settings → Connectors → Add custom connector**, paste `https://<project-ref>.supabase.co/functions/v1/bolster-mcp` (also shown, with a copy button, under **Settings → Connected apps** in Bolster) and select **Connect**. Bolster opens; sign in if asked, check the request and select **Allow**. Connectors added on claude.ai are available in the Claude apps too. **Connected apps** lists every app you've allowed, with **Disconnect** to revoke its access.
+
+How it works: Supabase Auth is the OAuth 2.1 server. When Claude connects, the function answers with a pointer to its metadata (`…/bolster-mcp/.well-known/oauth-protected-resource`), which names Supabase Auth; Claude registers, sends you to Bolster's consent screen (`#oauth/consent`, via `public/oauth/consent/index.html`), and receives an access token for your account. The function verifies the token against the project's signing keys and queries Supabase with it, so row-level security limits it to your records, as in the app. The code is `server/remote-mcp.ts` (shared with the local server) and `supabase/functions/bolster-mcp/`.
+
+### Local server
+
+1. Sign in once: `npm run mcp:login` asks for your Bolster email and password. Only the session is saved, in `.bolster/mcp-session.json` (not committed, readable only by you); its refresh token is renewed as it's used. `node server/mcp.ts logout` deletes it.
+2. Register the server with your client, using the absolute path to this folder. Node 22.18 or newer is needed (it runs the TypeScript directly).
+   - **Claude Code:** `claude mcp add --scope user bolster -- node /path/to/bolster/server/mcp.ts`
+   - **Claude Desktop:** Settings → Developer → Edit Config, then add the following to `claude_desktop_config.json` and restart Claude. Use the full path from `which node` as `command` if Claude can't find Node.
+
+     ```json
+     { "mcpServers": { "bolster": { "command": "node", "args": ["/path/to/bolster/server/mcp.ts"] } } }
+     ```
+
+The local server caches the library for a minute.
+
+### Tools
+
+`search_library` (words, status, author, genre, year read, rating, sort), `get_book` (metadata, description, status and dates, every highlight, and companion conversations), `library_stats` (by status and year, pages, ratings, top authors and genres; or one year's books), `search_highlights`, and `get_conversation` (a companion transcript). The `bolster://library` resource is the whole library as an outline, for attaching as context. Data is always read as you with the publishable key, never an admin key.
+
+**What is sent.** What a tool returns (titles, ratings, highlights, conversations) goes to the model your client uses, so it's sent to that client's AI provider.
+
 ## Code map
 
 - `src/library.ts` defines library records, status transitions, duplicate detection, search, filtering, and sorting.
 - `src/store.ts` handles persistence through a common interface for Supabase and demo storage.
-- `server/` holds the reading companion server: the endpoint (`companion.ts`), the AI providers (`providers.ts`), prices and models (`pricing.json`) and the spending ledger (`budget.ts`). `src/ai/` holds the prompt and the browser client.
+- `server/` holds the reading companion server: the endpoint (`companion.ts`), the AI providers (`providers.ts`), prices and models (`pricing.json`) and the spending ledger (`budget.ts`). It also holds the MCP servers: the tools (`library-mcp.ts`), the Supabase reads they share (`library-source.ts`), the local stdio server and its saved session (`mcp.ts`, `library-data.ts`), and the hosted server's HTTP handler (`remote-mcp.ts`), which the `bolster-mcp` Edge Function in `supabase/functions/` serves. `src/ai/` holds the prompt and the browser client.
 - `src/capture/` holds image handling (`image.ts`: rotate, crop, compress, prepare for reading) and on-device text reading (`ocr.ts`).
 - `src/notebook/` holds the Notebook data layer: `repository.ts` defines the interface, `supabase.ts` syncs signed-in accounts (tables plus the `notebook-assets` bucket), and `local.ts` stores the demo Notebook in IndexedDB.
 - `src/open-library.ts` handles external lookup and bounded in-memory caches.
@@ -100,7 +139,7 @@ Restart `npm run dev` (or `npm run build && npm run preview`) after changing the
 
 Open **Insights** for the books you've marked Read: counts of books read, read this year and authors; a bar chart of books read by year; genres; authors; and reading evolution by year. Selecting a year, genre or author opens those books in Library with the Read filter applied.
 
-Profile data (genres, subjects, author metadata and any saved archetype weights) is stored in a versioned, workspace-scoped local storage record named `folio-reading-profile-v1:<workspace>`, joined to library records by their IDs. The Library's filter and sort menus can still use saved archetype weights. Markdown and JSON exports include the profile. `src/insights/classification.ts`, `statistics.ts` and `export.ts` hold the calculations; `src/insights/store.ts` defines the replaceable storage interface. Insights runs without API credentials or inference.
+Profile data (genres, subjects, author metadata and any saved archetype weights) is stored in a versioned, workspace-scoped local storage record named `bolster-reading-profile-v1:<workspace>`, joined to library records by their IDs. The Library's filter and sort menus can still use saved archetype weights. Markdown and JSON exports include the profile. `src/insights/classification.ts`, `statistics.ts` and `export.ts` hold the calculations; `src/insights/store.ts` defines the replaceable storage interface. Insights runs without API credentials or inference.
 
 ## Not included in V1
 

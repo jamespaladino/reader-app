@@ -1,0 +1,12 @@
+<!doctype html>
+<!-- Supabase Auth sends readers here (Site URL + /oauth/consent/) when an app asks to read their library.
+     Bolster uses hash routes, so forward to the app's consent route, keeping ?authorization_id=…. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <title>Bolster</title>
+  <script>location.replace(location.pathname.replace(/oauth\/consent\/?(index\.html)?$/, '') + '#oauth/consent' + location.search)</script>
+</head>
+<body></body>
+</html>

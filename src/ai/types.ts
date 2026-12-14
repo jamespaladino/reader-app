@@ -51,7 +51,7 @@ export type ChatEvent =
   | { type: 'done'; provider: string; model: string; tier: ModelTier; usage: ChatUsage; warning?: string }
   | { type: 'error'; message: string }
 
-// Spending as the server's ledger records it: Folio's estimates, not the provider's invoice.
+// Spending as the server's ledger records it: Bolster's estimates, not the provider's invoice.
 export type UsageSummary = {
   limitUsd: number
   todayUsd: number
@@ -62,7 +62,7 @@ export type UsageSummary = {
   perConversationUsd: number
   byModel: { name: string; costUsd: number; requests: number }[]
   byFeature: { name: string; costUsd: number; requests: number }[]
-  // Only the computer running Folio can change the budget.
+  // Only the computer running Bolster can change the budget.
   canEditBudget: boolean
 }
 

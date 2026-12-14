@@ -73,7 +73,7 @@ describe('reading statistics', () => {
 it('adopts local Phase 1 entries without changing legacy storage and isolates profiles per account', () => {
   const entry = book('Legacy')
   const existing = JSON.stringify({ entries: [entry], preferences: { theme: 'dark' } })
-  const database = new Map([['folio-library-v1', existing]])
+  const database = new Map([['bolster-library-v1', existing]])
   const storage = { getItem: (key: string) => database.get(key) ?? null, setItem: (key: string, value: string) => { database.set(key, value) } }
   const store = createProfileStore('demo', storage)
   expect(store.load()).toEqual(emptyProfile())
@@ -84,7 +84,7 @@ it('adopts local Phase 1 entries without changing legacy storage and isolates pr
   store.update(profile => profile)
   expect(database.get(store.key)).not.toContain('"archetypes"')
   expect(createProfileStore('other', storage).load()).toEqual(emptyProfile())
-  expect(database.get('folio-library-v1')).toBe(existing)
+  expect(database.get('bolster-library-v1')).toBe(existing)
   expect(classification(entry, store.load()).source).toBeNull()
 })
 

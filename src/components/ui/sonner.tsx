@@ -4,7 +4,7 @@ import { CircleCheckIcon, InfoIcon, Loader2Icon, OctagonXIcon, TriangleAlertIcon
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 
 
-// Folio: `theme` is passed in from Folio's theme setting instead of next-themes.
+// Bolster: `theme` is passed in from Bolster's theme setting instead of next-themes.
 const Toaster = ({ theme = "system", ...props }: ToasterProps) => {
 
   return (

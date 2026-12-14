@@ -1,5 +1,5 @@
 {
-  "name": "folio-reading-library",
+  "name": "bolster-reading-library",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -10,10 +10,13 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "mcp": "node server/mcp.ts",
+    "mcp:login": "node server/mcp.ts login"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
+    "@modelcontextprotocol/server": "^2.5.0",
     "@supabase/supabase-js": "^2.119.2",
     "ai": "^7.1.4",
     "class-variance-authority": "^0.7.1",

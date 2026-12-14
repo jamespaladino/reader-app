@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Folio — Personal Library",
-  "short_name": "Folio",
+  "name": "Bolster — Personal Library",
+  "short_name": "Bolster",
   "description": "Your personal reading library.",
   "start_url": "./",
   "scope": "./",

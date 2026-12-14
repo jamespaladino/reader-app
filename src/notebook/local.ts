@@ -1,5 +1,5 @@
 // IndexedDB Notebook for demo mode (no Supabase session). Data stays in this browser on this device.
-import { openDatabase, request, transact, type StoreName } from './db'
+import { openDatabase, request, storeNames, transact, type StoreName } from './db'
 import {
   deriveTitle, matchesTerm, mergeConversations, newestFirst, oldestFirst, patchConversation, patchEntry, patchPassage, searchLimit,
   validateAngle, validateConversation, validateEntry, validatePassage, type AssetInfo, type NotebookRepository,
@@ -15,7 +15,7 @@ const now = () => new Date().toISOString()
 const all = <T>(store: IDBObjectStore, bookId?: string) =>
   request<T[]>(bookId === undefined ? store.getAll() : store.index('bookId').getAll(bookId))
 
-// Converts highlights saved by earlier versions of Folio (localStorage) into Notebook records.
+// Converts highlights saved by earlier versions of Bolster (localStorage) into Notebook records.
 // The original ids are kept, so running it again never duplicates anything.
 export function convertLegacy(items: LegacyHighlight[]) {
   const passages: Passage[] = []
@@ -33,12 +33,34 @@ export function convertLegacy(items: LegacyHighlight[]) {
   return { passages, entries }
 }
 
+// The app was called Folio, and its Notebook database was named after it. Copies that database into this one the
+// first time this one opens, so the demo Notebook survives the rename. The old database is left as it was.
+async function copyRenamed(db: IDBDatabase, previous: string, factory: IDBFactory) {
+  const flag = 'renamed-from'
+  if (await transact(db, 'meta', 'readonly', stores => request(stores.meta.get(flag)))) return
+  const exists = (await factory.databases?.() ?? []).some(info => info.name === previous)
+  const records = new Map<StoreName, unknown[]>()
+  if (exists) {
+    const old = await openDatabase(previous, factory)
+    try {
+      await transact(old, [...storeNames], 'readonly', async stores => {
+        for (const name of storeNames) records.set(name, await request(stores[name].getAll()))
+      })
+    } finally { old.close() }
+  }
+  await transact(db, [...storeNames], 'readwrite', stores => {
+    for (const [name, items] of records) for (const item of items) stores[name].put(item)
+    stores.meta.put({ key: flag, name: previous, at: now(), copied: exists })
+  })
+}
+
 export function createLocalNotebook(account: string, { factory, storage }: Options = {}): NotebookRepository {
-  const legacyKey = 'folio-highlights-v1:' + account
+  const legacyKey = 'bolster-highlights-v1:' + account
   let ready: Promise<IDBDatabase> | undefined
 
   async function open() {
-    const db = await openDatabase('folio-notebook:' + account, factory)
+    const db = await openDatabase('bolster-notebook:' + account, factory)
+    await copyRenamed(db, 'folio-notebook:' + account, factory ?? indexedDB)
     await transact(db, ['meta', 'passages', 'entries'], 'readwrite', async stores => {
       if (await request(stores.meta.get('legacy-import'))) return
       let legacy: LegacyHighlight[] = []

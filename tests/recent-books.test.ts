@@ -19,7 +19,7 @@ describe('recent books', () => {
 
   it('ignores unreadable data', () => {
     const storage = memoryStorage()
-    storage.setItem('folio-recent-books-v1:a', 'not json')
+    storage.setItem('bolster-recent-books-v1:a', 'not json')
     expect(createRecentBooks('a', storage).load()).toEqual([])
   })
 })

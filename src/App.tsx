@@ -1,4 +1,4 @@
-import { ArrowDownUp, Palette, Book as BookIcon, BookOpen, ChartNoAxesColumn, Calendar, CalendarCheck, ChevronDown, Gauge, SunMoon, ChevronsUpDown, Command as CommandIcon, Copy, Diameter, Eye, File, ArrowDownToLine, LayoutGrid, MoreHorizontal, Rows3, House, LibraryBig, List, LogOut, Notebook, Pause, Pen, PenLine, Play, Plus, Search, Settings, Settings2, Star, Trash2, X, CircleCheck, ListChecks } from 'lucide-react'
+import { ArrowDownUp, Palette, Book as BookIcon, BookOpen, ChartNoAxesColumn, Calendar, CalendarCheck, ChevronDown, Gauge, SunMoon, ChevronsUpDown, Command as CommandIcon, Copy, Diameter, Eye, File, ArrowDownToLine, LayoutGrid, MoreHorizontal, Rows3, House, LibraryBig, List, LogOut, Notebook, Pause, Pen, PenLine, Play, Plus, Search, Settings, Settings2, Star, Trash2, X, CircleCheck, ListChecks, Unplug } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { blankReading, changeStatus, defaults, duplicate, emptyFilters, selectLibrary, sorts, statuses, type Entry, type Metadata, type Preferences, type Reading, type Sort, type Status } from './library'
@@ -47,6 +47,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { BlankState, ConfirmDelete, Cover, FormField, Menu, MenuSub, Modal, Page, PageLoader, Popover, SelectionCheckbox, Stars, usePhone, WithTooltip } from './components/common'
 import { PhoneSettings } from './components/settings-page'
+import { authorizationIdFrom, ConnectedAppsSettings, consentRoute, OAuthConsent } from './components/oauth'
 
 const BookSearch = lazy(() => import('./components/book-search'))
 const Insights = lazy(() => import('./components/insights').then(module => ({ default: module.Insights })))
@@ -94,10 +95,10 @@ function useRoute() {
   return route
 }
 
-// `remember` keeps the account's theme on this device, so index.html can paint the next start in it before Folio loads.
+// `remember` keeps the account's theme on this device, so index.html can paint the next start in it before Bolster loads.
 function Theme({ value, remember = false }: { value: Preferences['theme']; remember?: boolean }) {
   useEffect(() => {
-    if (remember) localStorage.setItem('folio-theme', value)
+    if (remember) localStorage.setItem('bolster-theme', value)
     const scheme = matchMedia('(prefers-color-scheme: dark)')
     const apply = () => {
       const dark = value === 'dark' || (value === 'system' && scheme.matches)
@@ -150,6 +151,7 @@ function Auth() {
 export function App() {
   const [session, setSession] = useState<Session | null | undefined>(supabase ? undefined : null)
   const [authError, setAuthError] = useState('')
+  const route = useRoute()
   useEffect(() => {
     if (!supabase) return
     const { data } = supabase.auth.onAuthStateChange((_event, session) => setSession(session))
@@ -161,17 +163,21 @@ export function App() {
   }, [])
   if (session === undefined) return <StartupLoader />
   if (supabase && !session) return <>{authError && <Alert variant="destructive" className="auth-error"><AlertDescription>{authError}</AlertDescription></Alert>}<Auth /></>
+  // An app asking to read the library (see components/oauth.tsx). Signing in first keeps the route, so it returns here.
+  if (supabase && route.split('?')[0] === consentRoute) {
+    return <div className="auth"><Theme value="system" /><OAuthConsent authorizationId={authorizationIdFrom(route)} brand={<Brand />} /></div>
+  }
   return <Workspace key={session?.user.id ?? 'demo'} session={session} />
 }
 
-// The one loader from opening Folio until the library is ready: checking the session, then loading the library,
+// The one loader from opening Bolster until the library is ready: checking the session, then loading the library,
 // show the same screen in the same place, so it reads as a single step.
 function StartupLoader() {
   return <main className="initial"><PageLoader label="Loading library…" /></main>
 }
 
 function Brand() {
-  return <a className="brand" href="#home" aria-label="Folio home"><span className="brand-icon"><Diameter size={20} strokeWidth={1.7} aria-hidden="true" /></span></a>
+  return <a className="brand" href="#home" aria-label="Bolster home"><span className="brand-icon"><Diameter size={20} strokeWidth={1.7} aria-hidden="true" /></span></a>
 }
 
 function JobActivity({ status, icon: Icon, open }: {
@@ -376,10 +382,10 @@ function Workspace({ session }: { session: Session | null }) {
   const [deleting, setDeleting] = useState<Entry[] | 'library' | null>(null)
   const [modalError, setModalError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('folio-sidebar') === 'collapsed')
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('bolster-sidebar') === 'collapsed')
   const sidebarDragStart = useRef<number | null>(null)
   const [grouping, setGrouping] = useState<LibraryGrouping>(() => {
-    const stored = localStorage.getItem('folio-library-group')
+    const stored = localStorage.getItem('bolster-library-group')
     return stored && stored in libraryGroupings ? stored as LibraryGrouping : 'auto'
   })
   const [filters, setFilters] = useState(emptyLibraryFilters)
@@ -657,7 +663,7 @@ function Workspace({ session }: { session: Session | null }) {
           books: deleting === 'library' ? {} : Object.fromEntries(Object.entries(latest.books).filter(([id]) => !ids.has(id))),
           authors: deleting === 'library' ? {} : Object.fromEntries(Object.entries(latest.authors).filter(([id]) => !ids.has(id.split(':', 1)[0]))),
         }))
-      } catch { setError('The books were deleted, but Folio could not clear the associated local classification data.') }
+      } catch { setError('The books were deleted, but Bolster could not clear the associated local classification data.') }
       if (deleting === 'library') toast.success('Library deleted.')
       else if (deleting.length === 1) toast.success(deleting[0].book.title, { description: 'Removed from your library' })
       else toast.success(deleting.length + ' books removed from your library')
@@ -682,7 +688,7 @@ function Workspace({ session }: { session: Session | null }) {
     const url = URL.createObjectURL(new Blob([content], { type: mime + ';charset=utf-8' }))
     const link = document.createElement('a')
     link.href = url
-    link.download = 'folio-reading-list.' + format
+    link.download = 'bolster-reading-list.' + format
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
@@ -784,7 +790,7 @@ function Workspace({ session }: { session: Session | null }) {
   })}</div>
 
   function setSidebarOpen(open: boolean) {
-    localStorage.setItem('folio-sidebar', open ? 'expanded' : 'collapsed')
+    localStorage.setItem('bolster-sidebar', open ? 'expanded' : 'collapsed')
     setCollapsed(!open)
   }
 
@@ -856,7 +862,7 @@ function Workspace({ session }: { session: Session | null }) {
     else { setClassSort(undefined); void setPreferences({ preferred_sort_order: value as Sort }) }
   }
   function changeGrouping(value: string) {
-    localStorage.setItem('folio-library-group', value); setGrouping(value as LibraryGrouping)
+    localStorage.setItem('bolster-library-group', value); setGrouping(value as LibraryGrouping)
   }
   const accountEmail = session?.user.email !== accountLabel ? session?.user.email : undefined
 
@@ -1008,6 +1014,7 @@ function Workspace({ session }: { session: Session | null }) {
           {session && <AccountSettings user={session.user} />}
           {appearanceSettings}
           <AiSpendingSettings />
+          {session && <ConnectedAppsSettings />}
           {dataSettings}
           {activitySettings}
           {deleteSettings}
@@ -1213,6 +1220,7 @@ function Workspace({ session }: { session: Session | null }) {
       groups={[
         [{ id: 'appearance', label: 'Appearance', icon: SunMoon, value: themeLabel, content: appearanceSettings },
           { id: 'usage', label: 'Usage', icon: Gauge, content: <AiSpendingSettings /> },
+          ...session ? [{ id: 'connected-apps', label: 'Connected apps', icon: Unplug, content: <ConnectedAppsSettings /> }] : [],
           { id: 'data', label: 'Import & export', icon: ArrowDownUp, content: dataSettings },
           ...activitySettings ? [{ id: 'activity', label: 'Activity', icon: ArrowDownToLine, content: activitySettings }] : []],
         [{ id: 'delete', label: 'Delete library', icon: Trash2, destructive: true, content: deleteSettings }],

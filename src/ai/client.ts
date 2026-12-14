@@ -1,4 +1,4 @@
-// The browser side of the companion: talks only to Folio's own server, which holds the API key.
+// The browser side of the companion: talks only to Bolster's own server, which holds the API key.
 import type { ChatEvent, ChatRequest, CompanionStatus, UsageSummary } from './types'
 
 const base = '/api/companion'
@@ -16,7 +16,7 @@ export async function companionStatus(): Promise<CompanionStatus> {
   const response = await fetch(base + '/status', { cache: 'no-store' }).catch(() => undefined)
   if (!response?.ok) {
     // A static deployment has no companion server at all.
-    return { available: false, locked: false, provider: 'none', budget: { limitUsd: 0, spentUsd: 0 }, message: 'The companion server is not running. Start Folio with npm run dev or npm run preview.' }
+    return { available: false, locked: false, provider: 'none', budget: { limitUsd: 0, spentUsd: 0 }, message: 'The companion server is not running. Start Bolster with npm run dev or npm run preview.' }
   }
   return response.json()
 }
@@ -29,7 +29,7 @@ export async function unlockCompanion(token: string): Promise<CompanionStatus> {
 
 export async function companionUsage(): Promise<UsageSummary> {
   const response = await fetch(base + '/usage', { cache: 'no-store' }).catch(() => undefined)
-  if (!response) throw new CompanionError('The companion server is not running. Start Folio with npm run dev or npm run preview.')
+  if (!response) throw new CompanionError('The companion server is not running. Start Bolster with npm run dev or npm run preview.')
   if (!response.ok) throw await failure(response)
   return response.json()
 }

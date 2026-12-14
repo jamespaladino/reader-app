@@ -52,10 +52,10 @@ function Slider({
         <SliderPrimitive.Thumb
           data-slot="slider-thumb"
           key={index}
-          // Folio: label the thumbs, which carry role="slider".
+          // Bolster: label the thumbs, which carry role="slider".
           aria-label={thumbLabel}
           aria-valuetext={thumbValueText}
-          // Folio: a 1px focus ring instead of a 2-3px one, to match the border-colour focus elsewhere.
+          // Bolster: a 1px focus ring instead of a 2-3px one, to match the border-colour focus elsewhere.
           className="relative block size-3 shrink-0 rounded-full border border-ring bg-white ring-ring/50 transition-[color,box-shadow] select-none after:absolute after:-inset-2 hover:ring-3 focus-visible:ring-1 focus-visible:outline-hidden active:ring-3 disabled:pointer-events-none disabled:opacity-50"
         />
       ))}

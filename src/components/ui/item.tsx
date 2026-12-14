@@ -34,7 +34,7 @@ function ItemSeparator({
 }
 
 const itemVariants = cva(
-// Folio: no focus ring outside the control; focus shows as the border colour.
+// Bolster: no focus ring outside the control; focus shows as the border colour.
 "group/item flex w-full flex-wrap items-center rounded-lg border text-sm transition-colors duration-100 outline-none focus-visible:border-ring [a]:transition-colors [a]:hover:bg-muted",
   {
     variants: {

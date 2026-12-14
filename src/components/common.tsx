@@ -1,4 +1,4 @@
-// Folio compositions built from the shadcn/ui components in ./ui.
+// Bolster compositions built from the shadcn/ui components in ./ui.
 import { Barcode, Calendar, ChevronDown, ChevronLeft, ChevronRight, FileText, Hash, Search, Star, Tag, XIcon, type LucideIcon } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { Children, Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type FocusEventHandler, type ReactNode } from 'react'
@@ -25,7 +25,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/in
 import { Popover as PopoverRoot, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
-// Folio's serif headings for dialog and sheet titles.
+// Bolster's serif headings for dialog and sheet titles.
 export const headingTitle = 'font-serif text-2xl font-normal leading-tight tracking-tight'
 
 // Whether the screen is phone-sized. Read synchronously on first render so a drawer doesn't start as a dialog.
@@ -81,9 +81,9 @@ export function usePhonePage(close: () => void, { ownHistory = true } = {}) {
     window.scrollTo(0, 0)
     // Again once the page underneath is hidden, so the page starts at its top.
     const frame = requestAnimationFrame(() => window.scrollTo(0, 0))
-    if (ownHistory) history.pushState({ folioEntryPage: page }, '')
+    if (ownHistory) history.pushState({ bolsterEntryPage: page }, '')
     // Going back to this page's own step means a page above it closed; anything else closes this one.
-    const back = () => { if (history.state?.folioEntryPage !== page) closeRef.current() }
+    const back = () => { if (history.state?.bolsterEntryPage !== page) closeRef.current() }
     if (ownHistory) window.addEventListener('popstate', back)
     return () => {
       window.removeEventListener('popstate', back)
@@ -91,7 +91,7 @@ export function usePhonePage(close: () => void, { ownHistory = true } = {}) {
       if (!--openPages) delete document.body.dataset.entryPage
       // Back on the page underneath, where the reader left it: after the history step, which may restore scroll itself.
       const restore = () => requestAnimationFrame(() => window.scrollTo(0, scrolled))
-      if (ownHistory && history.state?.folioEntryPage === page) {
+      if (ownHistory && history.state?.bolsterEntryPage === page) {
         window.addEventListener('popstate', restore, { once: true })
         history.back()
       } else restore()
@@ -306,7 +306,7 @@ export function ChoicePicker<T extends string>({ label, value, options, icons, c
 }
 
 // A search box outside a Command: shadcn's input group, styled exactly as shadcn's CommandInput (ui/command.tsx) so
-// every search in Folio looks the same: a soft filled field, a faded search icon, and 14px text. Anything else, such as
+// every search in Bolster looks the same: a soft filled field, a faded search icon, and 14px text. Anything else, such as
 // a clear button, goes after the input.
 export function SearchField({ className, end, ...props }: ComponentProps<typeof InputGroupInput> & { end?: ReactNode }) {
   return <InputGroup className={cn('h-8 rounded-lg border-input/30 bg-input/30 shadow-none *:data-[slot=input-group-addon]:pl-2', className)}>
@@ -398,7 +398,7 @@ export function Menu({ trigger, label, children, disabled, textTrigger = false, 
     <WithTooltip text={tooltip}><DropdownMenuTrigger asChild disabled={disabled}>
       <Button className={triggerClassName} size={textTrigger || primary ? 'default' : 'icon'} variant={triggerVariant ?? (primary ? 'default' : textTrigger ? 'outline' : 'ghost')} aria-label={label}>{trigger}</Button>
     </DropdownMenuTrigger></WithTooltip>
-    {/* Nova sizes menus to the trigger; Folio opens most menus from icon buttons, so size to the content instead. */}
+    {/* Nova sizes menus to the trigger; Bolster opens most menus from icon buttons, so size to the content instead. */}
     <DropdownMenuContent align={align} collisionPadding={8} onFocus={onFocus} className={cn('w-auto min-w-44', contentClassName)}>{children}</DropdownMenuContent>
   </DropdownMenu>
 }

@@ -1,0 +1,10 @@
+// Bolster's hosted MCP server (see server/remote-mcp.ts and "Use your library from Claude" in the README). Clients
+// connect to https://<project-ref>.supabase.co/functions/v1/bolster-mcp. The gateway's JWT check is off (--no-verify-jwt) because
+// clients must reach the OAuth metadata before they have a token; every other request's token is verified here.
+import { createRemoteHandler } from '../../../server/remote-mcp.ts'
+
+const supabaseUrl = Deno.env.get('SUPABASE_URL')
+const supabaseKey = Deno.env.get('BOLSTER_SUPABASE_PUBLISHABLE_KEY') ?? Deno.env.get('SUPABASE_ANON_KEY')
+if (!supabaseUrl || !supabaseKey) throw new Error('SUPABASE_URL and SUPABASE_ANON_KEY (or BOLSTER_SUPABASE_PUBLISHABLE_KEY) must be set.')
+
+Deno.serve(createRemoteHandler({ supabaseUrl, supabaseKey, resource: `${supabaseUrl}/functions/v1/bolster-mcp` }))
