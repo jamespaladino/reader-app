@@ -1,36 +1,43 @@
-// Import library: a full-page flow in four steps (add books, review, confirm, import).
-// The page stays mounted while an import runs, so leaving it doesn't stop the job.
-import { CalendarCheck, Check, ChevronDown, CircleAlert, Command as CommandIcon, Info, CircleCheck, FileText, Library, Paperclip, Pen, RotateCw, Search, X } from 'lucide-react'
+// Import library: a full-page flow in five steps (add books, match, review, confirm, import).
+// Open Library allows about one request a second, so the work is spread out instead of making you wait for it:
+// - Match lists the books at once and matches them in batches of several titles per search, the books on screen first,
+//   so covers, titles and authors fill in as you look. Continue waits for every book, since matches can't be changed later.
+// - Once you leave Match, each matched book's description and details are fetched in the background, through Review,
+//   Confirm and after the import. Books already saved get theirs written to the library as they arrive.
+// - Importing saves every book in one request.
+// The page stays mounted while any of this runs, so leaving it doesn't stop the work.
+import { Check, ChevronDown, CircleAlert, Command as CommandIcon, Info, CircleCheck, FileText, Library, Paperclip, Pen, RotateCw, Search, X } from 'lucide-react'
 import { Fragment, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { duplicate, localToday, statuses, type Entry, type Metadata, type Reading, type Status } from '../library'
-import { importIssues, importValues, parseMarkdown, type ImportRow } from '../markdown'
-import { bookDetails, matchBookMetadata, type Result } from '../open-library'
+import { blankReading, duplicate, localToday, statuses, type Entry, type Metadata, type Reading, type Status } from '../library'
+import { enrichMetadata, openLibrarySources } from '../google-books'
+import { importIssues, importValues, parseList, type ImportRow } from '../markdown'
+import { csvSources, readLibraryCsv, type CsvSource } from '../library-csv'
+import { batchSize, bestMatch, bookDetails, findMatch, searchMany, type Result } from '../open-library'
 import { Completion, errorMessage, SearchResults } from './book-forms'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
-import { Field, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
+import { Field, FieldDescription, FieldLabel, FieldTitle } from '@/components/ui/field'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupTextarea } from '@/components/ui/input-group'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { ChoicePicker, Cover, FormField, Modal, Page, SearchField, SelectionCheckbox, usePhone } from './common'
-import { Command } from '@/components/ui/command'
-import { CommandPalette, CommandResults, CommandRow, CommandSection } from './command'
+import { ChoicePicker, Cover, Modal, Page, SearchField, SelectionCheckbox, usePhone } from './common'
 import { statusIcons } from './status-icons'
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemSeparator, ItemTitle } from '@/components/ui/item'
 import { Progress, type JobStatus } from './progress'
 import { useJobPause } from './use-job-pause'
 import { newId } from '../lib/id'
+import { BulkActions } from './bulk-actions'
 
-type Review = { book?: Metadata; message: string }
-type ImportProgress = { label: string; title: string; done: number; total: number; canPause?: boolean }
+// A row's match. `match` is the Open Library search result, kept for fetching its details; `book` is what the row
+// shows and imports, and `detailed` says whether it has its description and details yet.
+type Review = { book?: Metadata; match?: Result; message: string; detailed?: boolean }
+type Saving = { done: number; total: number }
 type Step = 'source' | 'match' | 'review' | 'confirm' | 'import'
 type Attachment = {
-  id: string; name: string; status: 'reading' | 'done' | 'error'; message?: string; text: string; count: number
+  id: string; name: string; status: 'reading' | 'done' | 'error'; message?: string; rows: Omit<ImportRow, 'id'>[]
 }
 const steps: { id: Step; label: string }[] = [
   { id: 'source', label: 'Add books' }, { id: 'match', label: 'Match' }, { id: 'review', label: 'Review' }, { id: 'confirm', label: 'Confirm' }, { id: 'import', label: 'Import' },
@@ -38,20 +45,12 @@ const steps: { id: Step; label: string }[] = [
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 // A matched book takes Open Library's details, title and authors included, so rough titles (say, from a
 // imported file) are corrected. A book kept as entered stays exactly as typed.
+// An ISBN from the import names the reader's own edition, so it's kept over the match's.
 const matchedBook = (original: Metadata, match?: Metadata): Metadata => match
-  ? { ...original, ...match, title: match.title || original.title, authors: match.authors.length ? match.authors : original.authors }
+  ? { ...original, ...match, title: match.title || original.title, authors: match.authors.length ? match.authors : original.authors,
+    isbn: original.isbn ?? match.isbn }
   : original
-// Books that never got an answer (not checked yet, edited since, or Open Library was unavailable).
-const retryableMessages = new Set<string | undefined>([undefined, 'Metadata pending', 'Metadata unavailable'])
 const plural = (count: number, word: string) => count + ' ' + word + (count === 1 ? '' : 's')
-
-// Text with no Markdown list in it (a PDF, a plain text file, a pasted column of titles) is read one book
-// per line. Paragraphs and page numbers are skipped.
-function asList(text: string) {
-  if (parseMarkdown(text).length) return text
-  return text.split(/\r?\n/).map(line => line.trim()).filter(line => /\p{L}/u.test(line) && line.length <= 160 && !/^#/.test(line))
-    .map(line => '- ' + line).join('\n')
-}
 
 // A file's text. PDFs are read on this device, one line per line of text on the page.
 async function fileText(file: File) {
@@ -83,18 +82,18 @@ function withStatus(row: ImportRow, status: Status): ImportRow {
   return status === 'finished' && !row.year ? { ...row, status, year: localToday().slice(0, 4), date: '' } : { ...row, status }
 }
 
-// A Review row's status: the book page's status picker, with the completion year or date under Read. It shows as a
-// small outline button with the status's icon, and turns red when the row can't be imported as it stands.
-function RowStatus({ row, name, invalid, disabled, change }: {
-  row: ImportRow; name: string; invalid: boolean; disabled: boolean; change: (update: Partial<ImportRow>) => void
+// A Review row's status: the book page's status picker, with the completion year or date under Read, as a small
+// outline button with the status's icon.
+function RowStatus({ row, name, disabled, setStatus, change }: {
+  row: ImportRow; name: string; disabled: boolean; setStatus: (status: Status) => void; change: (update: Partial<ImportRow>) => void
 }) {
-  const status: Status = row.status || 'finished'
-  const Icon = statusIcons[status]
-  const reading: Reading = { status, rating: null, started_at: null, finished_year: Number(row.year) || null, finished_at: row.date || null }
+  const status = row.status
+  const Icon = status ? statusIcons[status] : undefined
+  const reading: Reading = { status: status || 'finished', rating: null, started_at: null, finished_year: Number(row.year) || null, finished_at: row.date || null }
   return <ChoicePicker label={'Status for ' + name} value={status} options={statuses} icons={statusIcons} align="end"
-    change={next => change(withStatus(row, next))}
-    trigger={<Button variant="outline" size="sm" disabled={disabled} aria-invalid={invalid || undefined} aria-label={'Status for ' + name + ': ' + statuses[status]}>
-      <Icon aria-hidden="true" />{statuses[status]}<ChevronDown className="text-muted-foreground" aria-hidden="true" />
+    change={setStatus}
+    trigger={<Button variant="outline" size="sm" disabled={disabled} aria-label={'Status for ' + name + ': ' + (status ? statuses[status] : 'mixed')}>
+      {Icon && <Icon aria-hidden="true" />}{status ? statuses[status] : 'Status'}<ChevronDown className="text-muted-foreground" aria-hidden="true" />
     </Button>}
     details={{ finished: <Completion reading={reading} change={update => change({
       ...('finished_year' in update && { year: update.finished_year ? String(update.finished_year) : '' }),
@@ -151,8 +150,12 @@ function ScreenCenter({ children }: { children: ReactNode }) {
   </div>
 }
 
-export function ImportBooks({ entries, add, close, report, done, finished }: {
-  entries: Entry[]; add: (book: Metadata, reading: Reading) => Promise<unknown>
+export function ImportBooks({ entries, addMany, fillDetails, close, report, done, finished }: {
+  entries: Entry[]
+  // Saves the books in one request; each result is the saved entry, or the error that stopped that book.
+  addMany: (items: { book: Metadata; reading: Reading }[]) => Promise<(Entry | Error)[]>
+  // Writes details found after a book was saved.
+  fillDetails: (entry: Entry, book: Metadata) => Promise<void>
   close: () => void; report: (status: JobStatus | null) => void; done: () => void
   // Called once an import has run, with how many books were added and how many failed.
   finished: (imported: number, failed: number) => void
@@ -160,16 +163,17 @@ export function ImportBooks({ entries, add, close, report, done, finished }: {
   const [step, setStep] = useState<Step>('source')
   const [source, setSource] = useState('')
   const [rows, setRows] = useState<ImportRow[]>([])
-  const [review, setReview] = useState<Record<number, Review>>({})
+  const [review, setReviewState] = useState<Record<number, Review>>({})
   const [selection, setSelection] = useState<ImportRow | null>(null)
   const [query, setQuery] = useState('')
-  const [progress, setProgress] = useState<ImportProgress | null>(null)
-  const { paused, waitUntilResumed, resume } = useJobPause()
-  const [matchSummary, setMatchSummary] = useState('')
+  const [saving, setSaving] = useState<Saving | null>(null)
+  const { paused, togglePause, waitUntilResumed, resume } = useJobPause()
+  const [openLibraryDown, setOpenLibraryDown] = useState(false)
   const [error, setError] = useState('')
   const [failures, setFailures] = useState<string[]>([])
   const [attachments, setAttachments] = useState<Attachment[]>([])
   const attachInput = useRef<HTMLInputElement>(null)
+  const csvInput = useRef<HTMLInputElement>(null)
   const listId = useId()
   const reading = attachments.some(item => item.status === 'reading')
   const [result, setResult] = useState('')
@@ -180,58 +184,70 @@ export function ImportBooks({ entries, add, close, report, done, finished }: {
   const phone = usePhone()
   const [selecting, setSelecting] = useState(false)
   const showChecks = !phone || selecting
-  const [bulkYear, setBulkYear] = useState<string | null>(null)
   const top = useRef<HTMLDivElement>(null)
-  const controller = useRef<AbortController | null>(null)
+  const list = useRef<HTMLDivElement>(null)
   const disposed = useRef(false)
-  const autoMatched = useRef(false)
+  // The background work reads these rather than the render's values, which may be a step behind.
+  const reviewNow = useRef(review)
+  const savedEntries = useRef(new Map<number, Entry>())
+  const inFlight = useRef(new Set<number>())
+  const searchAlone = useRef(new Set<number>())
+  // Saved books from an earlier import whose details hadn't arrived when another import was started.
+  const carried = useRef<{ entered: Metadata; match: Result; entry: Entry }[]>([])
+  const visible = useRef(new Set<number>())
+  const working = useRef(false)
+  // Starting over bumps the generation, so answers for the previous list are dropped.
+  const generation = useRef(0)
+  const controller = useRef(new AbortController())
   useEffect(() => {
     disposed.current = false
+    controller.current = new AbortController()
     return () => {
       disposed.current = true
-      controller.current?.abort()
+      controller.current.abort()
     }
   }, [])
   useEffect(() => { top.current?.scrollIntoView({ block: 'start' }) }, [step])
 
-  // Markdown, text and PDF files are read as lists. Each attachment keeps its own result, so removing one removes its books.
+  function setReview(update: Record<number, Review>) {
+    reviewNow.current = update
+    setReviewState(update)
+  }
+  function setOutcome(id: number, outcome: Review | undefined) {
+    const { [id]: _, ...rest } = reviewNow.current
+    setReview(outcome ? { ...rest, [id]: outcome } : rest)
+  }
+
+  // Markdown, text and PDF files are read as lists. Each attachment keeps its own books, so removing one removes them.
   async function addAttachments(files: File[]) {
     if (attachInput.current) attachInput.current.value = ''
     if (!files.length) return
     setError('')
-    const added: Attachment[] = files.map(file => ({ id: newId(), name: file.name, status: 'reading', text: '', count: 0 }))
+    const added: Attachment[] = files.map(file => ({ id: newId(), name: file.name, status: 'reading', rows: [] }))
     setAttachments(current => [...current, ...added])
     const update = (id: string, patch: Partial<Attachment>) =>
       setAttachments(current => current.map(item => item.id === id ? { ...item, ...patch } : item))
     for (const [index, item] of added.entries()) {
       try {
-        const text = asList((await fileText(files[index])).trim())
-        const count = parseMarkdown(text).length
-        update(item.id, count ? { status: 'done', text, count } : { status: 'error', message: 'No books found. Use one book per line or a list.' })
+        const rows = parseList(await fileText(files[index]))
+        update(item.id, rows.length ? { status: 'done', rows } : { status: 'error', message: 'No books found. Use one book per line.' })
       } catch (cause) { update(item.id, { status: 'error', message: 'Could not read the file. ' + errorMessage(cause) }) }
     }
   }
 
   const removeAttachment = (id: string) => setAttachments(current => current.filter(entry => entry.id !== id))
 
-  // Everything added so far as one list: files first, then pasted text.
-  function combinedSource() {
-    return [...attachments.filter(item => item.status === 'done').map(item => item.text), asList(source.trim())].filter(Boolean).join('\n\n')
+  // A Goodreads or StoryGraph export goes straight to Match, with the statuses, dates and ratings it carries.
+  async function importCsv(file: File | undefined) {
+    if (csvInput.current) csvInput.current.value = ''
+    if (!file) return
+    try {
+      const { rows } = readLibraryCsv(await file.text())
+      if (!rows.length) throw new Error('This export has no books in it.')
+      begin(rows)
+    } catch (cause) { setError(errorMessage(cause)) }
   }
 
-  useEffect(() => {
-    if (progress) report({
-      ...progress, label: paused ? 'Import paused' : 'Importing', running: true, paused,
-      message: paused ? undefined : progress.title,
-    })
-    else if (result) report({
-      label: failures.length ? 'Import finished with issues' : 'Import complete',
-      done: saved.length, total: saved.length, running: false, message: result,
-    })
-    else report(null)
-  }, [progress, result, saved.length, failures.length, report, paused])
-
-  const groups = [...new Set(rows.map(row => row.section))]
   const books = useMemo(() => new Map(rows.map(row => {
     const { book } = importValues(row)
     return [row.id, matchedBook(book, review[row.id]?.book)]
@@ -252,21 +268,149 @@ export function ImportBooks({ entries, add, close, report, done, finished }: {
   const candidates = unsaved.filter(row => !duplicateIds.has(row.id))
   const issues = new Map(candidates.map(row => [row.id, importIssues(row)]))
   const blocked = candidates.filter(row => issues.get(row.id)!.length > 0)
-  const matchable = candidates.filter(row => row.title.trim() && !review[row.id]?.book)
-  const busy = !!progress
-  const retryable = matchable.filter(row => retryableMessages.has(review[row.id]?.message))
-  // Match automatically when the Match step opens; stopping keeps what was found.
-  useEffect(() => {
-    if (step !== 'match' || autoMatched.current || busy || !rows.length) return
-    autoMatched.current = true
-    void matchAll(true).finally(resume)
-  }, [step, rows, busy])
+  const busy = !!saving
+  // The books the background work is for: those still to import, and those this import saved.
+  const workRows = rows.filter(row => saved.includes(row.id) || !duplicateIds.has(row.id))
+  const toMatch = workRows.filter(row => row.title.trim())
+  const checked = toMatch.filter(row => review[row.id]).length
+  const toDetail = workRows.filter(row => review[row.id]?.match)
+  const detailed = toDetail.filter(row => review[row.id].detailed).length
+  const matching = step !== 'source' && !openLibraryDown && checked < toMatch.length
+  const detailing = step !== 'source' && step !== 'match' && !openLibraryDown && detailed < toDetail.length
+  const unavailable = toMatch.filter(row => review[row.id]?.message === 'Metadata unavailable')
   // Every book starts without a status, so this is guidance rather than an error.
-  const missingStatus = blocked.filter(row => !row.status).length
-  const reviewReason = missingStatus
-    ? 'Choose a status for ' + plural(missingStatus, 'book') + ' to continue. A section status sets a whole group at once.'
-    : blocked.length ? 'Fix the completion year for ' + plural(blocked.length, 'book') + ' to continue.'
+  const reviewReason = blocked.length ? 'Fix the completion year for ' + plural(blocked.length, 'book') + ' to continue.'
     : candidates.length === 0 ? 'Nothing is eligible to import: every book is already in your library.' : ''
+
+  const live = useRef({ step, selection, workRows, entries, openLibraryDown })
+  live.current = { step, selection, workRows, entries, openLibraryDown }
+
+  // Pause is only offered while matching, so the background details never stay paused once it's done.
+  useEffect(() => { if (!matching && !saving && paused) resume() }, [matching, saving, paused, resume])
+
+  useEffect(() => {
+    if (saving) report({ label: paused ? 'Import paused' : 'Importing', done: saving.done, total: saving.total, running: true, paused, togglePause })
+    // Book details arriving in the background aren't shown here; only matching, which the import waits for.
+    else if (matching) report({
+      label: paused ? 'Import paused' : 'Matching books', done: checked, total: toMatch.length, running: true, paused, togglePause,
+    })
+    else if (result) report({
+      label: failures.length ? 'Import finished with issues' : 'Import complete',
+      done: saved.length, total: saved.length, running: false, message: result,
+    })
+    else report(null)
+  }, [saving, matching, checked, toMatch.length, result, saved.length, failures.length, report, paused, togglePause])
+
+  // The books on screen are matched first. Rows carry their id in data-row.
+  useEffect(() => {
+    const root = list.current
+    if (!root) return
+    const observer = new IntersectionObserver(items => {
+      for (const item of items) {
+        const id = Number((item.target as HTMLElement).dataset.row)
+        if (item.isIntersecting) visible.current.add(id)
+        else visible.current.delete(id)
+      }
+    })
+    root.querySelectorAll('[data-row]').forEach(row => observer.observe(row))
+    return () => { observer.disconnect(); visible.current.clear() }
+  }, [step, rows])
+
+  // One piece of background work at a time, about a second apart, until there is none left. Any change that could
+  // add work starts it again. It waits while paused and while a match is being edited.
+  useEffect(() => { void work() }, [step, rows, review, selection, openLibraryDown, saved])
+
+  async function work() {
+    if (working.current) return
+    working.current = true
+    try {
+      while (!disposed.current) {
+        await waitUntilResumed()
+        const task = nextTask()
+        if (!task) break
+        await task()
+        await wait(1000)
+      }
+    } finally { working.current = false }
+  }
+
+  function nextTask(): (() => Promise<void>) | undefined {
+    const { step, selection, workRows, openLibraryDown } = live.current
+    if (selection) return
+    if (step !== 'source' && !openLibraryDown) {
+      const review = reviewNow.current
+      const onScreenFirst = (list: ImportRow[]) => [...list.filter(row => visible.current.has(row.id)), ...list.filter(row => !visible.current.has(row.id))]
+      const unchecked = onScreenFirst(workRows.filter(row => row.title.trim() && !review[row.id] && !inFlight.current.has(row.id)))
+      const batch = unchecked.filter(row => !searchAlone.current.has(row.id)).slice(0, batchSize)
+      if (batch.length) return () => matchBatch(batch)
+      if (unchecked.length) return () => matchAlone(unchecked[0])
+      const row = step === 'match' ? undefined
+        : onScreenFirst(workRows.filter(row => review[row.id]?.match && !review[row.id].detailed && !inFlight.current.has(row.id)))[0]
+      if (row) return () => addDetails(row)
+    }
+    const item = carried.current.shift()
+    if (item) return () => fetchDetails(item.match, controller.current.signal).then(book => saveDetails(item.entry, item.entered, book)).catch(() => {})
+  }
+
+  // Runs one request's worth of work for some rows, dropping the answer if the list was started over meanwhile.
+  async function run(ids: number[], request: (signal: AbortSignal) => Promise<void>) {
+    const current = generation.current
+    ids.forEach(id => inFlight.current.add(id))
+    try { await request(controller.current.signal) }
+    catch {
+      if (current !== generation.current || controller.current.signal.aborted) return
+      // Open Library didn't answer: mark these books and stop until Retry.
+      for (const id of ids) setOutcome(id, { message: 'Metadata unavailable' })
+      setOpenLibraryDown(true)
+    } finally { ids.forEach(id => inFlight.current.delete(id)) }
+  }
+
+  // Several books in one search. A book the batch didn't find gets a search of its own later.
+  const matchBatch = (batch: ImportRow[]) => run(batch.map(row => row.id), async signal => {
+    const current = generation.current
+    const results = await searchMany(batch.map(row => importValues(row).book), signal)
+    if (current !== generation.current) return
+    for (const row of batch) {
+      const match = bestMatch(importValues(row).book, results)
+      if (match) setOutcome(row.id, { book: match.book, match, message: 'Matched' })
+      else searchAlone.current.add(row.id)
+    }
+  })
+
+  const matchAlone = (row: ImportRow) => run([row.id], async signal => {
+    const current = generation.current
+    const { match, message } = await findMatch(importValues(row).book, signal)
+    if (current === generation.current) setOutcome(row.id, { book: match?.book, match, message })
+  })
+
+  // A matched book's description and details: Open Library's, then Google Books' for any gaps. A book that's already
+  // saved gets them written to the library, unless they now make it a copy of another book there.
+  const addDetails = (row: ImportRow) => run([row.id], async signal => {
+    const current = generation.current
+    const outcome = reviewNow.current[row.id]
+    const match = outcome.match!
+    const book = await fetchDetails(match, signal)
+    if (current !== generation.current || reviewNow.current[row.id]?.match !== match) return
+    setOutcome(row.id, { ...outcome, book, detailed: true })
+    const entry = savedEntries.current.get(row.id)
+    if (entry) await saveDetails(entry, importValues(row).book, book)
+  })
+
+  async function fetchDetails(match: Result, signal: AbortSignal) {
+    const found = await bookDetails(match, signal).catch(cause => { if (signal.aborted) throw cause; return match.book })
+    return enrichMetadata(openLibrarySources(found), { signal })
+  }
+
+  async function saveDetails(entry: Entry, entered: Metadata, book: Metadata) {
+    const full = matchedBook(entered, book)
+    if (live.current.entries.some(other => other.id !== entry.id && duplicate(other.book, full))) return
+    await fillDetails(entry, full).catch(() => {})
+  }
+
+  function retry() {
+    for (const row of unavailable) setOutcome(row.id, undefined)
+    setOpenLibraryDown(false)
+  }
 
   function toggleSelection(ids: number[]) {
     setSelected(current => {
@@ -280,145 +424,107 @@ export function ImportBooks({ entries, add, close, report, done, finished }: {
     })
   }
 
-  // Bulk actions for the selected rows, the same as the Library's: a status, or a completion year for those marked Read.
+  // The selected rows' status, and the completion year or date of those marked Read, from the Actions menu. It shows
+  // each when the selected rows share it.
+  const shared = <K extends 'status' | 'year' | 'date'>(list: ImportRow[], key: K): ImportRow[K] | '' =>
+    list.length && list.every(row => row[key] === list[0][key]) ? list[0][key] : ''
+  const selectedRead = selectedRows.filter(row => row.status === 'finished')
+
   function setSelectedStatus(status: Status) {
     const ids = new Set(selectedRows.map(row => row.id))
     setRows(current => current.map(row => ids.has(row.id) ? withStatus(row, status) : row))
   }
 
-  function setSelectedYear(year: string) {
+  function setSelectedCompletion(update: Partial<ImportRow>) {
     const ids = new Set(selectedRows.filter(row => row.status === 'finished').map(row => row.id))
-    setRows(current => current.map(row => ids.has(row.id) ? { ...row, year, date: '' } : row))
-    setBulkYear(null)
+    setRows(current => current.map(row => ids.has(row.id) ? { ...row, ...update } : row))
   }
 
+  // The pasted text and attached files, as one list.
   function startReview() {
-    const parsed = parseMarkdown(combinedSource())
-    if (!parsed.length) { setError('No books found. Use a numbered or bulleted list, one book per line.'); return }
+    const parsed = [...attachments.flatMap(item => item.status === 'done' ? item.rows : []), ...parseList(source)]
+    if (!parsed.length) { setError('No books found. Put one book per line, as Title — Author.'); return }
+    begin(parsed)
+  }
+
+  function begin(parsed: Omit<ImportRow, 'id'>[]) {
+    generation.current++
+    searchAlone.current.clear()
+    savedEntries.current.clear()
     setError('')
-    setRows(parsed)
+    // A book without a status (any pasted book, or an export's other shelves) starts as Read, and a Read book without
+    // a completion year is set to this year.
+    setRows(parsed.map((row, id) => withStatus({ ...row, id }, row.status || 'finished')))
     setReview({})
     setSaved([])
     setSelected(new Set())
-    setBulkYear(null)
     setResult('')
     setFailures([])
-    setMatchSummary('')
-    autoMatched.current = false
+    setOpenLibraryDown(false)
+    resume()
     setStep('match')
   }
 
   function patch(id: number, update: Partial<ImportRow>) {
     setRows(current => current.map(row => row.id === id ? { ...row, ...update } : row))
     if ('title' in update || 'authors' in update) {
-      setReview(current => ({ ...current, [id]: { message: 'Metadata pending' } }))
+      searchAlone.current.delete(id)
+      setOutcome(id, undefined)
     }
   }
 
-  async function matchAll(automatic = false) {
-    const outcomes = { ...review }
-    const pending = automatic ? matchable.filter(row => retryableMessages.has(review[row.id]?.message)) : matchable
-    if (busy || !pending.length) return outcomes
-    setError('')
-    setMatchSummary('')
-    const abort = new AbortController()
-    controller.current = abort
-    let checked = 0
-    let matched = 0
-    let needsReview = 0
-    let unavailable = false
-    for (const row of pending) {
-      await waitUntilResumed()
-      if (abort.signal.aborted) break
-      const updateProgress = (label: string) => setProgress({
-        label, title: row.title, done: checked, total: pending.length, canPause: true,
-      })
-      updateProgress('Searching Open Library')
-      const book = importValues(row).book
-      let outcome: Review
-      try {
-        outcome = await matchBookMetadata(book, abort.signal, () => updateProgress('Retrieving book details'))
-      } catch {
-        outcome = { message: 'Metadata unavailable' }
-        unavailable = true
-      }
-      if (abort.signal.aborted) break
-      outcomes[row.id] = outcome
-      setReview(current => ({ ...current, [row.id]: outcome }))
-      checked++
-      if (outcome.book) matched++
-      else if (!unavailable) needsReview++
-      if (unavailable || checked === pending.length) break
-      updateProgress('Waiting before the next lookup')
-      await wait(1000)
-    }
-    if (!automatic) resume()
-    setProgress(null)
-    const ending = abort.signal.aborted ? 'Matching stopped.' : unavailable ? 'Open Library is unavailable.' : 'Matching complete.'
-    setMatchSummary(ending + ' ' + checked + ' of ' + pending.length + ' checked · ' + matched + ' matched · ' + needsReview + ' unmatched or uncertain. Books without a match keep their original details.')
-    return outcomes
-  }
-
-  async function selectMatch(match: Result) {
+  // A match chosen by hand. Its details are fetched with the others once you leave Match.
+  function selectMatch(match: Result) {
     if (!selection) return
-    const id = selection.id
+    setOutcome(selection.id, { book: match.book, match, message: 'Selected' })
     setSelection(null)
-    const abort = new AbortController()
-    controller.current = abort
-    setProgress({ label: 'Retrieving book details', title: match.book.title, done: 0, total: 1 })
-    const book = await bookDetails(match, abort.signal).catch(() => match.book)
-    if (abort.signal.aborted) return
-    setReview(current => ({ ...current, [id]: { book, message: 'Selected' } }))
-    setProgress(null)
   }
 
+  // Saves every book at once, 100 to a request. Each keeps what matching has found so far; details still on their way
+  // are written to the library when they arrive.
   async function runImport() {
     if (reviewReason) return
     setStep('import')
     const batch = candidates
-    let count = 0
     const failed: string[] = []
+    let count = 0
     setError('')
     setFailures([])
-    const outcomes = review
-    setProgress({ label: 'Saving books', title: batch[0].title, done: 0, total: batch.length, canPause: true })
-    for (const [i, row] of batch.entries()) {
-      await waitUntilResumed()
+    setSaving({ done: 0, total: batch.length })
+    for (let offset = 0; offset < batch.length; offset += 100) {
+      const chunk = batch.slice(offset, offset + 100)
+      const results = await addMany(chunk.map(row => ({
+        book: matchedBook(importValues(row).book, reviewNow.current[row.id]?.book), reading: importValues(row).reading,
+      }))).catch(cause => chunk.map(() => cause instanceof Error ? cause : new Error(String(cause))))
       if (disposed.current) return
-      try {
-        const book = matchedBook(importValues(row).book, outcomes[row.id]?.book)
-        setProgress({ label: 'Saving books', title: row.title, done: i, total: batch.length, canPause: true })
-        await add(book, importValues(row).reading)
-        setSaved(current => [...current, row.id])
-        count++
-      } catch (cause) { failed.push(row.title + ' — ' + errorMessage(cause)) }
-      setProgress(current => current && { ...current, done: i + 1 })
+      chunk.forEach((row, index) => {
+        const item = results[index]
+        if (item instanceof Error || !item) failed.push(row.title + ' — ' + errorMessage(item ?? 'Not saved.'))
+        else { savedEntries.current.set(row.id, item); count++ }
+      })
+      setSaved([...savedEntries.current.keys()])
+      setSaving({ done: offset + chunk.length, total: batch.length })
     }
-    resume()
-    setProgress(null)
+    setSaving(null)
     setResult(plural(count, 'book') + ' imported.')
     setFailures(failed)
     finished(count, failed.length)
   }
 
   function restart() {
-    setStep('source'); setSource(''); attachments.forEach(item => removeAttachment(item.id)); setRows([]); setResult(''); setFailures([]); setMatchSummary(''); setError('')
+    // Books this import saved that are still waiting for their details keep their place in the queue.
+    carried.current.push(...rows.flatMap(row => {
+      const outcome = reviewNow.current[row.id], entry = savedEntries.current.get(row.id)
+      return outcome?.match && !outcome.detailed && entry ? [{ entered: importValues(row).book, match: outcome.match, entry }] : []
+    }))
+    generation.current++
+    setStep('source'); setSource(''); attachments.forEach(item => removeAttachment(item.id)); setRows([]); setReview({}); setSaved([])
+    savedEntries.current.clear(); setResult(''); setFailures([]); setError(''); setOpenLibraryDown(false)
   }
 
-  // Confirm-step summary: what will be imported, by status, and what is left out.
-  // Matching the whole list takes over the screen. Fetching the details for one chosen match doesn't, so the list
-  // stays where it was scrolled. Only whole-list runs mark their progress `canPause`.
-  const matchingAll = !!progress?.canPause
-  // When the match list appears (after matching, or a retry), the books needing attention move to the top. The order
-  // is fixed then, so a book you match while working through them stays where it is rather than jumping down the list.
-  const matchListShown = step === 'match' && !matchingAll
-  const [attentionFirst, setAttentionFirst] = useState<{ shown: boolean; ids: Set<number> }>({ shown: false, ids: new Set() })
-  if (attentionFirst.shown !== matchListShown) setAttentionFirst({ shown: matchListShown,
-    ids: matchListShown ? new Set(candidates.filter(row => review[row.id] && !review[row.id].book).map(row => row.id)) : attentionFirst.ids })
-  const matchOrder = [...candidates.filter(row => attentionFirst.ids.has(row.id)), ...candidates.filter(row => !attentionFirst.ids.has(row.id))]
   // For the Match step's summary: books Open Library matched, and checked books it couldn't.
   const matchedRows = candidates.filter(row => review[row.id]?.book).length
-  const needsReview = candidates.filter(row => review[row.id] && !review[row.id].book).length
+  const needsReview = candidates.filter(row => !review[row.id]?.book).length
   const byStatus = (Object.keys(statuses) as Status[]).map(status => ({ status, count: candidates.filter(row => row.status === status).length }))
   const finishedImport = step === 'import' && !busy && !!result
 
@@ -426,9 +532,9 @@ export function ImportBooks({ entries, add, close, report, done, finished }: {
     <Button variant="ghost" onClick={close}>Cancel</Button>
     <Button disabled={reading || (!source.trim() && !attachments.some(item => item.status === 'done'))} onClick={startReview}>Continue</Button>
   </> : step === 'match' ? <>
-    {/* Going back stops matching; what was found so far is kept. */}
-    <Button variant="outline" onClick={() => { controller.current?.abort(); resume(); setStep('source'); setMatchSummary('') }}>Back</Button>
-    <Button disabled={busy} onClick={() => setStep('review')}>Continue</Button>
+    {/* Matches can only be changed on this step, so Continue waits until every book has been checked. */}
+    <Button variant="outline" onClick={() => setStep('source')}>Back</Button>
+    <Button disabled={matching} onClick={() => setStep('review')}>Continue</Button>
   </> : step === 'review' ? <>
     <Button variant="outline" disabled={busy} onClick={() => setStep('match')}>Back</Button>
     <Button disabled={busy || !!reviewReason} onClick={() => setStep('confirm')}>Continue</Button>
@@ -455,77 +561,98 @@ export function ImportBooks({ entries, add, close, report, done, finished }: {
     <div className="mb-8 md:-mt-2"><Stepper current={step} complete={finishedImport} /></div>
 
     <div className="flex flex-1 flex-col pb-6 md:pb-20">
-      {step === 'source' && <div className="grid gap-6">
+      {step === 'source' && <div className="grid gap-8">
+        {error && <Alert variant="destructive"><CircleAlert /><AlertDescription>{error}</AlertDescription></Alert>}
+        {/* Another app's library export: choosing the file starts matching straight away. */}
         <Field>
-          {/* The placeholder shows the format; the label stays for screen readers. */}
-          <FieldLabel htmlFor={listId} className="sr-only">Your books</FieldLabel>
+          <FieldTitle>From another app</FieldTitle>
+          <input ref={csvInput} type="file" className="sr-only" tabIndex={-1} aria-label="Library export"
+            accept=".csv,text/csv" onChange={event => void importCsv(event.target.files?.[0])} />
+          <ItemGroup className="gap-2">
+            {(Object.entries(csvSources) as [CsvSource, typeof csvSources[CsvSource]][]).map(([name, { instructions }]) =>
+              <Item key={name} variant="outline">
+                <ItemContent>
+                  <ItemTitle>{name}</ItemTitle>
+                  <ItemDescription>{instructions}</ItemDescription>
+                </ItemContent>
+                <ItemActions>
+                  <Button variant="outline" size="sm" aria-label={'Choose ' + name + ' export'} onClick={() => csvInput.current?.click()}>Choose CSV</Button>
+                </ItemActions>
+              </Item>)}
+          </ItemGroup>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor={listId}>Paste a list</FieldLabel>
+          <FieldDescription>One book per line. Or add PDF, text, or markdown files.</FieldDescription>
           <input ref={attachInput} type="file" multiple className="sr-only" tabIndex={-1} aria-label="Files"
             accept=".md,.markdown,.txt,.pdf,text/markdown,text/plain,application/pdf" onChange={event => void addAttachments([...(event.target.files ?? [])])} />
           <InputGroup>
             {/* Attachments sit inside the box, above the pasted text, like files attached to a message. */}
             {attachments.length > 0 && <InputGroupAddon align="block-start" className="cursor-default pb-0 font-normal text-foreground select-auto">
-              <ul className="grid w-full gap-2 sm:grid-cols-2" aria-label="Attached files">
-                {attachments.map(item => <li key={item.id}>
+              <ul className="flex w-full flex-wrap gap-2" aria-label="Attached files">
+                {attachments.map(item => <li key={item.id} className="max-w-full">
                   <Item variant="outline" size="xs" className={'bg-background ' + (item.status === 'error' ? 'border-destructive/40' : '')}>
-                    <ItemMedia className="size-10 shrink-0 rounded-md bg-muted">
-                      <FileText className="m-auto size-4 text-muted-foreground" />
+                    <ItemMedia variant="icon" role="status" aria-label={item.status === 'reading' ? 'Reading file' : item.status === 'error' ? "Couldn't read" : 'File'}>
+                      {item.status === 'reading' ? <Spinner /> : item.status === 'error' ? <CircleAlert className="text-destructive" /> : <FileText />}
                     </ItemMedia>
                     <ItemContent className="min-w-0">
                       <ItemTitle className="w-full truncate">{item.name}</ItemTitle>
-                      <ItemDescription className={'flex items-center gap-1.5 ' + (item.status === 'error' ? 'text-destructive' : '')} role="status">
-                        {item.status === 'reading' ? <><Spinner className="size-3.5" /> Reading file…</>
-                          : item.status === 'error' ? item.message : plural(item.count, 'book') + ' found'}
-                      </ItemDescription>
+                      {item.status === 'error' && <ItemDescription className="text-destructive">{item.message}</ItemDescription>}
                     </ItemContent>
                     <ItemActions>
-                      <Button variant="ghost" size="icon-sm" aria-label={'Remove ' + item.name} disabled={item.status === 'reading'}
+                      <Button variant="ghost" size="icon-xs" aria-label={'Remove ' + item.name} disabled={item.status === 'reading'}
                         onClick={() => removeAttachment(item.id)}><X /></Button>
                     </ItemActions>
                   </Item>
                 </li>)}
               </ul>
             </InputGroupAddon>}
-            <InputGroupTextarea id={listId} className="min-h-40 font-mono" value={source} onChange={event => setSource(event.target.value)}
-              placeholder={'## Read 2026\n- The Left Hand of Darkness — Ursula K. Le Guin\n\n## To read\n- Walden — Henry David Thoreau'} />
-            <InputGroupAddon align="block-end" className="border-t">
+            <InputGroupTextarea id={listId} value={source} onChange={event => setSource(event.target.value)}
+              placeholder={'The Left Hand of Darkness — Ursula K. Le Guin\nWalden — Henry David Thoreau'} />
+            <InputGroupAddon align="block-end">
               <InputGroupButton variant="outline" size="sm" onClick={() => attachInput.current?.click()}><Paperclip /> Add files</InputGroupButton>
             </InputGroupAddon>
           </InputGroup>
         </Field>
-        {error && <Alert variant="destructive"><CircleAlert /><AlertDescription>{error}</AlertDescription></Alert>}
       </div>}
 
-      {/* While matching runs, the progress has the page to itself; the list appears once it's done. */}
-      {step === 'match' && matchingAll && progress && <ScreenProgress title={paused ? 'Paused' : 'Adding books'} label="Matching progress" done={progress.done} total={progress.total} />}
-
-      {step === 'match' && !matchingAll && <div className="grid gap-4">
+      {step === 'match' && <div className="grid gap-4">
         {/* Stock shadcn alerts, with a title, description and action. */}
-        {matchedRows > 0 || needsReview > 0 ? <Alert role="status">{needsReview ? <CircleAlert /> : <CircleCheck />}
+        {matching ? <Alert role="status"><Spinner />
+          <AlertTitle>Matching books <span className="font-normal text-muted-foreground tabular-nums">{checked} of {toMatch.length}</span></AlertTitle>
+          <AlertDescription>{paused ? 'Paused. Resume it from Activity in Settings.' : 'Finding covers and details for each book.'}</AlertDescription>
+        </Alert> : candidates.length > 0 && <Alert role="status">{needsReview ? <CircleAlert /> : <CircleCheck />}
           <AlertTitle>{plural(matchedRows, 'book') + ' matched'}</AlertTitle>
-          <AlertDescription>{needsReview ? plural(needsReview, 'book') + (needsReview === 1 ? ' needs' : ' need') + ' your review.' : 'Every book matched.'}</AlertDescription>
-        </Alert> : null}
+          {needsReview > 0 && <AlertDescription>{needsReview + (needsReview === 1 ? ' needs' : ' need') + ' review. Choose a match to get each book’s cover and details.'}</AlertDescription>}
+        </Alert>}
         {duplicateIds.size > 0 && <Alert role="status"><Info />
           <AlertTitle>{plural(duplicateIds.size, 'book') + ' already in your library will be skipped'}</AlertTitle>
         </Alert>}
-        {!busy && retryable.length > 0 && autoMatched.current && <Alert className="has-data-[slot=alert-action]:pr-24"><CircleAlert />
-          <AlertTitle>{plural(retryable.length, 'book')} {retryable.length === 1 ? "wasn't" : "weren't"} checked</AlertTitle>
-          <AlertDescription>{matchSummary.startsWith('Open Library is unavailable') ? 'Open Library didn’t respond. ' : ''}Retry, or continue and they'll be added as entered.</AlertDescription>
-          <AlertAction className="top-0.5"><Button variant="ghost" onClick={() => void matchAll()}><RotateCw /> Retry</Button></AlertAction>
+        {openLibraryDown && <Alert className="has-data-[slot=alert-action]:pr-24"><CircleAlert />
+          <AlertTitle>Open Library didn’t respond</AlertTitle>
+          <AlertDescription>Retry, or continue and unmatched books will be added as entered.</AlertDescription>
+          <AlertAction className="top-0.5"><Button variant="ghost" onClick={retry}><RotateCw /> Retry</Button></AlertAction>
         </Alert>}
-        <div>
-        <div className="import-bulk border-b"><h2 className="text-sm font-medium">Books <span className="font-normal text-muted-foreground tabular-nums">({candidates.length})</span></h2></div>
+        {/* Books needing review come first, then those matched. While matching runs, the books not checked yet follow. */}
+        <div ref={list} className="grid gap-6">
+        {([
+          ['Needs review', candidates.filter(row => !row.title.trim() || (review[row.id] && !review[row.id].book))],
+          ['Matched', candidates.filter(row => review[row.id]?.book)],
+          ['Matching', candidates.filter(row => row.title.trim() && !review[row.id])],
+        ] as const).map(([heading, group]) => group.length > 0 && <section key={heading}>
+        <div className="import-bulk border-b"><h2 className="text-sm font-medium">{heading} <span className="font-normal text-muted-foreground tabular-nums">({group.length})</span></h2></div>
         <ItemGroup className="gap-0 has-data-[size=sm]:gap-0">
-          {matchOrder.map((row, index) => {
+          {group.map((row, index) => {
             const outcome = review[row.id]
             const entered = importValues(row).book
             const findMatch = () => { setSelection(row); setQuery([row.title, entered.authors[0]].filter(Boolean).join(' ')) }
             const book = outcome?.book
-            // Two states: matched, and needing attention. Books not checked yet show neither.
+            // Three states: still matching, matched, and needing attention.
             const attention = !book && outcome
-            const state = attention ? (outcome.message === 'Metadata unavailable' ? "Couldn't check" : outcome.message === 'No match found' ? 'No match found' : 'Needs a match')
-              : book ? 'Matched' : ''
+            const state = !outcome ? (row.title.trim() ? 'Matching' : '') : attention ? (outcome.message === 'Metadata unavailable' ? "Couldn't check" : outcome.message === 'No match found' ? 'No match found' : 'Needs a match')
+              : 'Matched'
             const shown = book ?? entered
-            return <Fragment key={row.id}>{index > 0 && <ItemSeparator className="my-0" />}<Item size="sm" className="px-0">
+            return <Fragment key={row.id}>{index > 0 && <ItemSeparator className="my-0" />}<Item size="sm" className="px-0" data-row={row.id}>
               <ItemMedia className="shrink-0 self-start"><Cover book={shown} size="sm" /></ItemMedia>
               <ItemContent className="min-w-0">
                 <ItemTitle className="wrap-anywhere">{shown.title || 'Untitled'}</ItemTitle>
@@ -533,55 +660,32 @@ export function ImportBooks({ entries, add, close, report, done, finished }: {
               </ItemContent>
               <ItemActions className="flex-wrap justify-end">
                 {state && <span role="img" aria-label={state} title={state} className="flex size-8 items-center justify-center">
-                  {attention ? <CircleAlert className="size-4 text-destructive" /> : <CircleCheck className="size-4 text-success" />}
+                  {!outcome ? <Spinner className="size-4 text-muted-foreground" /> : attention ? <CircleAlert className="size-4 text-destructive" /> : <CircleCheck className="size-4 text-success" />}
                 </span>}
-                <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={'Edit match for ' + row.title} disabled={busy} onClick={findMatch}><Pen /></Button></TooltipTrigger>
+                <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={'Edit match for ' + row.title} onClick={findMatch}><Pen /></Button></TooltipTrigger>
                   <TooltipContent>Edit match</TooltipContent></Tooltip>
               </ItemActions>
             </Item></Fragment>
           })}
         </ItemGroup>
+        </section>)}
         </div>
       </div>}
 
       {step === 'review' && <div className="grid gap-4">
-        {progress && <div className="progress" role="status">
-          <p>{paused ? 'Paused' : progress.label} · {progress.done} of {progress.total} checked</p>
-          <p className="muted">{progress.title}</p>
-          <Progress label={progress.label} value={progress.done} max={progress.total} />
-        </div>}
-        {/* Missing statuses show on the rows themselves, so only other problems get a notice. */}
-        {reviewReason && !missingStatus && !busy && <Alert><CircleAlert /><AlertDescription>{reviewReason}</AlertDescription></Alert>}
+        {reviewReason && !busy && <Alert><CircleAlert /><AlertDescription>{reviewReason}</AlertDescription></Alert>}
         {selectedRows.length > 0 && <div className="library-selection import-selection" role="group" aria-label="Bulk actions for selected books">
           <span role="status" className="muted mr-2">{selectedRows.length} selected</span>
           <Button variant="outline" disabled={busy} aria-haspopup="dialog" onClick={() => setBulkActionsOpen(true)}>
             <CommandIcon /> Actions
           </Button>
-          {bulkActionsOpen && <CommandPalette open onOpenChange={open => { if (!open) setBulkActionsOpen(false) }}
-            title="Import actions" description="Choose an action for the selected books.">
-            {/* No search field: the root takes focus, so the arrow keys still move through the actions. */}
-            <Command label="Import actions" tabIndex={0} className="outline-none">
-              <CommandResults className="pt-1">
-                <CommandSection heading="Status">
-                  {(Object.entries(statuses) as [Status, string][]).map(([value, label]) => {
-                    const Icon = statusIcons[value]
-                    return <CommandRow key={value} value={label} keywords={['reading status']}
-                      disabled={selectedRows.every(row => row.status === value)}
-                      onSelect={() => { setBulkActionsOpen(false); setSelectedStatus(value) }}>
-                      <Icon />{label}
-                    </CommandRow>
-                  })}
-                </CommandSection>
-                <CommandSection heading="Details">
-                  <CommandRow value="Completion year" keywords={['reading details']}
-                    disabled={!selectedRows.some(row => row.status === 'finished')}
-                    onSelect={() => { setBulkActionsOpen(false); setBulkYear('') }}>
-                    <CalendarCheck />Completion year
-                  </CommandRow>
-                </CommandSection>
-              </CommandResults>
-            </Command>
-          </CommandPalette>}
+          {bulkActionsOpen && <BulkActions title="Import actions" count={selectedRows.length} close={() => setBulkActionsOpen(false)}
+            status={shared(selectedRows, 'status')} setStatus={setSelectedStatus}
+            completion={{ ...blankReading, status: 'finished', finished_year: Number(shared(selectedRead, 'year')) || null, finished_at: shared(selectedRead, 'date') || null }}
+            changeCompletion={update => setSelectedCompletion({
+              ...('finished_year' in update && { year: update.finished_year ? String(update.finished_year) : '' }),
+              ...('finished_at' in update && { date: update.finished_at ?? '' }),
+            })} />}
           <Button size="icon" variant="ghost" aria-label="Clear selection" title="Clear selection" disabled={busy} onClick={() => setSelected(new Set())}><X size={19} /></Button>
         </div>}
         <div>
@@ -591,37 +695,25 @@ export function ImportBooks({ entries, add, close, report, done, finished }: {
           {phone && <Button variant="ghost" className="-my-1.5 ml-auto" disabled={busy} aria-pressed={selecting}
             onClick={() => { if (selecting) setSelected(new Set()); setSelecting(!selecting) }}>{selecting ? 'Done' : 'Select books'}</Button>}
         </div>
-        <div className="import-list">
+        <div className="import-list" ref={list}>
           {/* Books already in the library are skipped, so they aren't listed here. */}
-          {groups.map(section => {
-            const group = rows.filter(row => row.section === section && !duplicateIds.has(row.id))
-            if (!group.length) return null
-            const common = group.every(row => row.status === group[0].status) ? group[0].status : ''
-            return <section key={section}>
-              {section !== 'Unheaded entries' && <div className="group-heading"><div className="import-group-title"><SlideIn show={showChecks} gap="heading"><SelectionCheckbox label={'Select section ' + section} ids={group.filter(row => !saved.includes(row.id)).map(row => row.id)} selected={selected} disabled={busy} toggle={toggleSelection} /></SlideIn><h3 className="text-sm font-medium">{section}</h3></div><NativeSelect aria-label={'Status for section ' + section} disabled={busy} value={common} onChange={e => {
-                const status = e.target.value as Status | ''
-                setRows(current => current.map(row => row.section === section && !saved.includes(row.id) && !duplicateIds.has(row.id) ? (status ? withStatus(row, status) : { ...row, status }) : row))
-              }}><NativeSelectOption value="" disabled>Status</NativeSelectOption>{Object.entries(statuses).map(([key, label]) => <NativeSelectOption value={key} key={key}>{label}</NativeSelectOption>)}</NativeSelect></div>}
-              <ItemGroup className="gap-0 has-data-[size=sm]:gap-0">
-                {group.map((row, index) => {
-                  const rowIssues = issues.get(row.id) ?? []
-                  const shown = review[row.id]?.book ?? importValues(row).book
-                  const name = row.title || 'untitled book'
-                  return <Fragment key={row.id}>{index > 0 && <ItemSeparator className="my-0" />}<Item size="sm" className="px-0">
-                    <SlideIn show={showChecks} gap="row"><SelectionCheckbox label={'Select ' + name} ids={[row.id]} selected={selected} disabled={busy} toggle={toggleSelection} /></SlideIn>
-                    <ItemMedia className="shrink-0 self-start"><Cover book={shown} size="sm" /></ItemMedia>
-                    <ItemContent className="min-w-0">
-                      <ItemTitle className="wrap-anywhere">{shown.title || 'Untitled'}</ItemTitle>
-                      <ItemDescription>{shown.authors.join(', ') || 'No author'}</ItemDescription>
-                    </ItemContent>
-                    <ItemActions>
-                      <RowStatus row={row} name={name} invalid={rowIssues.some(issue => issue !== 'Enter a title.')} disabled={busy} change={update => patch(row.id, update)} />
-                    </ItemActions>
-                  </Item></Fragment>
-                })}
-              </ItemGroup>
-            </section>
-          })}
+          <ItemGroup className="gap-0 has-data-[size=sm]:gap-0">
+            {candidates.map((row, index) => {
+              const shown = review[row.id]?.book ?? importValues(row).book
+              const name = row.title || 'untitled book'
+              return <Fragment key={row.id}>{index > 0 && <ItemSeparator className="my-0" />}<Item size="sm" className="px-0" data-row={row.id}>
+                <SlideIn show={showChecks} gap="row"><SelectionCheckbox label={'Select ' + name} ids={[row.id]} selected={selected} disabled={busy} toggle={toggleSelection} /></SlideIn>
+                <ItemMedia className="shrink-0 self-start"><Cover book={shown} size="sm" /></ItemMedia>
+                <ItemContent className="min-w-0">
+                  <ItemTitle className="wrap-anywhere">{shown.title || 'Untitled'}</ItemTitle>
+                  <ItemDescription>{shown.authors.join(', ') || 'No author'}</ItemDescription>
+                </ItemContent>
+                <ItemActions>
+                  <RowStatus row={row} name={name} disabled={busy} setStatus={status => patch(row.id, withStatus(row, status))} change={update => patch(row.id, update)} />
+                </ItemActions>
+              </Item></Fragment>
+            })}
+          </ItemGroup>
         </div>
         </div>
       </div>}
@@ -656,7 +748,7 @@ export function ImportBooks({ entries, add, close, report, done, finished }: {
       </div>}
 
       {step === 'import' && <div className="grid gap-6">
-        {busy && progress && <ScreenProgress title={paused ? 'Paused' : 'Importing books'} label={progress.label} done={progress.done} total={progress.total} />}
+        {saving && <ScreenProgress title={paused ? 'Paused' : 'Importing books'} label="Saving books" done={saving.done} total={saving.total} />}
         {finishedImport && <ScreenCenter>
           <Empty>
             <EmptyHeader>
@@ -670,8 +762,11 @@ export function ImportBooks({ entries, add, close, report, done, finished }: {
                 <ul className="list-disc pl-5">{failures.map(message => <li key={message}>{message}</li>)}</ul>
               </AlertDescription></Alert>}
               <div className="flex flex-wrap justify-center gap-2">
+                {/* Details still on their way keep coming after Import more. Closing the page would stop them, so until
+                  they're in, View library leaves it open in the background. */}
                 <Button variant="outline" onClick={restart}>Import more</Button>
-                <Button onClick={done}><Library /> View library</Button>
+                {matching || detailing || carried.current.length > 0 ? <Button asChild><a href="#all"><Library /> View library</a></Button>
+                  : <Button onClick={done}><Library /> View library</Button>}
               </div>
             </EmptyContent>
           </Empty>
@@ -687,16 +782,6 @@ export function ImportBooks({ entries, add, close, report, done, finished }: {
       </div>
     </div>}
 
-    {bulkYear !== null && <Modal title="Completion year" close={() => setBulkYear(null)}
-      description={'Applies to ' + plural(selectedRows.filter(row => row.status === 'finished').length, 'selected book') + ' marked Read.'}
-      footer={<>
-        <Button variant="outline" onClick={() => setBulkYear(null)}>Cancel</Button>
-        <Button type="submit" form="import-bulk-year" disabled={!bulkYear}>Save</Button>
-      </>}>
-      <form id="import-bulk-year" className="grid gap-4" onSubmit={event => { event.preventDefault(); if (bulkYear) setSelectedYear(bulkYear) }}>
-        <FormField label="Year">{id => <Input id={id} type="number" min="1" max="9999" autoFocus value={bulkYear} onChange={event => setBulkYear(event.target.value)} />}</FormField>
-      </form>
-    </Modal>}
     {selection && <Modal title="Review match" description={selection.title} close={() => setSelection(null)} className="h-[min(600px,90dvh)]">
       <SearchField aria-label="Search for a matching book" value={query} onChange={e => setQuery(e.target.value)} />
       <SearchResults query={query} select={selectMatch} fill />

@@ -34,6 +34,8 @@ jobs:
           # Supabase's URL and publishable key are meant for the browser; they're set as repository variables.
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          # Optional; a browser key restricted to the Books API and this site.
+          VITE_GOOGLE_BOOKS_API_KEY: ${{ vars.VITE_GOOGLE_BOOKS_API_KEY }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

@@ -1,8 +1,9 @@
-import { ArrowDownUp, Palette, Book as BookIcon, BookOpen, ChartNoAxesColumn, Calendar, CalendarCheck, ChevronDown, Gauge, SunMoon, ChevronsUpDown, Command as CommandIcon, Copy, Diameter, Eye, File, ArrowDownToLine, LayoutGrid, MoreHorizontal, Rows3, House, LibraryBig, List, LogOut, Notebook, Pause, Pen, PenLine, Play, Plus, Search, Settings, Settings2, Star, Trash2, X, CircleCheck, ListChecks, Unplug } from 'lucide-react'
+import { ArrowDownUp, Palette, Book as BookIcon, BookOpen, ChartNoAxesColumn, ChevronDown, Gauge, SunMoon, ChevronsUpDown, Command as CommandIcon, Copy, Diameter, Eye, File, ArrowDownToLine, LayoutGrid, MoreHorizontal, Rows3, House, LibraryBig, List, LogOut, Notebook, Pause, Pen, PenLine, Play, Plus, Search, Settings, Settings2, Star, Trash2, X, CircleCheck, ListChecks, Unplug } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { blankReading, changeStatus, defaults, duplicate, emptyFilters, selectLibrary, sorts, statuses, type Entry, type Metadata, type Preferences, type Reading, type Sort, type Status } from './library'
+import { blankReading, changeStatus, defaults, duplicate, emptyFilters, metadataOf, selectLibrary, sorts, statuses, type Entry, type Metadata, type Preferences, type Reading, type Sort, type Status } from './library'
 import { exportCsv, exportJson, exportMarkdown } from './markdown'
+import { enrichMetadata, openLibrarySources } from './google-books'
 import { createStore, supabase } from './store'
 import { highlightStoreFrom, type NotebookMatch } from './highlights'
 import { createNotebook } from './notebook'
@@ -10,6 +11,7 @@ import { NotebookView } from './components/notebook'
 import { EntryDialog } from './components/capture'
 import { AddBook, Completion, errorMessage } from './components/book-forms'
 import { statusIcons } from './components/status-icons'
+import { BulkActions } from './components/bulk-actions'
 import { Home } from './components/home'
 import { BookDetail } from './components/detail'
 import { LibraryContext } from './library-context'
@@ -62,9 +64,8 @@ const libraryStatusViews = [
 const libraryGroupings = { auto: 'Automatic', none: 'None', status: 'Reading status', year: 'Year read' }
 type LibraryGrouping = keyof typeof libraryGroupings
 
+// Bulk edits from the Actions menu, below its status list (see components/bulk-actions.tsx).
 const readingEdits = {
-  completion: { label: 'Completion year or date', icon: CalendarCheck },
-  started: { label: 'Date started', icon: Calendar },
   rating: { label: 'Rating', icon: Star },
 }
 type ReadingEdit = keyof typeof readingEdits
@@ -316,7 +317,6 @@ function AccountSettings({ user }: { user: Session['user'] }) {
 }
 
 function Workspace({ session }: { session: Session | null }) {
-  const finishFormId = useId()
   const readingEditFormId = useId()
   const store = useMemo(() => createStore(session?.user.id), [session?.user.id])
   const notebook = useMemo(() => createNotebook(session?.user.id), [session?.user.id])
@@ -377,7 +377,9 @@ function Workspace({ session }: { session: Session | null }) {
   }, [])
   const [importing, setImporting] = useState(false)
   const [importStatus, setImportStatus] = useState<JobStatus | null>(null)
-  const [finish, setFinish] = useState<{ items: Entry[]; reading: Reading; bulk?: boolean } | null>(null)
+  // The bulk Actions menu's completion year or date while it's being typed, saved shortly after the last change.
+  const [bulkDraft, setBulkDraft] = useState<Partial<Reading>>({})
+  const bulkSave = useRef<ReturnType<typeof setTimeout>>(undefined)
   const [bulkEdit, setBulkEdit] = useState<{ field: ReadingEdit; items: Entry[]; reading: Reading } | null>(null)
   const [deleting, setDeleting] = useState<Entry[] | 'library' | null>(null)
   const [modalError, setModalError] = useState('')
@@ -428,6 +430,15 @@ function Workspace({ session }: { session: Session | null }) {
   }
   const [bulkActionsOpen, setBulkActionsOpen] = useState(false)
   const selectedBooks = filtered.filter(item => selected.has(item.id))
+  // What the bulk Actions menu's status list shows: the selected books' status, and the completion of those marked Read, when they
+  // share one.
+  const shared = <K extends keyof Reading>(items: Entry[], key: K) =>
+    items.length && items.every(item => item[key] === items[0][key]) ? items[0][key] : null
+  const bulkStatus = shared(selectedBooks, 'status') ?? ''
+  const selectedRead = selectedBooks.filter(item => item.status === 'finished')
+  const bulkReading: Reading = { ...blankReading, status: 'finished', finished_year: shared(selectedRead, 'finished_year'),
+    finished_at: shared(selectedRead, 'finished_at'), ...bulkDraft }
+  useEffect(() => setBulkDraft({}), [selected])
   const hasFilters = Boolean(chartSelection || libraryPeriod) || [filters.author, filters.year, filters.rating, ...Object.values(classFilters)].some(values => values.length > 0)
   const reloadVersion = useRef(0)
   const reload = useCallback(async () => {
@@ -506,10 +517,31 @@ function Workspace({ session }: { session: Session | null }) {
 
   async function add(book: Metadata, reading: Reading) {
     if (currentEntries.current.some(entry => duplicate(entry.book, book))) throw new Error('This book is already in your library.')
-    const item = await store.add(book, reading)
+    // Google Books fills what Open Library left out; it returns the book unchanged if it can't help.
+    const item = await store.add(await enrichMetadata(openLibrarySources(book)), reading)
     reloadVersion.current++
     currentEntries.current = [item, ...currentEntries.current.filter(entry => entry.id !== item.id)]
     setEntries(current => [item, ...current.filter(entry => entry.id !== item.id)])
+  }
+
+  // The import saves its books in one request, then fills in their details one by one in the background.
+  async function addMany(items: { book: Metadata; reading: Reading }[]) {
+    const results = await store.addMany(items)
+    const added = results.filter((item): item is Entry => !(item instanceof Error))
+    reloadVersion.current++
+    const ids = new Set(added.map(item => item.id))
+    currentEntries.current = [...added, ...currentEntries.current.filter(entry => !ids.has(entry.id))]
+    setEntries(current => [...added, ...current.filter(entry => !ids.has(entry.id))])
+    return results
+  }
+
+  async function fillDetails(item: Entry, book: Metadata) {
+    const details = metadataOf(book)
+    await store.fillBook(item.book_id, details)
+    reloadVersion.current++
+    const update = (entry: Entry) => entry.id === item.id ? { ...entry, book: { ...entry.book, ...details } } : entry
+    currentEntries.current = currentEntries.current.map(update)
+    setEntries(current => current.map(update))
   }
 
   useEffect(() => { if (isImport && !importing) setImporting(true) }, [isImport, importing])
@@ -574,47 +606,33 @@ function Workspace({ session }: { session: Session | null }) {
     setEntries(current => current.map(item => ids.has(item.id) ? { ...item, ...reading, updated_at } : item))
   }
 
+  // The bulk Actions menu's status list: a status applies at once, like the book page's; Read starts in this year.
   async function changeSelectedStatus(status: Status) {
     const items = selectedBooks.filter(item => item.status !== status)
     if (!items.length) return
-    const reading = changeStatus(items[0], status)
-    if (status === 'finished') {
-      setModalError('')
-      setFinish({ items, reading, bulk: true })
-      return
-    }
+    const { finished_at, finished_year } = changeStatus(items[0], status)
     setBusy(true)
     setError('')
-    try {
-      await updateBooksReading(items, { status, finished_at: null, finished_year: null })
-      clearSelection()
-      toast.success(items.length + (items.length === 1 ? ' book updated.' : ' books updated.'))
-    } catch (cause) { setError(errorMessage(cause)) }
+    try { await updateBooksReading(items, { status, finished_at, finished_year }) }
+    catch (cause) { setError(errorMessage(cause)) }
     finally { setBusy(false) }
   }
 
-  async function saveFinish(e: FormEvent) {
-    e.preventDefault()
-    if (!finish) return
-    const { status, finished_at, finished_year } = finish.reading
-    setBusy(true)
-    setModalError('')
-    try {
-      await updateBooksReading(finish.items, { status, finished_at, finished_year })
-      setFinish(null)
-      if (finish.bulk) {
-        clearSelection()
-        toast.success(finish.items.length + (finish.items.length === 1 ? ' book updated.' : ' books updated.'))
-      }
-    } catch (cause) { setModalError(errorMessage(cause)) }
-    finally { setBusy(false) }
+  // The completion year or date under Read, for the selected books marked Read.
+  function changeSelectedCompletion(patch: Partial<Reading>) {
+    const items = selectedBooks.filter(item => item.status === 'finished')
+    setBulkDraft(current => ({ ...current, ...patch }))
+    clearTimeout(bulkSave.current)
+    bulkSave.current = setTimeout(() => {
+      updateBooksReading(items, { finished_year: patch.finished_year ?? null, finished_at: patch.finished_at ?? null })
+        .catch(cause => setError(errorMessage(cause)))
+    }, 600)
   }
 
   function openReadingEdit(field: ReadingEdit) {
-    const items = field === 'completion' ? selectedBooks.filter(item => item.status === 'finished') : selectedBooks
-    if (!items.length) return
+    if (!selectedBooks.length) return
     setModalError('')
-    setBulkEdit({ field, items, reading: { ...blankReading, status: field === 'completion' ? 'finished' : 'want' } })
+    setBulkEdit({ field, items: selectedBooks, reading: blankReading })
   }
 
   function changeReadingEdit(patch: Partial<Reading>) {
@@ -624,9 +642,7 @@ function Workspace({ session }: { session: Session | null }) {
   async function saveReadingEdit(clear = false) {
     if (!bulkEdit) return
     const { reading, field, items } = bulkEdit
-    const patch = field === 'started' ? { started_at: clear ? null : reading.started_at }
-      : field === 'rating' ? { rating: clear ? null : reading.rating }
-      : { finished_at: clear ? null : reading.finished_at, finished_year: clear ? null : reading.finished_year }
+    const patch = { rating: clear ? null : reading.rating }
     setBusy(true)
     setModalError('')
     try {
@@ -1098,40 +1114,24 @@ function Workspace({ session }: { session: Session | null }) {
               <Button variant="outline" disabled={busy} aria-haspopup="dialog" onClick={() => setBulkActionsOpen(true)}>
                 <CommandIcon /> Actions
               </Button>
-              {bulkActionsOpen && <CommandPalette open onOpenChange={open => { if (!open) setBulkActionsOpen(false) }}
-                title="Library actions" description="Choose an action for the selected books.">
-                {/* No search field: the root takes focus, so the arrow keys still move through the actions. */}
-                <Command label="Library actions" tabIndex={0} className="outline-none">
-                  <CommandResults className="pt-1">
-                    <CommandSection heading="Status">
-                      {(Object.entries(statuses) as [Status, string][]).map(([value, label]) => {
-                        const Icon = statusIcons[value]
-                        return <CommandRow key={value} value={label} keywords={['reading status']}
-                          disabled={selectedBooks.every(item => item.status === value)}
-                          onSelect={() => { setBulkActionsOpen(false); void changeSelectedStatus(value) }}>
-                          <Icon />{label}
-                        </CommandRow>
-                      })}
-                    </CommandSection>
-                    <CommandSection heading="Details">
-                      {(Object.keys(readingEdits) as ReadingEdit[]).map(field => {
-                        const { label, icon: Icon } = readingEdits[field]
-                        return <CommandRow key={field} value={label} keywords={['reading details']}
-                          disabled={field === 'completion' && !selectedBooks.some(item => item.status === 'finished')}
-                          onSelect={() => { setBulkActionsOpen(false); openReadingEdit(field) }}>
-                          <Icon />{label}
-                        </CommandRow>
-                      })}
-                    </CommandSection>
-                    <CommandSection heading="Library">
-                      <CommandRow value="Remove from library" variant="destructive"
-                        onSelect={() => { setBulkActionsOpen(false); askDelete(selectedBooks) }}>
-                        <Trash2 /> Remove from library
-                      </CommandRow>
-                    </CommandSection>
-                  </CommandResults>
-                </Command>
-              </CommandPalette>}
+              {bulkActionsOpen && <BulkActions title="Library actions" count={selectedBooks.length} status={bulkStatus} completion={bulkReading}
+                setStatus={status => void changeSelectedStatus(status)} changeCompletion={changeSelectedCompletion} close={() => setBulkActionsOpen(false)}>
+                <CommandSection heading="Details">
+                  {(Object.keys(readingEdits) as ReadingEdit[]).map(field => {
+                    const { label, icon: Icon } = readingEdits[field]
+                    return <CommandRow key={field} value={label} keywords={['reading details']}
+                      onSelect={() => { setBulkActionsOpen(false); openReadingEdit(field) }}>
+                      <Icon />{label}
+                    </CommandRow>
+                  })}
+                </CommandSection>
+                <CommandSection heading="Library">
+                  <CommandRow value="Remove from library" variant="destructive"
+                    onSelect={() => { setBulkActionsOpen(false); askDelete(selectedBooks) }}>
+                    <Trash2 /> Remove from library
+                  </CommandRow>
+                </CommandSection>
+              </BulkActions>}
               <Button size="icon" variant="ghost" aria-label="Clear selection" title="Clear selection" disabled={busy} onClick={clearSelection}><X size={19} /></Button>
           </div>}
           {!filtered.length ? <BlankState icon={<BookOpen />}
@@ -1146,7 +1146,7 @@ function Workspace({ session }: { session: Session | null }) {
         </Page>}
       {/* The import page stays mounted (hidden) while an import is open, so leaving the page doesn't stop it. */}
       {importing && !loading && <div hidden={!isImport} className="contents">
-        <ImportBooks entries={entries} add={add} report={setImportStatus}
+        <ImportBooks entries={entries} addMany={addMany} fillDetails={fillDetails} report={setImportStatus}
           finished={(imported, failed) => setPastImports(importHistory.add({ at: new Date().toISOString(), imported, failed }))}
           close={() => { setImportStatus(null); setImporting(false); location.replace('#' + importReturn.current) }}
           done={() => { setImportStatus(null); setImporting(false); window.location.hash = 'all' }} />
@@ -1173,31 +1173,17 @@ function Workspace({ session }: { session: Session | null }) {
         toast.success('Note saved')
       }} />}
     {dialog === 'add' && <AddBook entries={entries} status={view?.page} add={async (book, reading) => { await add(book, reading); toast.success(book.title, { description: 'Added to your library' }) }} close={() => setDialog(null)} />}
-    {finish && <Modal title="Mark as read"
-      description={finish.items.length === 1 ? finish.items[0].book.title : 'Set a completion date or year for ' + finish.items.length + ' books.'}
-      close={() => { if (!busy) setFinish(null) }}
-      footer={<>
-        <Button variant="outline" onClick={() => setFinish(null)} disabled={busy}>Cancel</Button>
-        <Button type="submit" form={finishFormId} disabled={busy}>{busy ? 'Saving…' : 'Mark as read'}</Button>
-      </>}>
-      <form id={finishFormId} className="grid gap-4" onSubmit={saveFinish}>
-        <Completion reading={finish.reading} change={patch => setFinish({ ...finish, reading: { ...finish.reading, ...patch } })} />
-        {modalError && <p role="alert" className="text-destructive">{modalError}</p>}
-      </form>
-    </Modal>}
     {bulkEdit && <Modal title={readingEdits[bulkEdit.field].label}
-      description={'Applies to ' + bulkEdit.items.length + ' selected ' + (bulkEdit.items.length === 1 ? 'book' : 'books') + (bulkEdit.field === 'completion' ? ' marked Read.' : '.')}
+      description={'Applies to ' + bulkEdit.items.length + ' selected ' + (bulkEdit.items.length === 1 ? 'book' : 'books') + '.'}
       close={() => { if (!busy) setBulkEdit(null) }}
       footer={<>
         <Button variant="outline" disabled={busy} onClick={() => setBulkEdit(null)}>Cancel</Button>
-        <Button variant="outline" disabled={busy} onClick={() => void saveReadingEdit(true)}>{bulkEdit.field === 'rating' ? 'Clear rating' : 'Clear date'}</Button>
-        <Button type="submit" form={readingEditFormId} disabled={busy || (bulkEdit.field === 'started' ? !bulkEdit.reading.started_at : bulkEdit.field === 'rating' ? !bulkEdit.reading.rating : !bulkEdit.reading.finished_year)}>
+        <Button variant="outline" disabled={busy} onClick={() => void saveReadingEdit(true)}>Clear rating</Button>
+        <Button type="submit" form={readingEditFormId} disabled={busy || !bulkEdit.reading.rating}>
           {busy ? 'Saving…' : 'Save'}
         </Button>
       </>}>
       <form id={readingEditFormId} className="grid gap-4" onSubmit={e => { e.preventDefault(); void saveReadingEdit() }}>
-        {bulkEdit.field === 'started' && <FormField label="Date started">{id => <Input id={id} type="date" min="0001-01-01" max="9999-12-31" value={bulkEdit.reading.started_at ?? ''} onChange={e => changeReadingEdit({ started_at: e.target.value || null })} />}</FormField>}
-        {bulkEdit.field === 'completion' && <Completion reading={bulkEdit.reading} change={changeReadingEdit} />}
         {bulkEdit.field === 'rating' && <FormField label="Rating">{id => <NativeSelect id={id} className="w-full" value={bulkEdit.reading.rating ?? ''} onChange={e => changeReadingEdit({ rating: Number(e.target.value) || null })}>
           <NativeSelectOption value="">Choose a rating</NativeSelectOption>
           {[1, 2, 3, 4, 5].map(rating => <NativeSelectOption key={rating} value={rating}>{rating} {rating === 1 ? 'star' : 'stars'}</NativeSelectOption>)}

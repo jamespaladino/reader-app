@@ -22,7 +22,13 @@ export interface Metadata {
   page_count: number | null
   genres: string[]
   subjects: string[]
+  // Where filled-in values came from (see google-books.ts). Absent on books added before sources were recorded.
+  metadata_sources?: MetadataSources
 }
+export type MetadataSource = 'openlibrary' | 'googlebooks'
+export type SourcedField = 'description' | 'cover_url' | 'page_count' | 'subjects' | 'genres'
+// `googlebooks_checked_at`: when Google Books was last asked, so the backfill doesn't ask again for the same book.
+export type MetadataSources = Partial<Record<SourcedField, MetadataSource>> & { googlebooks_checked_at?: string }
 export interface Reading {
   status: Status
   rating: number | null
@@ -36,6 +42,11 @@ export type Entry = Reading & { id: string; book_id: string; created_at: string;
 export const blankBook: Metadata = {
   external_source: null, external_id: null, title: '', subtitle: null, authors: [],
   description: null, cover_url: null, publication_year: null, isbn: null, page_count: null, genres: [], subjects: [],
+}
+// A saved book's metadata, without its id and timestamps, for writing back.
+export function metadataOf(book: Metadata): Metadata {
+  const fields = Object.fromEntries(Object.keys(blankBook).map(key => [key, book[key as keyof Metadata]])) as unknown as Metadata
+  return book.metadata_sources ? { ...fields, metadata_sources: book.metadata_sources } : fields
 }
 export const blankReading: Reading = {
   status: 'want', rating: null, started_at: null, finished_at: null, finished_year: null,

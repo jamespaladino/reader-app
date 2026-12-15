@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { blankBook } from '../src/library'
-import { fillBookMetadata, matchBookMetadata, searchBooks } from '../src/open-library'
+import { bestMatch, fillBookMetadata, matchBookMetadata, searchBooks, searchMany } from '../src/open-library'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -50,4 +50,26 @@ it('looks up an edition directly if it is missing from the search index', async 
     book: { title: 'Example Edition', isbn: '080442957X', external_id: 'OL123W', authors: ['Example Author'], page_count: 312 },
   }])
   expect(fetch.mock.calls[1][0]).toBe('https://openlibrary.org/isbn/080442957X.json')
+})
+
+it('matches several books with one search, each to its own result', async () => {
+  const fetch = vi.fn(async (_url: string) => Response.json({ docs: [
+    { key: '/works/OL1W', title: 'The Left Hand of Darkness', author_name: ['Ursula K. Le Guin'], cover_i: 7, edition_count: 90 },
+    { key: '/works/OL2W', title: 'Open', author_name: ['Andre Agassi'], cover_i: 8, edition_count: 5 },
+    { key: '/works/OL3W', title: 'Dune Messiah', author_name: ['Frank Herbert'], edition_count: 100 },
+  ] }))
+  vi.stubGlobal('fetch', fetch)
+  const books = [
+    { ...blankBook, title: 'Open', authors: ['Andre Agassi'] },
+    { ...blankBook, title: 'The Left Hand of Darkness: A Novel', authors: ['Ursula K. Le Guin'] },
+    { ...blankBook, title: 'Dune', authors: ['Frank Herbert'] },
+  ]
+  const results = await searchMany(books)
+  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(new URL(fetch.mock.calls[0][0]).searchParams.get('q')).toBe(
+    '(title:"Open" AND author:"Agassi") OR (title:"The Left Hand of Darkness" AND author:"Guin") OR (title:"Dune" AND author:"Herbert")')
+  expect(bestMatch(books[0], results)?.book).toMatchObject({ external_id: 'OL2W', cover_url: expect.stringContaining('/8-L.jpg') })
+  expect(bestMatch(books[1], results)?.book.external_id).toBe('OL1W')
+  // Dune Messiah isn't Dune: that book is left for a search of its own.
+  expect(bestMatch(books[2], results)).toBeUndefined()
 })

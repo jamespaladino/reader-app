@@ -67,7 +67,6 @@ export function MetadataFields({ book, change, compact }: { book: Metadata; chan
   const patch = (value: Partial<Metadata>) => change({ ...book, ...value })
   return <div className="form-fields">
     <FormField label="Title">{id => <Input id={id} value={book.title} onChange={e => patch({ title: e.target.value })} required />}</FormField>
-    {!compact && <FormField label="Subtitle">{id => <Input id={id} value={book.subtitle ?? ''} onChange={e => patch({ subtitle: e.target.value || null })} />}</FormField>}
     <ListField label="Authors" values={book.authors} change={authors => patch({ authors })} placeholder="Separate authors with semicolons" />
     {!compact && <>
       <div className="form-grid">

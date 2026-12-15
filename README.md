@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. With both Supabase values unset, Bolster opens a labeled demo with sample books. Demo changes persist in that browser's local storage, and the demo Notebook (highlights, notes, photos and conversations) persists in that browser's IndexedDB. Demo data and account data are independent. Export the demo to Markdown and import it into an account if you want to transfer its titles, authors, statuses, and completion dates.
+Open the URL printed by Vite. With both Supabase values unset, Bolster opens a labeled demo with sample books. Demo changes persist in that browser's local storage, and the demo Notebook (highlights, notes, photos and conversations) persists in that browser's IndexedDB. Demo data and account data are independent. Export the demo to Markdown and import it into an account if you want to transfer its titles and authors; statuses are chosen again during the import.
 
 ```sh
 npm test
@@ -23,7 +23,7 @@ The build output is in `dist/`. Serve it over HTTPS for production so clipboard 
 
 ## Enable accounts and sync
 
-1. Create or select a Supabase project. Run the migrations in order in the SQL Editor: [library](supabase/migrations/001_library.sql), [highlights](supabase/migrations/002_highlights.sql), [book annotations](supabase/migrations/003_book_annotations.sql), [notebook](supabase/migrations/004_notebook.sql), and [remove notes](supabase/migrations/005_remove_notes.sql). The notebook migration also creates the private `notebook-assets` storage bucket for passage photos and copies existing highlights and page notes into the Notebook; the original `highlights` table is left unchanged. A linked Supabase CLI project can apply the same migrations.
+1. Create or select a Supabase project. Run the migrations in order in the SQL Editor: [library](supabase/migrations/001_library.sql), [highlights](supabase/migrations/002_highlights.sql), [book annotations](supabase/migrations/003_book_annotations.sql), [notebook](supabase/migrations/004_notebook.sql), [remove notes](supabase/migrations/005_remove_notes.sql), [metadata sources](supabase/migrations/006_metadata_sources.sql), and [batch import](supabase/migrations/007_add_library_books.sql). The notebook migration also creates the private `notebook-assets` storage bucket for passage photos and copies existing highlights and page notes into the Notebook; the original `highlights` table is left unchanged. A linked Supabase CLI project can apply the same migrations.
 2. Enable the **Email** authentication provider. In Authentication → URL Configuration, set **Site URL** to your public app origin and add your development and deployment URLs as allowed redirects. For the default dev server, add `http://localhost:5173/` or the exact loopback URL you use.
 3. Copy `.env.example` to `.env.local` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` using the project's URL and browser-safe publishable key. A legacy anon key also works. Keep administrative keys out of frontend configuration.
 4. Restart Vite or rebuild the deployment. Create an account, confirm your email if required, and sign in with the same account on both devices. The app refreshes on return to the tab and periodically while open.
@@ -32,19 +32,31 @@ Check the project's email delivery settings if confirmation messages do not arri
 
 ## Import and export
 
-Open **Settings → Import & Export → Import** and upload or paste Markdown. Bolster reads numbered or bulleted entries under status and year headings. Use `Title — First Author; Second Author` for predictable parsing. The import is a page of five steps:
+Open **Settings → Import & Export → Import**. The import is a page of five steps:
 
-1. **Add books:** paste or upload the list.
-2. **Match:** Bolster looks up each book on Open Library for its cover and details, then lists them with a tick for a match and a warning for one that needs review. **Edit match** picks a different match. Books Open Library couldn't check can be retried. Books already in your library are skipped.
-3. **Review:** choose a status for each book or section, and a completion year for books marked Read. Select several books (on a phone, **Select books** first) to set a status or year for all of them.
+1. **Add books:** either choose a library export from another app, or paste a list.
+   - **Goodreads or StoryGraph:** export your library as CSV from the app (the page says where), then choose the file. Bolster recognises the export by its columns and brings in each book's title, authors, ISBN, status (read, currently reading, to read), completion date and rating; StoryGraph's quarter stars are rounded to whole stars. Books on other shelves, such as did-not-finish, start as Read this year, and so do read books with no read date. Choosing the file goes straight to Match.
+   - **Paste a list:** one book per line, as `Title — First Author; Second Author` (a hyphen or "by" works too). Markdown, text and PDF files can be added to the same list. When the text has a Markdown list, only its items are read; otherwise every line is. Headings are skipped, and every book starts as Read this year.
+2. **Match:** the list appears at once, and each book is matched on Open Library for its title, authors and cover, by ISBN when the export has one. Several books share each search, the books on screen first, so most of a list matches within seconds; a book a shared search misses gets its own. Each book shows as matching, matched or needing attention, and **Edit match** picks a different Open Library book. A book without a confident match keeps the details you entered. Matches can only be changed on this step, so **Continue** waits until every book has been checked. If Open Library stops responding, **Retry** checks the rest again, or continue and the unchecked books are added as entered.
+3. **Review:** choose a status for each book, and a completion year for books marked Read. Select several books (on a phone, **Select books** first) to set a status or year for all of them. Books already in your library are skipped.
 4. **Confirm:** counts of the books to import by status, and the books being skipped.
-5. **Import:** the books are saved. **Keep browsing** leaves the import running in the same tab; its progress shows under Activity in Settings. Leave the tab open until it finishes. Any failures are listed by title.
+5. **Import:** every book is saved at once, in one request per 100 books ([migration 007](supabase/migrations/007_add_library_books.sql); without it, books are saved one at a time).
 
-A year is saved as a completion year only for a book marked Read. An undated completion stays undated. Metadata lookups send your search terms to Open Library. **Previous imports** in Settings shows how many imports you've run; **View imports** lists each one with its date and how many books were imported, and its status: Complete, or how many books failed.
+From Review on, each matched book's description and details are fetched in the background, then Google Books fills what Open Library lacks (see Book metadata). Open Library allows apps in a browser about one request a second, so this takes a few seconds a book. Books already imported are updated in the library as their details arrive. This happens quietly: **Keep browsing** or **View library** leaves it running in the same tab, and **Import more** keeps it going. Any books that couldn't be saved are listed by title.
+
+A year is saved as a completion year only for a book marked Read. An undated completion stays undated. Metadata lookups send your search terms to Open Library, and an added book's ISBN (or title and author) to Google Books when it fills gaps (see Book metadata). **Previous imports** in Settings shows how many imports you've run; **View imports** lists each one with its date and how many books were imported, and its status: Complete, or how many books failed.
 
 **Export** in the same section downloads the library as Markdown, full-fidelity versioned JSON, or CSV. **Copy context** copies a concise status-and-year-organized outline with ratings.
 
 The test fixture at [tests/fixtures/reading-list.md](tests/fixtures/reading-list.md) is the example from the brief.
+
+## Book metadata
+
+Open Library is the source of book details. When a book is added (from search, the import or by hand), Google Books fills only what Open Library left out: a missing description or one under 100 characters, a missing cover (Open Library's cover URLs use `?default=false`, so a missing cover answers 404), and a missing page count or subjects. It is looked up by ISBN-13, then ISBN-10; a book without an ISBN is matched by title and author, and only accepted when both closely agree. Descriptions lose their HTML, and covers are fetched over HTTPS at a larger size. Each book records where its filled values came from (`metadata_sources`, such as `{"description": "googlebooks", "cover_url": "openlibrary"}`) and when Google Books was asked. A book with complete details is never looked up, and if Google Books fails or has no match, the book is saved with Open Library's details as before. The code is in `src/google-books.ts`.
+
+Set `VITE_GOOGLE_BOOKS_API_KEY` in `.env.local` (and as a repository variable for GitHub Pages) to a Google Cloud API key with the Books API enabled. It reaches the browser, so restrict it to the Books API and your site's address. Without it, keyless requests are tried, but Google often refuses them once a shared daily quota is spent.
+
+**Backfill.** To fill in books already in the library that lack a description or cover: sign in once with `npm run mcp:login` (the same session as the local MCP server), then run `npm run metadata:backfill -- --dry-run` to see what would change, and `npm run metadata:backfill` to save it. It sends at most one request a second and skips books Google Books was already asked about (`--force` asks again). `--limit 20` stops after 20 books.
 
 ## Notebook
 

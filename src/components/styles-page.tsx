@@ -33,8 +33,6 @@ const groups: { title: string; description: string; specimens: Specimen[] }[] = 
         render: text => <h2 {...measure}>{text}</h2> },
       { name: 'Subsection title', where: 'Smaller headings', source: 'h3',
         render: text => <h3 {...measure}>{text}</h3> },
-      { name: 'Book subtitle', where: 'Book page, under the title', source: '.subtitle',
-        render: text => <p {...measure} className="subtitle">{text}</p> },
       { name: 'Book title', where: 'Library rows and cards', source: '.book-title',
         render: text => <span {...measure} className="book-title">{text}</span> },
     ],

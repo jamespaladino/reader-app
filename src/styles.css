@@ -298,7 +298,6 @@ body[data-entry-page] .mobile-bar { display: none !important; }
 .book-info dt { display: flex; align-items: flex-start; gap: .45rem; color: var(--muted-foreground); }
 .book-info dt svg { flex: none; width: 14px; height: 14px; margin-top: .2rem; }
 .detail-section textarea { margin-top: .85rem; }
-.subtitle { font-family: var(--serif); font-size: 1.25rem; }
 .notes-status { min-height: 2rem; display: flex; gap: .6rem; align-items: center; font-size: .82rem; color: var(--muted-foreground); }
 
 .book-sync-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
@@ -307,12 +306,10 @@ body[data-entry-page] .mobile-bar { display: none !important; }
 .review-match-results { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: .3rem .35rem; }
 
 .import-list { display: grid; gap: .75rem; }
-.group-heading { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .45rem 0; }
 /* The heading row above an import list: the same 10px top and bottom as the rows below it. */
 .import-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .625rem 0; font-size: .875rem; }
 /* The import page has its own buttons along the bottom on larger screens, and no navigation bar on phones. */
 .library-selection.import-selection { bottom: 5.5rem; }
-.import-group-title { display: flex; align-items: center; gap: .75rem; }
 .progress { display: grid; font-size: .84rem; gap: .15rem; }
 
 .book-sync-body.with-results { display: flex; flex-direction: column; overflow: hidden; }
@@ -387,7 +384,6 @@ body[data-entry-page] .mobile-bar { display: none !important; }
   .cover[data-size="sm"] { width: 34px; }
   .list .stars svg { width: 10px; }
   .form-grid { gap: .65rem; }
-  .group-heading { align-items: start; flex-direction: column; }
   
   
 }

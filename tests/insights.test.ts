@@ -4,7 +4,7 @@ import { authorRecordId, classification, createAssessment, matchesWeightBand } f
 import { createProfileStore, decodeProfile, emptyProfile } from '../src/insights/store'
 import { libraryDrillFilters } from '../src/insights/library-drill'
 import { datesMatch, defaultInsightFilters, readingStatistics } from '../src/insights/statistics'
-import { exportJson, exportMarkdown, parseMarkdown } from '../src/markdown'
+import { exportJson, exportMarkdown, parseList } from '../src/markdown'
 import { lookupBookAuthor } from '../src/open-library'
 
 const stamp = '2025-01-01T00:00:00Z'
@@ -100,7 +100,7 @@ it('exports classification and author provenance in JSON and Markdown while pres
   }], statistics: { finished: 1 } } })
   const markdown = exportMarkdown([entry], false, profile)
   expect(markdown).toMatch(/Reading profile[\s\S]*Poetry[\s\S]*Favorites[\s\S]*Artist 75%[\s\S]*Mainly literary craft[\s\S]*Canadian/)
-  expect(parseMarkdown(markdown)).toMatchObject([{ title: 'A book', status: 'finished' }])
+  expect(parseList(markdown)).toMatchObject([{ title: 'A book' }])
 })
 
 afterEach(() => vi.unstubAllGlobals())

@@ -117,7 +117,6 @@ export function BookDetail({ entry, back, remove, updateReading, classifiedMetad
     <div className="detail-layout">
       <header className="detail-header">
         <h1>{info.title}</h1>
-        {info.subtitle && <p className="subtitle">{info.subtitle}</p>}
         {info.authors.length > 0 && <p className="muted">{info.authors.join(', ')}</p>}
         <section className="detail-section detail-reading" aria-label="Reading details">
           <div className="flex justify-center gap-4 md:@xl/detail:justify-start md:@xl/detail:gap-6" role="group" aria-label="Status, notes and questions">

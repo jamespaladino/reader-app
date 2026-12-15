@@ -275,34 +275,44 @@ export function ListRow({ media, title, description, value, end, destructive, bu
 // the button and in the rows.
 // `trigger` replaces the full-width button, such as the book page's status tile; the popover then takes its own width.
 // `align` lines the popover up with the trigger's start (the default) or end, such as a button at the end of a row.
+// An empty value chooses nothing yet, as for several books with different statuses.
 export function ChoicePicker<T extends string>({ label, value, options, icons, change, details, trigger, align = 'start' }: {
-  label: string; value: T; options: Record<T, string>; icons?: Partial<Record<T, LucideIcon>>; change: (value: T) => void
+  label: string; value: T | ''; options: Record<T, string>; icons?: Partial<Record<T, LucideIcon>>; change: (value: T) => void
   details?: Partial<Record<T, ReactNode>>; trigger?: ReactNode; align?: 'start' | 'end'
 }) {
-  const id = useId()
-  const Chosen: LucideIcon | undefined = icons?.[value]
+  const Chosen: LucideIcon | undefined = value ? icons?.[value] : undefined
   return <PopoverRoot modal>
     <PopoverTrigger asChild>
-      {trigger ?? <Button variant="outline" size="lg" className="w-full justify-between" aria-label={label + ': ' + options[value]}>
-        <span className="flex items-center gap-2">{Chosen && <Chosen aria-hidden="true" />}{options[value]}</span>
+      {trigger ?? <Button variant="outline" size="lg" className="w-full justify-between" aria-label={label + ': ' + (value ? options[value] : 'none')}>
+        <span className="flex items-center gap-2">{Chosen && <Chosen aria-hidden="true" />}{value ? options[value] : label}</span>
         <ChevronDown className="text-muted-foreground" aria-hidden="true" />
       </Button>}
     </PopoverTrigger>
     <PopoverContent align={align} className={cn('p-1', trigger ? 'w-[min(20rem,calc(100vw-2rem))]' : 'w-(--radix-popover-trigger-width)')}>
-      <RadioGroup aria-label={label} value={value} onValueChange={next => change(next as T)} className="gap-0">
-        {(Object.entries(options) as [T, string][]).map(([option, text]) => {
-          const Icon: LucideIcon | undefined = icons?.[option]
-          return <Fragment key={option}>
-          <Field orientation="horizontal" className="rounded-md px-2 py-2 hover:bg-muted">
-            <FieldLabel htmlFor={id + option} className="items-center font-normal">{Icon && <Icon className="size-4" aria-hidden="true" />}{text}</FieldLabel>
-            <RadioGroupItem value={option} id={id + option} />
-          </Field>
-          {option === value && details?.[option] && <div className="px-2 pt-1 pb-2">{details[option]}</div>}
-        </Fragment>
-        })}
-      </RadioGroup>
+      <ChoiceList label={label} value={value} options={options} icons={icons} change={change} details={details} />
     </PopoverContent>
   </PopoverRoot>
+}
+
+// ChoicePicker's list on its own: radio rows, with the chosen option's details under it. The bulk Actions menu shows it
+// in place of its commands.
+export function ChoiceList<T extends string>({ label, value, options, icons, change, details }: {
+  label: string; value: T | ''; options: Record<T, string>; icons?: Partial<Record<T, LucideIcon>>; change: (value: T) => void
+  details?: Partial<Record<T, ReactNode>>
+}) {
+  const id = useId()
+  return <RadioGroup aria-label={label} value={value} onValueChange={next => change(next as T)} className="gap-0">
+    {(Object.entries(options) as [T, string][]).map(([option, text]) => {
+      const Icon: LucideIcon | undefined = icons?.[option]
+      return <Fragment key={option}>
+      <Field orientation="horizontal" className="rounded-md px-2 py-2 hover:bg-muted">
+        <FieldLabel htmlFor={id + option} className="items-center font-normal">{Icon && <Icon className="size-4" aria-hidden="true" />}{text}</FieldLabel>
+        <RadioGroupItem value={option} id={id + option} />
+      </Field>
+      {option === value && details?.[option] && <div className="px-2 pt-1 pb-2">{details[option]}</div>}
+    </Fragment>
+    })}
+  </RadioGroup>
 }
 
 // A search box outside a Command: shadcn's input group, styled exactly as shadcn's CommandInput (ui/command.tsx) so
@@ -450,7 +460,9 @@ export function SelectionCheckbox<Id extends string | number>({ label, ids, sele
 export function Cover({ book, size = 'default', className = '' }: { book: Metadata; size?: 'default' | 'sm'; className?: string }) {
   const [failed, setFailed] = useState('')
   const [loaded, setLoaded] = useState('')
-  const url = book.cover_url && /^https?:\/\//i.test(book.cover_url) ? book.cover_url : ''
+  const stored = book.cover_url && /^https?:\/\//i.test(book.cover_url) ? book.cover_url : ''
+  // Small covers use Open Library's medium image: a third the size of the large one, and usually served without redirects.
+  const url = size === 'sm' ? stored.replace(/^(https:\/\/covers\.openlibrary\.org\/b\/[a-z]+\/[^/?]+)-L\.jpg/, '$1-M.jpg') : stored
   const image = url && failed !== url
   const ready = loaded === url
   return <div data-size={size} className={'cover ' + className}>

@@ -1,4 +1,4 @@
-import { authorMatches, blankBook, normalize, type Metadata } from './library'
+import { authorMatches, blankBook, normalize, type Metadata } from './library.ts'
 
 type Document = {
   key: string; title: string; subtitle?: string; author_name?: string[]; first_publish_year?: number
@@ -42,19 +42,43 @@ export async function searchBooks(query: string, signal?: AbortSignal): Promise<
   if (existing) return existing
   const params = new URLSearchParams({ fields, limit: '12', q: isbn ? 'isbn:' + isbn : input })
   const data = await get<{ docs: Document[] }>('/search.json?' + params, signal)
-  const results: Result[] = (data.docs ?? []).filter(doc => doc.key && doc.title).map(doc => ({
-    book: { ...blankBook, external_source: 'open_library', external_id: doc.key.split('/').at(-1) ?? null,
-      title: doc.title, subtitle: doc.subtitle ?? null, authors: doc.author_name ?? [], publication_year: doc.first_publish_year ?? null,
-      isbn: isbn ?? doc.isbn?.[0] ?? null, page_count: doc.number_of_pages_median ?? null,
-      cover_url: doc.cover_i ? cover(doc.cover_i) : null },
-    edition: isbn ? undefined : doc.edition_key?.[0],
-    editions: doc.edition_count,
-  }))
+  const results = resultsFrom(data.docs, isbn)
   if (isbn && !results.length) {
     const result = await lookupIsbn(isbn, signal)
     if (result) results.push(result)
   }
   return results.length ? cache(searches, key, results) : results
+}
+
+function resultsFrom(docs: Document[] = [], isbn: string | null = null): Result[] {
+  return docs.filter(doc => doc.key && doc.title).map(doc => ({
+    book: { ...blankBook, external_source: 'open_library', external_id: doc.key.split('/').at(-1) ?? null,
+      title: doc.title, subtitle: doc.subtitle ?? null, authors: [...new Set(doc.author_name ?? [])], publication_year: doc.first_publish_year ?? null,
+      isbn: isbn ?? doc.isbn?.[0] ?? null, page_count: doc.number_of_pages_median ?? null,
+      cover_url: doc.cover_i ? cover(doc.cover_i) : null },
+    edition: isbn ? undefined : doc.edition_key?.[0],
+    editions: doc.edition_count,
+  }))
+}
+
+// One search for several books: their ISBNs, or titles and first authors' surnames, joined with OR. Open Library allows about
+// one request a second, so this is how a long import list gets its covers quickly. Keep batches small: a popular title
+// brings many results and can push a rarer book out of the 100 returned, and that book then needs its own search.
+export const batchSize = 6
+const phrase = (text: string) => '"' + text.replace(/["\\]/g, ' ').replace(/\s+/g, ' ').trim() + '"'
+function clause(book: Metadata) {
+  // An ISBN (from a Goodreads or StoryGraph export) finds the exact book; the title and author still have to agree.
+  if (book.isbn) return 'isbn:' + book.isbn
+  const title = phrase(book.title.split(/[:(\[]| - | — /)[0])
+  const author = book.authors[0]?.split(',')[0].split(/\s+/).filter(word => /\p{L}{2}/u.test(word)).at(-1)
+  return author ? '(title:' + title + ' AND author:' + phrase(author) + ')' : 'title:' + title
+}
+
+export async function searchMany(books: Metadata[], signal?: AbortSignal): Promise<Result[]> {
+  const usable = books.filter(book => /[\p{L}\p{N}]/u.test(book.title))
+  if (!usable.length) return []
+  const params = new URLSearchParams({ fields, limit: '100', q: usable.map(clause).join(' OR ') })
+  return resultsFrom((await get<{ docs: Document[] }>('/search.json?' + params, signal)).docs)
 }
 
 async function lookupIsbn(isbn: string, signal?: AbortSignal): Promise<Result | undefined> {
@@ -95,12 +119,16 @@ export async function bookDetails(result: Result, signal?: AbortSignal): Promise
   const work = workResponse.value
   const editionData = editionResponse.status === 'fulfilled' ? editionResponse.value : undefined
   const subjects = [...new Set(work.subjects ?? [])]
-  const genres = subjects.filter(subject => /^(?:fiction|history|biography|poetry|philosophy|fantasy|science fiction|psychology|memoir|drama|mystery|romance|essays|travel|science|classics|literature)$/i.test(subject))
+  const genres = genresFrom(subjects)
   const coverId = work.covers?.find(id => id > 0)
   return cache(details, key, { ...book, description: typeof work.description === 'string' ? work.description : work.description?.value ?? null,
     subjects, genres, cover_url: book.cover_url ?? (coverId ? cover(coverId) : null),
     page_count: editionData?.number_of_pages || book.page_count,
     isbn: editionData?.isbn_13?.[0] ?? editionData?.isbn_10?.[0] ?? book.isbn })
+}
+
+export function genresFrom(subjects: string[]) {
+  return subjects.filter(subject => /^(?:fiction|history|biography|poetry|philosophy|fantasy|science fiction|psychology|memoir|drama|mystery|romance|essays|travel|science|classics|literature)$/i.test(subject))
 }
 
 // Matching picks the best search result automatically; the reader can change it during review.
@@ -149,6 +177,18 @@ export function bestMatch(book: Metadata, results: Result[]) {
     .sort((a, b) => b.score - a.score || (b.result.editions ?? 0) - (a.result.editions ?? 0) ||
       Number(!!b.result.book.cover_url) - Number(!!a.result.book.cover_url) || a.index - b.index)
   return ranked[0]?.result
+}
+
+// The search part of matching, for a book a batch search missed: its title and first author, then its title alone.
+export async function findMatch(book: Metadata, signal?: AbortSignal): Promise<{ match?: Result; message: string }> {
+  let results = await searchBooks([book.title, book.authors[0]].filter(Boolean).join(' '), signal)
+  let match = bestMatch(book, results)
+  if (!match && book.authors.length) {
+    const titleResults = await searchBooks(book.title, signal)
+    match = bestMatch(book, titleResults)
+    results = results.length ? results : titleResults
+  }
+  return match ? { match, message: 'Matched' } : { message: results.length ? 'Review suggested' : 'No match found' }
 }
 
 export async function matchBookMetadata(book: Metadata, signal?: AbortSignal, onDetails?: () => void) {

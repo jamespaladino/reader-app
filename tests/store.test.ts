@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
+import { blankBook, blankReading, type Entry } from '../src/library'
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -45,4 +46,22 @@ it('updates and removes only the selected books', async () => {
 
   await store.removeMany([first, second])
   expect((await createStore().load()).entries).toEqual(entries.slice(2))
+})
+
+it('adds many books at once, reporting each one that fails, and fills in details later', async () => {
+  const createStore = await demoStore()
+  const store = createStore()
+  await store.clear()
+  const reading = { ...blankReading, status: 'want' as const }
+  const results = await store.addMany([
+    { book: { ...blankBook, title: 'Walden', authors: ['Henry David Thoreau'] }, reading },
+    { book: { ...blankBook, title: 'Walden', authors: ['Henry David Thoreau'] }, reading },
+    { book: { ...blankBook, title: 'Meditations', authors: ['Marcus Aurelius'] }, reading },
+  ])
+  expect(results.map(item => item instanceof Error ? item.message : item.book.title))
+    .toEqual(['Walden', 'This book is already in your library.', 'Meditations'])
+  const walden = results[0] as Entry
+  await store.fillBook(walden.book_id, { ...walden.book, description: 'Life in the woods.', metadata_sources: { description: 'openlibrary' } })
+  const saved = (await createStore().load()).entries.find(entry => entry.id === walden.id)!
+  expect(saved.book).toMatchObject({ title: 'Walden', description: 'Life in the woods.', metadata_sources: { description: 'openlibrary' } })
 })

@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "mcp": "node server/mcp.ts",
-    "mcp:login": "node server/mcp.ts login"
+    "mcp:login": "node server/mcp.ts login",
+    "metadata:backfill": "node scripts/backfill-metadata.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

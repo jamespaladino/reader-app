@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { kindleMarkdown, looksLikeAuthors, parseKindleText } from '../src/kindle-import'
-import { parseMarkdown } from '../src/markdown'
+import { parseList } from '../src/markdown'
 
 // Text as Tesseract returns it from a screenshot of the Kindle app's list view, stray symbols included.
 const screenshot = `9:41 ® 87%
@@ -65,8 +65,8 @@ describe('Kindle photo import', () => {
   })
 
   it('produces Markdown the importer reads back', () => {
-    const rows = parseMarkdown(kindleMarkdown(parseKindleText(screenshot)))
+    const rows = parseList(kindleMarkdown(parseKindleText(screenshot)))
     expect(rows).toHaveLength(7)
-    expect(rows[4]).toMatchObject({ section: 'Kindle library', title: 'Good Omens', authors: 'Terry Pratchett; Neil Gaiman' })
+    expect(rows[4]).toMatchObject({ title: 'Good Omens', authors: 'Terry Pratchett; Neil Gaiman' })
   })
 })

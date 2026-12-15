@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { blankBook, blankReading, changeStatus, duplicate, emptyFilters, localToday, selectLibrary, type Entry, type Status } from '../src/library'
-import { exportCsv, exportJson, exportMarkdown, importIssues, importValues, parseMarkdown, splitAuthors } from '../src/markdown'
+import { exportCsv, exportJson, exportMarkdown, importIssues, importValues, parseList, splitAuthors } from '../src/markdown'
 import { bestMatch } from '../src/open-library'
 import excerpt from './fixtures/reading-list.md?raw'
 
@@ -13,27 +13,28 @@ function entry(title: string, status: Status, year: number | null = null): Entry
 }
 
 describe('reading-list import', () => {
-  it('preserves ambiguous section years and defaults to Read', () => {
-    const rows = parseMarkdown(excerpt)
+  it('reads one book per line, leaving statuses to choose', () => {
+    const rows = parseList(excerpt)
     expect(rows).toHaveLength(6)
-    expect(rows[0]).toMatchObject({ title: 'On Killing', authors: 'Lt. Col. Dave Grossman', year: '2026', status: 'finished', section: 'Up Next / 2026' })
+    expect(rows[0]).toMatchObject({ title: 'On Killing', authors: 'Lt. Col. Dave Grossman', status: '', year: '' })
     expect(splitAuthors(rows[1].authors)).toEqual(['Bruder', 'Cohn', 'Olnek', 'Pollack', 'Previto', 'Zigler'])
-    expect(rows[2]).toMatchObject({ year: '2025', status: 'finished' })
-    expect(importValues(rows[4]).reading).toMatchObject({ status: 'finished', finished_year: Number(localToday().slice(0, 4)), finished_at: null })
-    expect(importValues({ ...rows[0], status: 'finished' }).reading).toMatchObject({ finished_year: 2026, finished_at: null })
-    expect(importValues({ ...rows[0], status: 'want' }).reading.finished_year).toBeNull()
+    const row = { ...rows[0], id: 0 }
+    expect(importValues({ ...row, status: 'finished', year: '2026' }).reading).toMatchObject({ finished_year: 2026, finished_at: null })
+    expect(importValues({ ...row, status: 'want', year: '2026' }).reading.finished_year).toBeNull()
   })
 
   it('handles bullets, checkboxes, emphasis, multiple authors, and fenced text', () => {
-    const rows = parseMarkdown('## Did not finish\n~~~\n- Ignore me\n~~~\n* [x] **Learning by Doing** — A. Ng & B. Lee\n## Finished\n### 2012\n2) Next – C. Quinn')
-    expect(rows).toHaveLength(2)
-    expect(rows[0]).toMatchObject({ title: 'Learning by Doing', status: 'want' })
-    expect(importValues(rows[0]).book.authors).toEqual(['A. Ng', 'B. Lee'])
-    expect(rows[1]).toMatchObject({ status: 'finished', year: '2012' })
+    const rows = parseList('## Did not finish\n~~~\n- Ignore me\n~~~\n* [x] **Learning by Doing** — A. Ng & B. Lee\n## Finished\n### 2012\n2) Next by C. Quinn')
+    expect(rows).toEqual([expect.objectContaining({ title: 'Learning by Doing', authors: 'A. Ng & B. Lee' }), expect.objectContaining({ title: 'Next', authors: 'C. Quinn' })])
+    expect(importValues({ ...rows[0], id: 0 }).book.authors).toEqual(['A. Ng', 'B. Lee'])
+  })
+
+  it('reads every line of text without a list, skipping headings', () => {
+    expect(parseList('# My books\n\nWalden - Henry David Thoreau\nMiddlemarch\n12').map(row => row.title)).toEqual(['Walden', 'Middlemarch'])
   })
 
   it('identifies missing statuses and rejects invalid completion years only for finished books', () => {
-    const [row] = parseMarkdown(excerpt)
+    const row = { ...parseList(excerpt)[0], id: 0, status: 'finished' as const }
     expect(importIssues(row)).toEqual([])
     expect(importIssues({ ...row, status: '' })).toEqual(['Choose a reading status.'])
     expect(importIssues({ ...row, status: 'finished', title: '', year: '10000' })).toEqual([
@@ -43,9 +44,9 @@ describe('reading-list import', () => {
     expect(importIssues({ ...row, status: 'finished', year: '' })).toEqual([])
   })
 
-  it('keeps an explicitly recorded completion date on Markdown reimport', () => {
+  it('reads Bolster\'s own Markdown export back as titles and authors', () => {
     const book = { ...entry('Persuasion', 'finished', 2026), finished_at: '2026-02-17' }
-    expect(importValues(parseMarkdown(exportMarkdown([book]))[0]).reading.finished_at).toBe('2026-02-17')
+    expect(parseList(exportMarkdown([book]))).toEqual([expect.objectContaining({ title: 'Persuasion', authors: 'Jane Austen' })])
   })
 })
 
@@ -140,7 +141,7 @@ it('matches any checked option within a filter group and intersects groups', () 
   expect(filtered.map(({ book }) => book.title)).toEqual(['Finished previously', 'Unknown completion'])
 })
 
-it('round-trips the current status labels and still accepts old reading-list headings', () => {
+it('exports status headings and completion dates, and reads the titles back without them', () => {
   const books = [entry('Persuasion', 'want'), entry('Emma', 'reading'),
     { ...entry('Northanger Abbey', 'finished', 2025), finished_at: '2025-04-12' }]
   const markdown = exportMarkdown(books)
@@ -148,11 +149,8 @@ it('round-trips the current status labels and still accepts old reading-list hea
   expect(markdown).toContain('## Reading')
   expect(markdown).toContain('## Read\n')
   expect(markdown).toContain('(read 2025-04-12)')
-  const legacy = markdown.replace('## To Read', '## Want to Read').replace('## Reading', '## Currently Reading')
-    .replace('## Read\n', '## Finished\n').replace('(read 2025', '(finished 2025')
-  for (const source of [markdown, legacy]) {
-    const parsed = parseMarkdown(source)
-    expect(parsed.map(row => row.status)).toEqual(['want', 'reading', 'finished'])
-    expect(parsed[2].date).toBe('2025-04-12')
+  for (const source of [markdown, markdown.replace('(read 2025', '(finished 2025')]) {
+    expect(parseList(source).map(row => [row.title, row.authors, row.status])).toEqual([
+      ['Persuasion', 'Jane Austen', ''], ['Emma', 'Jane Austen', ''], ['Northanger Abbey', 'Jane Austen', '']])
   }
 })

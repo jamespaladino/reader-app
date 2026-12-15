@@ -12,7 +12,12 @@ interface Snapshot { entries: Entry[]; preferences: Preferences }
 export interface LibraryStore {
   load(): Promise<Snapshot>
   add(book: Metadata, reading: Reading): Promise<Entry>
+  // Adds many books in one request. One result per item, in order: the entry, or the error that stopped that book.
+  addMany(items: { book: Metadata; reading: Reading }[]): Promise<(Entry | Error)[]>
   updateBook(id: string, book: Metadata): Promise<void>
+  // Saves details found for a book after it was added. Unlike updateBook it doesn't reload the library to check for
+  // duplicates; the caller checks against the library it already has.
+  fillBook(id: string, book: Metadata): Promise<void>
   updateReading(id: string, reading: Partial<Reading>): Promise<void>
   remove(entry: Entry): Promise<void>
   updateReadingMany(ids: string[], reading: Partial<Reading>): Promise<void>
@@ -63,9 +68,24 @@ const local: LibraryStore = {
     })
     return entry
   },
+  async addMany(items) {
+    const results: (Entry | Error)[] = []
+    for (const { book, reading } of items) {
+      try { results.push(await local.add(book, reading)) }
+      catch (error) { results.push(error instanceof Error ? error : new Error(String(error))) }
+    }
+    return results
+  },
   async updateBook(id, book) {
     writeLocal(snapshot => {
       checkDuplicate(snapshot.entries, book, id)
+      const entry = snapshot.entries.find(item => item.book_id === id)
+      if (!entry) throw new Error('Book could not be found.')
+      entry.book = { ...entry.book, ...book, updated_at: new Date().toISOString() }
+    })
+  },
+  async fillBook(id, book) {
+    writeLocal(snapshot => {
       const entry = snapshot.entries.find(item => item.book_id === id)
       if (!entry) throw new Error('Book could not be found.')
       entry.book = { ...entry.book, ...book, updated_at: new Date().toISOString() }
@@ -134,8 +154,25 @@ export function createStore(userId?: string): LibraryStore {
       verify(result)
       return result.data as Entry
     },
+    async addMany(items) {
+      const result = await client.rpc('add_library_books', { items: items.map(({ book, reading }) => ({ metadata: book, reading })) })
+      // Before migration 007 is run the function doesn't exist: add the books one at a time instead.
+      if (result.error?.code === 'PGRST202') {
+        const results: (Entry | Error)[] = []
+        for (const { book, reading } of items) {
+          try { results.push(await this.add(book, reading)) }
+          catch (error) { results.push(error instanceof Error ? error : new Error(String(error))) }
+        }
+        return results
+      }
+      verify(result)
+      return (result.data as (Entry | { error: string })[]).map(item => 'error' in item ? new Error(item.error) : readEntry(item as StoredEntry))
+    },
     async updateBook(id, book) {
       checkDuplicate(await getEntries(), book, id)
+      verify(await client.from('books').update(book).eq('id', id).eq('owner_id', userId).select('id').single())
+    },
+    async fillBook(id, book) {
       verify(await client.from('books').update(book).eq('id', id).eq('owner_id', userId).select('id').single())
     },
     async updateReading(id, reading) {
