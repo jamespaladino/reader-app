@@ -149,7 +149,7 @@ export default function BookSearch({ entries, recent, classifications, store, lo
     headerClassName={cn('max-h-9 transition-[max-height,margin,opacity]', slide, active && 'mb-0! max-h-0 opacity-0')}>
     <CommandPage {...command} searching={Boolean(query.trim())}>
       <div className={cn('flex items-center transition-[margin,padding]', slide,
-        active && 'sticky top-0 z-10 -mt-[calc(var(--safe-top)_+_1.65rem)] bg-background pt-[calc(var(--safe-top)_+_.25rem)] pb-2')}>
+        active && 'sticky top-0 z-10 -mt-[calc(var(--safe-top)_+_1.65rem)] bg-background pt-[calc(var(--bar-top)_-_.25rem)] pb-2')}>
         <div className="min-w-0 flex-1">{field}</div>
         <div inert={!active} className={cn('flex w-0 justify-end overflow-hidden pt-1 opacity-0 transition-[width,opacity]', slide, active && 'w-19 opacity-100')}>
           <Button variant="ghost" className="mr-1" onClick={cancel}>Cancel</Button>

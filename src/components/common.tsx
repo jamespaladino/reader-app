@@ -134,7 +134,7 @@ export function Modal({ title, description, children, close, wide = false, compa
   if (asDrawer) return <Drawer open={open} direction={phone ? 'bottom' : 'right'} handleOnly repositionInputs={false}
     onOpenChange={next => { if (!next) close() }}>
     <DrawerContent {...(!description && { 'aria-describedby': undefined })}
-      style={phone && visible ? { bottom: visible.below, maxHeight: Math.min(visible.height - 12, visible.height * 0.92) } : undefined}
+      style={phone && visible ? { bottom: visible.below, maxHeight: `min(${visible.height * 0.92}px, ${visible.height}px - max(12px, var(--safe-top)))` } : undefined}
       className={cn('[&>div:first-child]:hidden', phone ? 'max-h-[92dvh] pt-2' : 'w-full data-[vaul-drawer-direction=right]:sm:max-w-lg')}>
       {/* The same close button as the dialog's. */}
       {showCloseButton !== false && <DrawerClose asChild>
@@ -205,7 +205,7 @@ export function FormSheet({ page, title, description, hideTitle = false, search,
   children: ReactNode
 }) {
   const titleId = useId()
-  const bar = 'sticky top-0 z-10 -mx-4 -mt-[calc(var(--safe-top)_+_1.65rem)] bg-background px-4 pt-[calc(var(--safe-top)_+_.5rem)] pb-2'
+  const bar = 'sticky top-0 z-10 -mx-4 -mt-[calc(var(--safe-top)_+_1.65rem)] bg-background px-4 pt-(--bar-top) pb-2'
   if (page.root) return createPortal(<section className="flex min-h-[calc(100dvh-7rem)] flex-col gap-4" aria-labelledby={titleId}>
     {/* The search field and a ghost Cancel button as they come, inside the page's edges. */}
     {search ? <div className={cn(bar, 'flex items-center gap-2')}>

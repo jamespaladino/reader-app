@@ -550,10 +550,10 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
   // On phones the bar below carries the title, so the page's own header is for screen readers only.
   return <Page ref={top} title="Import library" description="Bring in your reading history, check it, then add it to your library."
     headerClassName="max-md:sr-only"
-    className="import-page flex flex-col max-md:-mt-[calc(var(--safe-top)_+_1.65rem)] max-md:pt-[calc(var(--safe-top)_+_.5rem_+_41px_+_2rem)]">
+    className="import-page flex flex-col max-md:-mt-[calc(var(--safe-top)_+_1.65rem)] max-md:pt-[calc(var(--bar-top)_+_41px_+_2rem)]">
     {/* On phones the buttons sit in a bar fixed to the top, like the add highlight page; larger screens keep them at the bottom. */}
     {/* The back or cancel button sits on the left, the title in the middle and the next step on the right. */}
-    <div className="fixed inset-x-0 top-0 z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-b bg-background/95 px-4 pt-[calc(var(--safe-top)_+_.5rem)] pb-2 backdrop-blur md:hidden
+    <div className="fixed inset-x-0 top-0 z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-b bg-background/95 px-4 pt-(--bar-top) pb-2 backdrop-blur md:hidden
       [&>*]:row-start-1 [&>:nth-child(2)]:col-start-1 [&>:nth-child(2)]:justify-self-start [&>:nth-child(3)]:col-start-3 [&>:nth-child(3)]:justify-self-end">
       <span aria-hidden="true" className="col-start-2 font-serif text-lg font-normal leading-tight">Import</span>
       {actions}
