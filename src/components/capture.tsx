@@ -9,6 +9,7 @@ import { notebookLimits, type CaptureMethod, type NotebookEntry, type Passage } 
 import { decode, firstImage, fullCrop, renderForOcr } from '@/capture/image'
 import { combine, likelyNoise, OcrCancelledError, recognize, type OcrProgress, type OcrResult } from '@/capture/ocr'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Command, CommandEmpty, CommandInput } from '@/components/ui/command'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -200,15 +201,20 @@ export function EntryDialog({ notebook, entries, chooseBook = false, initialBook
     close={() => setOpenDetail(undefined)}>
     {detailField(openDetail)}
   </Modal>
-  const bar = <div className="grid gap-3">
-    {/* One row that scrolls sideways when the labels get long. */}
-    <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]">
-      <Button variant="outline" size="sm" className="shrink-0" disabled={busy || opening || reading} onClick={() => pickerRef.current?.click()}><ScanText /> Scan text</Button>
-      {detailButton('page', File, page.trim() ? 'Page ' + page.trim() : 'Page')}
-      {detailButton('chapter', BookOpen, chapter.trim() ? 'Chapter ' + chapter.trim() : 'Chapter')}
-    </div>
+  // Page and chapter are hidden for now; their fields and saving are kept for when they come back.
+  const showDetails = false
+  const details = showDetails && <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]">
+    {detailButton('page', File, page.trim() ? 'Page ' + page.trim() : 'Page')}
+    {detailButton('chapter', BookOpen, chapter.trim() ? 'Chapter ' + chapter.trim() : 'Chapter')}
   </div>
-  // The text fills the form without a border; on phones the button bar floats above the keyboard.
+  const scanning = busy || opening || reading
+  const scan = () => pickerRef.current?.click()
+  // On larger screens Scan text is an icon button in the footer's row, beside Cancel and Save.
+  const scanButton = <Tooltip>
+    <TooltipTrigger asChild><Button variant="outline" size="icon" aria-label="Scan text" disabled={scanning} onClick={scan}><ScanText /></Button></TooltipTrigger>
+    <TooltipContent>Scan text</TooltipContent>
+  </Tooltip>
+  // The text fills the form without a border; on phones Scan text floats at the bottom right, above the keyboard.
   const writing = 'min-h-[40dvh] flex-1 resize-none rounded-none border-0 bg-transparent px-0 py-1 text-base shadow-none focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent md:text-base'
   const form = <>
     <form id={formId} style={pageRoot ? { paddingBottom: barHeight + 16 } : undefined}
@@ -240,13 +246,17 @@ export function EntryDialog({ notebook, entries, chooseBook = false, initialBook
         </div>}
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      {pageRoot ? <div ref={barRef} className="fixed inset-x-0 z-10 border-t bg-background/95 px-4 pt-3 backdrop-blur"
-        style={{ bottom: visible?.below ?? 0, paddingBottom: visible?.below ? 12 : 'max(12px, env(safe-area-inset-bottom))' }}>{bar}</div>
-        : bar}
+      {details}
+      {pageRoot && <div ref={barRef} className="fixed right-4 z-10"
+        style={{ bottom: visible?.below ? visible.below + 16 : 'calc(16px + env(safe-area-inset-bottom))' }}>
+        <Button size="icon-lg" className="size-12 rounded-full shadow-lg [&_svg:not([class*='size-'])]:size-5" aria-label="Scan text"
+          disabled={scanning} onClick={scan}><ScanText /></Button>
+      </div>}
     </form>
     {detailEditor}
   </>
-  return <FormSheet page={{ root: pageRoot, visible }} title={title} description={description} close={close} busy={busy} action={save}>
+  return <FormSheet page={{ root: pageRoot, visible }} title={title} description={description} close={close} busy={busy} action={save}
+    secondary={scanButton}>
     {form}
   </FormSheet>
 }

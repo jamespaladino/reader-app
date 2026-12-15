@@ -47,7 +47,7 @@ const groups: { title: string; description: string; specimens: Specimen[] }[] = 
         render: text => <p {...measure} className="home-subtitle">{text}</p> },
       { name: 'Page description', where: 'Under page titles', source: '.page-heading p',
         render: text => <div className="page-heading m-0"><p {...measure}>{text}</p></div> },
-      { name: 'Book info', where: 'Book page, Book info list', source: '.detail-metadata dl',
+      { name: 'Book info', where: 'Book page, below the notes', source: '.detail-metadata dl',
         render: text => <div className="detail-metadata m-0"><dl {...measure}><dd>{text}</dd></dl></div> },
       { name: 'Settings row title', where: 'Settings rows', source: '.settings-data-row h3',
         render: text => <div className="settings-data-row p-0"><h3 {...measure}>{text}</h3></div> },

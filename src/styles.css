@@ -282,9 +282,14 @@ body[data-entry-page] .mobile-bar { display: none !important; }
 .detail-sidebar { grid-area: sidebar; min-width: 0; }
 .detail-body { grid-area: body; min-width: 0; }
 .detail-sidebar, .detail-body { display: flex; flex-direction: column; gap: var(--detail-section-gap); }
-.detail-top-bar { display: flex; align-items: center; justify-content: space-between; gap: .55rem; margin-bottom: 1.35rem; }
-.detail-top-bar .back-button { margin: 0 0 0 -.55rem; }
-.detail-title-actions { display: flex; flex: none; align-items: center; gap: .5rem; }
+/* The top bar: Back, the book's title once its heading has scrolled by (phones only), and the menu. Equal side columns
+   keep that title centred. */
+.detail-top-bar {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr); align-items: center; gap: .55rem;
+  margin-bottom: 1.35rem;
+}
+.detail-top-bar .back-button { margin: 0 0 0 -.55rem; justify-self: start; }
+.detail-title-actions { grid-column: 3; display: flex; flex: none; align-items: center; gap: .5rem; justify-self: end; }
 .detail-rating-stars { color: var(--gold); }
 .detail-rating-stars { display: flex; gap: .14rem; }
 
@@ -356,6 +361,14 @@ body[data-entry-page] .mobile-bar { display: none !important; }
   .main-content { margin: 0; padding: max(1.65rem, env(safe-area-inset-top)) 1rem calc(5rem + env(safe-area-inset-bottom)); }
   .page-heading p { font-size: .91rem; }
   .page { --page-inset: .75rem; }
+  /* On phones the book page's top bar stays at the top while the page scrolls, edge to edge like the other phone top
+     bars. Its padding covers the safe area when stuck; the matching negative margin leaves it where it was. */
+  .detail-top-bar {
+    --bar-top: max(.5rem, env(safe-area-inset-top));
+    position: sticky; top: 0; z-index: 10; background: var(--background);
+    margin: calc(-1 * var(--bar-top)) calc(-1rem - var(--page-inset)) .85rem;
+    padding: var(--bar-top) calc(1rem + var(--page-inset)) .5rem;
+  }
   /* Rows start at the page inset. The heading ends with the ⋯ ghost button, and the toolbar starts with the ghost
      All button, whose text sits 10px inside it. */
   .page.library-page { --row-start: var(--page-inset); }
@@ -420,9 +433,6 @@ body[data-entry-page] .mobile-bar { display: none !important; }
 .library-display-row select { max-width: 100%; text-overflow: ellipsis; }
 
 /* Full-width rule under the detail tabs, aligned with the active underline like the library toolbar. */
-.detail-tab-list { position: relative; width: 100%; justify-content: flex-start; }
-.detail-tab-list::before { content: ""; position: absolute; inset: auto 0 -2px; height: 1px; background: var(--border); }
-.detail-tabs > [data-slot="tabs-content"] { padding-top: 1.25rem; }
 
 /* Home */
 .home { min-height: calc(100dvh - 7.5rem); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3.5rem; text-align: center; padding-block: 2rem; }

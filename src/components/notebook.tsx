@@ -1,6 +1,6 @@
 // The Notebook: a book's notes, newest first, set in the body face. A book's AI conversation opens from Ask instead.
 import { BookOpen, Copy, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import type { Entry } from '@/library'
 import type { NotebookMatch } from '@/highlights'
@@ -30,8 +30,10 @@ export function passageQuote(passage: Passage, title?: string) {
   return passage.correctedText + (title || ref ? '\n— ' + [title, ref].filter(Boolean).join(', ') : '')
 }
 
-export function NotebookView({ notebook, entry, library, match, revision = 0 }: {
-  notebook: NotebookRepository; match?: NotebookMatch; revision?: number
+// On a book's page the notes are collapsible: nothing shows while they load or when there are none, and a long list is
+// cut short with a fade and Show more. A search match opens the list so the matching note can be shown.
+export function NotebookView({ notebook, entry, library, match, revision = 0, collapsible = false }: {
+  notebook: NotebookRepository; match?: NotebookMatch; revision?: number; collapsible?: boolean
 } & ({ entry: Entry; library?: never } | { library: Entry[]; entry?: never })) {
   const bookId = entry?.id
   const books = useMemo(() => new Map(library?.map(item => [item.id, item.book.title])), [library])
@@ -43,6 +45,10 @@ export function NotebookView({ notebook, entry, library, match, revision = 0 }: 
   const [deleting, setDeleting] = useState<NotebookEntry | null>(null)
   const [busy, setBusy] = useState(false)
   const [deleteError, setDeleteError] = useState('')
+  const listId = useId()
+  const list = useRef<HTMLUListElement>(null)
+  const [expanded, setExpanded] = useState(false)
+  const [truncated, setTruncated] = useState(false)
 
   function added(next: NotebookEntry, passage?: Passage) {
     if (passage) setPassages(current => new Map(current).set(passage.id, passage))
@@ -87,17 +93,34 @@ export function NotebookView({ notebook, entry, library, match, revision = 0 }: 
 
   const visible = items?.filter(item => !library || books.has(item.bookId))
   const deletingLabel = deleting ? entryLabels[deleting.type].toLowerCase() : ''
+  const collapsed = collapsible && !expanded
 
+  useEffect(() => { if (match) setExpanded(true) }, [match])
+  useLayoutEffect(() => {
+    const node = list.current
+    if (!node || !collapsed) return
+    const measure = () => setTruncated(node.scrollHeight > node.clientHeight + 1)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [collapsed, visible?.length])
+
+  if (collapsible && !loadError && !visible?.length) return null
   return <div ref={panel} className="flex flex-1 flex-col gap-4">
+    {collapsible && <h3>Notes</h3>}
     {loadError ? <BlankState role="alert" title="Couldn't load the Notebook" description={loadError}>
       <Button variant="outline" onClick={() => void load()}>Retry</Button>
     </BlankState> : !visible ? <PageLoader label="Loading Notebook…" />
-    : visible.length ? <ul className="grid gap-10" aria-label={entry ? 'Notebook for ' + entry.book.title : 'Notebook entries'}>
+    : visible.length ? <ul ref={list} id={listId} aria-label={entry ? 'Notebook for ' + entry.book.title : 'Notebook entries'}
+      className={'grid gap-10' + (collapsed ? ' max-h-160 overflow-hidden' : '') + (collapsed && truncated ? ' mask-b-from-50%' : '')}>
       {visible.map(item => <EntryCard key={item.id} item={item} passages={passages} bookTitle={books.get(item.bookId)}
         term={match?.id === item.id ? match.term : undefined}
         edit={() => setEditing(item)} remove={() => { setDeleteError(''); setDeleting(item) }} />)}
     </ul> : <BlankState icon={<BookOpen />} title="Nothing in the Notebook yet"
       description="Save passages and your thoughts as notes." />}
+    {collapsible && (truncated || expanded) && <Button variant="outline" className="self-start max-md:self-center"
+      aria-controls={listId} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? 'Show less' : 'Show more'}</Button>}
 
     {editing && <EntryDialog notebook={notebook} entries={library ?? (entry ? [entry] : [])} editing={editing}
       passage={editing.passageIds[0] ? passages.get(editing.passageIds[0]) : undefined}

@@ -192,20 +192,23 @@ export function Page({ title, description, media, actions, width = 'wide', size 
 // A form that takes over, such as Add note and Add book. On phones it's a full-screen page with a top bar: close (or
 // back, for a later step), the title, and the main action. On larger screens it's a drawer from the right, with Cancel
 // (or Back) and the main action in its footer. `page` is the caller's usePhonePage, which also gives it the visible area.
-export function FormSheet({ page, title, description, hideTitle = false, search, close, back, busy = false, action, children }: {
+export function FormSheet({ page, title, description, hideTitle = false, search, close, back, busy = false, action, secondary, children }: {
   page: ReturnType<typeof usePhonePage>; title: string; description?: string
   // The content names itself, such as a chosen book, so the title is for screen readers only.
   hideTitle?: boolean
   // A search field for a step that starts by searching. On phones it takes the top bar in place of the title, with
   // Cancel on its right and no border below; in the drawer it heads the content.
   search?: ReactNode
-  close: () => void; back?: () => void; busy?: boolean; action?: ReactNode; children: ReactNode
+  close: () => void; back?: () => void; busy?: boolean; action?: ReactNode
+  // On larger screens, a control at the start of the footer's row, such as an icon button.
+  secondary?: ReactNode
+  children: ReactNode
 }) {
   const titleId = useId()
-  const bar = 'sticky top-0 z-10 -mx-4 -mt-[max(1.65rem,env(safe-area-inset-top))] border-b bg-background px-4 pt-[max(.5rem,env(safe-area-inset-top))] pb-2'
+  const bar = 'sticky top-0 z-10 -mx-4 -mt-[max(1.65rem,env(safe-area-inset-top))] bg-background px-4 pt-[max(.5rem,env(safe-area-inset-top))] pb-2'
   if (page.root) return createPortal(<section className="flex min-h-[calc(100dvh-7rem)] flex-col gap-4" aria-labelledby={titleId}>
-    {/* The search field and a ghost Cancel button as they come, inside the page's edges, with no line below. */}
-    {search ? <div className={cn(bar, 'flex items-center gap-2 border-b-0')}>
+    {/* The search field and a ghost Cancel button as they come, inside the page's edges. */}
+    {search ? <div className={cn(bar, 'flex items-center gap-2')}>
       <h1 id={titleId} className="sr-only">{title}</h1>
       <div className="min-w-0 flex-1">{search}</div>
       <Button variant="ghost" disabled={busy} onClick={close}>Cancel</Button>
@@ -224,6 +227,7 @@ export function FormSheet({ page, title, description, hideTitle = false, search,
   </section>, page.root)
   return <Modal drawer="always" title={title} description={description} hideHeader={hideTitle} close={() => { if (!busy) close() }}
     footer={<div className="flex w-full items-center gap-2">
+      {secondary}
       <Button variant="outline" className="ml-auto" disabled={busy} onClick={back ?? close}>{back ? 'Back' : 'Cancel'}</Button>
       {action}
     </div>}>
@@ -524,7 +528,7 @@ function Subjects({ subjects }: { subjects: string[] }) {
 export function BookInfo({ book, genres = book.genres, subjects = book.subjects }: { book: Metadata; genres?: string[]; subjects?: string[] }) {
   const genreKeys = new Set(genres.map(genre => genre.toLowerCase()))
   const topics = subjects.filter(subject => !genreKeys.has(subject.toLowerCase()))
-  // Its own text size (14px, as in the book page's tab), so it reads the same wherever it's shown.
+  // Its own text size (14px, as on the book page), so it reads the same wherever it's shown.
   return <div className="book-info text-sm">
     {book.description && <BookDescription text={book.description} />}
     {(Boolean(book.publication_year || book.isbn || book.page_count) || genres.length > 0 || topics.length > 0) && <dl>

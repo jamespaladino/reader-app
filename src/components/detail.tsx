@@ -1,5 +1,6 @@
 import { ChevronLeft, Barcode, Calendar, FileText, Hash, MessageCircle, MoreHorizontal, PenLine, Star, Tag, Trash2 } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 import { changeStatus, readingFields, statuses, type Entry, type Reading, type Status } from '../library'
 import { zeroWeights, type classification } from '../insights/classification'
@@ -9,7 +10,6 @@ import { Button } from '@/components/ui/button'
 import { DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { PopoverAnchor } from '@/components/ui/popover'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { NotebookMatch } from '@/highlights'
 import type { NotebookRepository } from '@/notebook'
 import { NotebookView } from './notebook'
@@ -39,9 +39,26 @@ const showArchetypeWeights = false
 export function BookDetail({ entry, back, remove, updateReading, classifiedMetadata, notebook, notebookRevision, notebookMatch }: {
   classifiedMetadata?: Pick<ReturnType<typeof classification>, 'genres' | 'subjects' | 'weights'>; entry: Entry; notebook: NotebookRepository; notebookRevision: number; notebookMatch?: NotebookMatch; back: () => void; remove: () => void; updateReading: (reading: Partial<Reading>) => Promise<void>
 }) {
-  const [tab, setTab] = useState('notebook')
-  useEffect(() => { if (notebookMatch) setTab('notebook') }, [notebookMatch])
   const [adding, setAdding] = useState(false)
+  // Whether the title heading has scrolled up behind the top bar.
+  const topBar = useRef<HTMLDivElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const [titleHidden, setTitleHidden] = useState(false)
+  useEffect(() => {
+    const node = heading.current, bar = topBar.current
+    if (!node || !bar) return
+    // Measured against the bar as it is now, since it's taller on phones (where it also covers the safe area).
+    // Checked on the next frame, once the page has laid out after a scroll or resize.
+    let frame = 0
+    const check = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => setTitleHidden(node.getBoundingClientRect().bottom <= bar.getBoundingClientRect().bottom))
+    }
+    check()
+    window.addEventListener('scroll', check, { passive: true })
+    window.addEventListener('resize', check)
+    return () => { cancelAnimationFrame(frame); window.removeEventListener('scroll', check); window.removeEventListener('resize', check) }
+  }, [])
   const [asking, setAsking] = useState(false)
   const [notebookVersion, setNotebookVersion] = useState(0)
   const [readingDraft, setReadingDraft] = useState<Partial<Reading>>({})
@@ -82,6 +99,9 @@ export function BookDetail({ entry, back, remove, updateReading, classifiedMetad
 
   const info = entry.book
   const { genres, subjects } = classifiedMetadata ?? info
+  // About is left out when there's nothing to say about the book.
+  const aboutId = useId()
+  const hasInfo = Boolean(info.description || info.publication_year || info.isbn || info.page_count || genres.length || subjects.length)
   const StatusIcon = statusIcons[reading.status]
   function selectStatus(status: Status) {
     if (reading.status === status) return
@@ -91,8 +111,12 @@ export function BookDetail({ entry, back, remove, updateReading, classifiedMetad
   // The shared page layout (the same width, centring and phone inset as every page); the book page brings its own
   // header, so it uses the class rather than Page.
   return <div className="page detail-page">
-    <div className="detail-top-bar">
+    <div ref={topBar} className="detail-top-bar">
       <Button variant="ghost" className="back-button" onClick={back}><ChevronLeft size={17} /> Library</Button>
+      {/* On phones, where the bar stays at the top, the title shows once the heading has scrolled by: the same type as Add a
+          book's top bar. It's only for sighted readers; the page's h1 names the book for everyone. */}
+      <p aria-hidden="true" className={cn('truncate text-center font-serif text-lg font-normal leading-tight transition-opacity duration-150 md:hidden',
+        titleHidden ? 'opacity-100' : 'pointer-events-none opacity-0')}>{info.title}</p>
       <div className="detail-title-actions">
         {readingSave && !readingSave.startsWith('Could') && <p className="text-sm text-muted-foreground" role="status">{readingSave}</p>}
         <Menu trigger={<MoreHorizontal size={20} />} label="Book actions">
@@ -116,7 +140,7 @@ export function BookDetail({ entry, back, remove, updateReading, classifiedMetad
     </div>
     <div className="detail-layout">
       <header className="detail-header">
-        <h1>{info.title}</h1>
+        <h1 ref={heading}>{info.title}</h1>
         {info.authors.length > 0 && <p className="muted">{info.authors.join(', ')}</p>}
         <section className="detail-section detail-reading" aria-label="Reading details">
           <div className="flex justify-center gap-4 md:@xl/detail:justify-start md:@xl/detail:gap-6" role="group" aria-label="Status, notes and questions">
@@ -147,24 +171,17 @@ export function BookDetail({ entry, back, remove, updateReading, classifiedMetad
             <ArchetypeWeightRows weights={classifiedMetadata?.weights ?? zeroWeights()} />
           </div>
         </section>}
-        <Tabs value={tab} className="detail-tabs" onValueChange={setTab}>
-          <TabsList variant="line" aria-label="Book detail tabs" className="detail-tab-list *:data-[slot=tabs-trigger]:flex-none">
-            <TabsTrigger value="notebook">Notebook</TabsTrigger>
-            <TabsTrigger value="info">Book info</TabsTrigger>
-          </TabsList>
-          <TabsContent value="notebook">
-            <NotebookView revision={notebookRevision + notebookVersion} entry={entry} notebook={notebook} match={notebookMatch} />
-          </TabsContent>
-          <TabsContent value="info">
-            <BookInfo book={info} genres={genres} subjects={subjects} />
-          </TabsContent>
-        </Tabs>
+        {/* The book's notes, if it has any, then its details. */}
+        <NotebookView collapsible revision={notebookRevision + notebookVersion} entry={entry} notebook={notebook} match={notebookMatch} />
+        {hasInfo && <section className="flex flex-col gap-4" aria-labelledby={aboutId}>
+          <h3 id={aboutId}>About</h3>
+          <BookInfo book={info} genres={genres} subjects={subjects} />
+        </section>}
       </div>
     </div>
     {adding && <EntryDialog notebook={notebook} entries={[entry]} close={() => setAdding(false)}
       saved={item => {
         setNotebookVersion(version => version + 1)
-        setTab('notebook')
         toast.success('Note saved')
       }} />}
     {asking && <ConversationView notebook={notebook} book={entry} close={() => setAsking(false)}
