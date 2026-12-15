@@ -26,7 +26,7 @@ export function PhoneSettings({ name, email, avatar, account, groups, close }: {
 
   return createPortal(<section className="flex min-h-[calc(100dvh-7rem)] flex-col gap-5" aria-labelledby="settings-title">
     {/* The same top bar as Add to Notebook: equal side columns keep the title centred. */}
-    <div className="sticky top-0 z-10 -mx-4 -mt-[max(1.65rem,env(safe-area-inset-top))] grid grid-cols-[5rem_minmax(0,1fr)_5rem] items-center gap-2 border-b bg-background px-4 pt-[max(.5rem,env(safe-area-inset-top))] pb-2">
+    <div className="sticky top-0 z-10 -mx-4 -mt-[calc(env(safe-area-inset-top)_+_1.65rem)] grid grid-cols-[5rem_minmax(0,1fr)_5rem] items-center gap-2 border-b bg-background px-4 pt-[calc(env(safe-area-inset-top)_+_.5rem)] pb-2">
       {open
         ? <Button variant="ghost" size="icon" className="-ml-2" aria-label="Back to settings" onClick={() => setOpenId(undefined)}><ChevronLeft /></Button>
         : <Button variant="ghost" size="icon" className="-ml-2" aria-label="Close" onClick={close}><X /></Button>}
