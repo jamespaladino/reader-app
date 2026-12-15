@@ -1,10 +1,13 @@
 import { BookOpen, PenLine } from 'lucide-react'
-import { useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { words } from '../insights/classification'
 import type { Entry, Metadata } from '../library'
 import { type Highlight, type HighlightStore, type NotebookMatch } from '../highlights'
 import { Command, CommandEmpty, CommandInput } from '@/components/ui/command'
-import { CommandMessage, CommandPalette, CommandResults, CommandRow, CommandSection } from '@/components/command'
+import { CommandMessage, CommandPage, CommandPalette, CommandResults, CommandRow, CommandSection } from '@/components/command'
+import { Page } from '@/components/common'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { Spinner } from '@/components/ui/spinner'
 
 function excerpt(text: string, term: string) {
@@ -13,12 +16,18 @@ function excerpt(text: string, term: string) {
   return (start ? '…' : '') + text.slice(start, end).trim() + (end < text.length ? '…' : '')
 }
 
+// A palette over the current page, or with `page`, the phone's Search page. The page starts from
+// `initialQuery` and reports changes, so going back to it from a book keeps the search.
+// Focusing the page's field slides it to the top in place of the title, with Cancel beside it, until Cancel is pressed.
 // Before anything is typed, the books opened most recently (`recent`, newest first) come first, then the rest.
-export default function BookSearch({ entries, recent, classifications, store, loading, openBook, close }: {
+export default function BookSearch({ entries, recent, classifications, store, loading, openBook, close, page = false, initialQuery = '', onQueryChange }: {
   entries: Entry[]; recent: string[]; classifications: ReadonlyMap<string, Pick<Metadata, 'genres' | 'subjects'>>; store: HighlightStore; loading: boolean
-  openBook: (id: string, match?: NotebookMatch) => void; close: () => void
+  openBook: (id: string, match?: NotebookMatch) => void; close?: () => void
+  page?: boolean; initialQuery?: string; onQueryChange?: (query: string) => void
 }) {
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(initialQuery)
+  const [active, setActive] = useState(Boolean(initialQuery))
+  const input = useRef<HTMLInputElement>(null)
   const [reply, setReply] = useState<{ term: string; items: Highlight[]; failed?: boolean }>()
   const index = useMemo(() => [...entries]
     .sort((a, b) => a.book.title.localeCompare(b.book.title))
@@ -86,11 +95,20 @@ export default function BookSearch({ entries, recent, classifications, store, lo
   const notebook = term && reply?.term === term ? reply.items : []
   const highlights = notebook.filter(item => booksById.has(item.entry_id))
 
-  return <CommandPalette open onOpenChange={open => { if (!open) close() }} title="Search library"
-    description="Search book details and highlights in your library.">
-    <Command label="Search library" shouldFilter={false} loop vimBindings={false}>
-      <CommandInput placeholder="Search books and notes…" value={query} onValueChange={setQuery} autoFocus />
-      <CommandResults label="Library search results" fixed>
+  const command = { label: 'Search library', shouldFilter: false, loop: true, vimBindings: false }
+  function changeQuery(value: string) {
+    setQuery(value)
+    onQueryChange?.(value)
+    if (page) window.scrollTo(0, 0)
+  }
+  function cancel() {
+    changeQuery('')
+    setActive(false)
+    input.current?.blur()
+  }
+  const field = <CommandInput ref={input} placeholder="Search books and notes…" value={query} onValueChange={changeQuery}
+    autoFocus={!page} onFocus={() => setActive(true)} />
+  const content = <CommandResults label="Library search results" fixed={!page} page={page}>
         {pending ? <CommandMessage role="status"><Spinner />Searching…</CommandMessage> : <>
           {!notebookPending && !reply?.failed && <CommandEmpty className="flex flex-1 items-center justify-center">{entries.length ? 'No matches found.' : 'Your library is empty.'}</CommandEmpty>}
           {recentEntries.length > 0 && <CommandSection heading="Recent">
@@ -125,6 +143,23 @@ export default function BookSearch({ entries, recent, classifications, store, lo
           {term && reply?.term === term && reply.failed && <p role="alert" className="px-3 py-2 text-xs text-destructive">Couldn’t search saved notes.</p>}
         </>}
       </CommandResults>
-    </Command>
+  const slide = 'duration-250 ease-out motion-reduce:transition-none'
+  // While searching, the title gives up its space and the field moves to where Add book's search sits (FormSheet).
+  if (page) return <Page title="Search" width="narrow" className="flex flex-1 flex-col"
+    headerClassName={cn('max-h-9 transition-[max-height,margin,opacity]', slide, active && 'mb-0! max-h-0 opacity-0')}>
+    <CommandPage {...command} searching={Boolean(query.trim())}>
+      <div className={cn('flex items-center transition-[margin,padding]', slide,
+        active && 'sticky top-0 z-10 -mt-[calc(var(--safe-top)_+_1.65rem)] bg-background pt-[calc(var(--safe-top)_+_.25rem)] pb-2')}>
+        <div className="min-w-0 flex-1">{field}</div>
+        <div inert={!active} className={cn('flex w-0 justify-end overflow-hidden pt-1 opacity-0 transition-[width,opacity]', slide, active && 'w-19 opacity-100')}>
+          <Button variant="ghost" className="mr-1" onClick={cancel}>Cancel</Button>
+        </div>
+      </div>
+      {content}
+    </CommandPage>
+  </Page>
+  return <CommandPalette open onOpenChange={open => { if (!open) close?.() }} title="Search library"
+    description="Search book details and highlights in your library.">
+    <Command {...command}>{field}{content}</Command>
   </CommandPalette>
 }

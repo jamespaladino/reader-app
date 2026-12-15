@@ -355,7 +355,10 @@ function Workspace({ session }: { session: Session | null }) {
   const [error, setError] = useState('')
   const [dialog, setDialog] = useState<'add' | 'highlight' | null>(null)
   const [notebookRevision, setNotebookRevision] = useState(0)
+  // Search is a page of its own on phones (#search) and a palette over the current page on larger screens.
+  const phone = usePhone()
   const [bookSearchOpen, setBookSearchOpen] = useState(false)
+  const pageQuery = useRef('')
   const [notebookSearch, setNotebookSearch] = useState<{ entryId: string; match: NotebookMatch }>()
   useEffect(() => {
     if (!notebookSearch) return
@@ -370,11 +373,12 @@ function Workspace({ session }: { session: Session | null }) {
       if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return
       if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return
       event.preventDefault()
-      setBookSearchOpen(true)
+      if (phone) window.location.hash = 'search'
+      else setBookSearchOpen(true)
     }
     window.addEventListener('keydown', shortcut)
     return () => window.removeEventListener('keydown', shortcut)
-  }, [])
+  }, [phone])
   const [importing, setImporting] = useState(false)
   const [importStatus, setImportStatus] = useState<JobStatus | null>(null)
   // The bulk Actions menu's completion year or date while it's being typed, saved shortly after the last change.
@@ -399,19 +403,19 @@ function Workspace({ session }: { session: Session | null }) {
   const isNotebook = route === 'notebook'
   const isImport = route === 'import'
   const isProfile = route === 'profile'
+  const isSearch = route === 'search'
   // On phones, Settings is a full-screen page over the profile page, like Add to Notebook. Closing it goes back to
   // where it opened from, or to the profile page when the app opened on Settings.
-  const phone = usePhone()
   const phoneSettings = route === 'settings' && phone
   // Settings opens from Profile on phones, so closing it always goes there, wherever Settings was reached from.
   // (Going back in history instead could land on a page Settings had opened, such as Import, and loop.)
   const closeSettings = () => { window.location.hash = 'profile' }
-  const isLibrary = route !== 'settings' && !isProfile && !isInsights && !isHome && !isNotebook && !isImport && route !== 'styles'
+  const isLibrary = route !== 'settings' && !isProfile && !isInsights && !isHome && !isNotebook && !isImport && !isSearch && route !== 'styles'
   const view = libraryStatusViews.find(item => item.page === route)
   const previousRoute = useRef(route)
   // The page a book was opened from, where the book page's Back returns. A book opened directly goes back to the Library.
   const [bookOrigin, setBookOrigin] = useState('all')
-  const originLabels: Record<string, string> = { home: 'Home', all: 'Library', notebook: 'Notebook', insights: 'Insights',
+  const originLabels: Record<string, string> = { home: 'Home', all: 'Library', notebook: 'Notebook', insights: 'Insights', search: 'Search',
     ...Object.fromEntries(libraryStatusViews.map(item => [item.page, item.label])) }
   const entry = route.startsWith('book/') ? entries.find(item => item.id === route.slice(5)) : undefined
   // Opening a book's page makes it the most recent, for Search library.
@@ -499,6 +503,8 @@ function Workspace({ session }: { session: Session | null }) {
     const prior = previousRoute.current
     previousRoute.current = route
     if (route.startsWith('book/') && !prior.startsWith('book/')) setBookOrigin(prior)
+    // The search is kept while looking at a book it found, and starts empty after going anywhere else.
+    if (route !== 'search' && !route.startsWith('book/')) pageQuery.current = ''
     const libraryView = route === 'all' || libraryStatusViews.some(item => item.page === route)
     if (applyingDrill.current && libraryView) applyingDrill.current = false
     else if (!(route.startsWith('book/') || prior.startsWith('book/') && libraryView)) clearLibraryFilters()
@@ -907,6 +913,14 @@ function Workspace({ session }: { session: Session | null }) {
   </>
   // Until the account's preferences arrive, keep the theme index.html painted from this device's last visit.
   if (loading) return <StartupLoader />
+  const searchProps = {
+    entries, recent: recentBooks.load(), classifications: classes, store: highlightStore, loading,
+    openBook: (id: string, match?: NotebookMatch) => {
+      setNotebookSearch(match ? { entryId: id, match } : undefined)
+      setBookSearchOpen(false)
+      window.location.hash = 'book/' + id
+    },
+  }
   return <LibraryContext.Provider value={entries}><TooltipProvider><SidebarProvider className="workspace" open={!collapsed} onOpenChange={setSidebarOpen}>
     <Theme value={theme} remember />
     <Sidebar collapsible="icon">
@@ -1019,6 +1033,9 @@ function Workspace({ session }: { session: Session | null }) {
           </Button>}>
           <NotebookView revision={notebookRevision} library={entries} notebook={notebook} />
         </Page> :
+        isSearch ? <Suspense fallback={<Page title="Search" width="narrow"><PageLoader label="Loading search…" /></Page>}>
+          <BookSearch page {...searchProps} initialQuery={pageQuery.current} onQueryChange={query => { pageQuery.current = query }} />
+        </Suspense> :
         isInsights ? <Page title="Insights">
           <Suspense fallback={<PageLoader label="Loading insights…" />}><Insights entries={entries} profile={profile} drill={openInsightBooks} /></Suspense>
         </Page> :
@@ -1166,11 +1183,7 @@ function Workspace({ session }: { session: Session | null }) {
         <CommandInput placeholder="Search books and notes…" disabled />
         <CommandResults fixed><CommandMessage role="status"><Spinner />Loading search…</CommandMessage></CommandResults>
       </Command>
-    </CommandPalette>}><BookSearch entries={entries} recent={recentBooks.load()} classifications={classes} store={highlightStore} loading={loading} close={() => setBookSearchOpen(false)} openBook={(id, match) => {
-      setNotebookSearch(match ? { entryId: id, match } : undefined)
-      setBookSearchOpen(false)
-      window.location.hash = 'book/' + id
-    }} /></Suspense>}
+    </CommandPalette>}><BookSearch {...searchProps} close={() => setBookSearchOpen(false)} /></Suspense>}
     <Toaster theme={theme} position="bottom-right" duration={3500}
       mobileOffset={{ bottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }} />
     {dialog === 'highlight' && <EntryDialog entries={entries} chooseBook initialBookId={entry?.id}
@@ -1222,7 +1235,7 @@ function Workspace({ session }: { session: Session | null }) {
       <Button variant="ghost" className="text-muted-foreground" asChild><a href="#home" aria-label="Home" title="Home" aria-current={isHome ? 'page' : undefined}><House className="size-5" /></a></Button>
       <Button variant="ghost" className="text-muted-foreground" asChild><a href="#all" aria-label="Library" title="Library" aria-current={isLibrary ? 'page' : undefined}><LibraryBig className="size-5" /></a></Button>
       <Button variant="ghost" className="text-muted-foreground" asChild><a href="#notebook" aria-label="Notebook" title="Notebook" aria-current={isNotebook ? 'page' : undefined}><Notebook className="size-5" /></a></Button>
-      <Button variant="ghost" className="text-muted-foreground" aria-label="Search" title="Search" onClick={() => setBookSearchOpen(true)}><Search className="size-5" /></Button>
+      <Button variant="ghost" className="text-muted-foreground" asChild><a href="#search" aria-label="Search" title="Search" aria-current={isSearch ? 'page' : undefined}><Search className="size-5" /></a></Button>
       {/* Profile, with Insights and the way to Settings. Its avatar is filled dark on those pages, muted elsewhere. */}
       <Button variant="ghost" asChild><a href="#profile" aria-label="Profile" title="Profile" aria-current={isProfile || route === 'settings' ? 'page' : undefined}>
         <AccountAvatar label={accountLabel} size="sm" className="after:border-0"
