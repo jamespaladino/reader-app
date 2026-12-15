@@ -53,8 +53,8 @@
 }
 :root {
   /* The space the phone's status bar takes. On the home screen iOS blurs a little below it too, so content starts
-     .75rem lower; where there's no inset, as in a browser tab, this is 0. */
-  --safe-top: calc(env(safe-area-inset-top, 0px) + min(env(safe-area-inset-top, 0px), .75rem));
+     .25rem lower; where there's no inset, as in a browser tab, this is 0. */
+  --safe-top: calc(env(safe-area-inset-top, 0px) + min(env(safe-area-inset-top, 0px), .25rem));
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 16px;
   color-scheme: light;
@@ -470,4 +470,6 @@ body[data-entry-page] .mobile-bar { display: none !important; }
 .home-book:focus-visible { outline: 1px solid var(--ring); outline-offset: 6px; }
 .home-cover { width: clamp(7.5rem, 12vw, 11rem); }
 .home-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
+/* On phones Home fills the space between .main-content's top and bottom padding, so it centres there without scrolling. */
+@media (max-width: 767px) { .home { min-height: calc(100dvh - var(--safe-top) - 6.65rem - env(safe-area-inset-bottom)); } }
 @media (prefers-reduced-motion: reduce) { .home-book { transition: none; } .home-book:hover { transform: none; } .book-selection, .books.list .book-item { transition: none; } }
