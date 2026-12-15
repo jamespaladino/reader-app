@@ -3,6 +3,7 @@
 // records. Runs in Node and in Deno (the hosted Edge Function), so it imports nothing runtime-specific.
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Entry, Status } from '../src/library.ts'
+import { createSupabaseNotebook } from '../src/notebook/supabase.ts'
 
 export interface Highlight {
   id: string
@@ -33,9 +34,18 @@ export interface LibraryData {
   conversations: ConversationSummary[]
 }
 
+export interface NewNote {
+  bookId: string
+  text: string
+  pageNumber?: number
+  chapter?: string
+}
+
 export interface LibrarySource {
   load(): Promise<LibraryData>
   messages(conversationId: string): Promise<ConversationMessage[]>
+  // Saves a note to a book's Notebook, as the app's Note does, and returns its title.
+  addNote(note: NewNote): Promise<{ id: string; title: string }>
 }
 
 type Row = Record<string, unknown>
@@ -54,9 +64,11 @@ async function allRows(build: (from: number, to: number) => Page) {
 
 const opt = <T>(value: T | null | undefined) => value ?? undefined
 
-// `before` runs ahead of each read (the local server checks its session there); `cacheMs` keeps a loaded library
-// briefly, since one question often takes several tool calls.
-export function supabaseSource(client: SupabaseClient, { cacheMs = 0, before }: { cacheMs?: number; before?: () => Promise<void> } = {}): LibrarySource {
+// `before` runs ahead of each request (the local server checks its session there); `cacheMs` keeps a loaded library
+// briefly, since one question often takes several tool calls. `userId` is the reader's id, which new Notebook rows carry.
+export function supabaseSource(client: SupabaseClient, { cacheMs = 0, before, userId }: {
+  cacheMs?: number; before?: () => Promise<void>; userId: () => Promise<string>
+}): LibrarySource {
   let cached: { at: number; data: Promise<LibraryData> } | undefined
 
   async function fetchAll(): Promise<LibraryData> {
@@ -97,6 +109,15 @@ export function supabaseSource(client: SupabaseClient, { cacheMs = 0, before }: 
         data.catch(() => { if (cached?.data === data) cached = undefined })
       }
       return cached.data
+    },
+    async addNote({ bookId, text, pageNumber, chapter }) {
+      await before?.()
+      // The app's own Notebook code, so the note is checked and stored exactly like one written in Holster.
+      const notebook = createSupabaseNotebook(client, await userId())
+      const passage = await notebook.createPassage({ bookId, correctedText: text, captureMethod: 'paste-text', pageNumber, chapter })
+      const entry = await notebook.createEntry({ bookId, passageIds: [passage.id] })
+      cached = undefined
+      return { id: entry.id, title: entry.title }
     },
     async messages(conversationId) {
       await before?.()

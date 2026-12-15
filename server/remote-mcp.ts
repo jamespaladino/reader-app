@@ -15,8 +15,9 @@ export interface RemoteOptions {
   resource: string
   // Returns the reader's user id for a valid Holster access token, or null. Defaults to Supabase's own verification.
   verify?: (token: string) => Promise<string | null>
-  // The library the token can read. Defaults to Supabase, queried with the token so row-level security applies.
-  sourceFor?: (token: string) => LibrarySource
+  // The library the token's reader can read and add notes to. Defaults to Supabase, queried with the token so
+  // row-level security applies.
+  sourceFor?: (token: string, userId: string) => LibrarySource
 }
 
 export function supabaseVerifier(supabaseUrl: string, supabaseKey: string) {
@@ -43,7 +44,7 @@ function readerClient(supabaseUrl: string, supabaseKey: string, token: string): 
 export function createRemoteHandler(options: RemoteOptions) {
   const { supabaseUrl, supabaseKey, resource } = options
   const verify = options.verify ?? supabaseVerifier(supabaseUrl, supabaseKey)
-  const sourceFor = options.sourceFor ?? (token => supabaseSource(readerClient(supabaseUrl, supabaseKey, token)))
+  const sourceFor = options.sourceFor ?? ((token, userId) => supabaseSource(readerClient(supabaseUrl, supabaseKey, token), { userId: async () => userId }))
   const metadataUrl = `${resource}/.well-known/oauth-protected-resource`
   // RFC 9728: where clients learn which authorization server issues tokens for this server.
   const metadata = {
@@ -62,9 +63,10 @@ export function createRemoteHandler(options: RemoteOptions) {
     if (path.endsWith('/oauth-protected-resource')) return Response.json(metadata, { headers: { 'Cache-Control': 'public, max-age=3600' } })
     const token = request.headers.get('Authorization')?.match(/^Bearer\s+(\S+)$/i)?.[1]
     if (!token) return unauthorized('Sign in to Holster to use this server.')
-    if (!await verify(token)) return unauthorized('The access token is invalid or has expired.')
-    // A fresh, stateless server for each request, reading the library as this reader.
-    const source = sourceFor(token)
+    const userId = await verify(token)
+    if (!userId) return unauthorized('The access token is invalid or has expired.')
+    // A fresh, stateless server for each request, working with the library as this reader.
+    const source = sourceFor(token, userId)
     return createMcpHandler(() => createLibraryServer(source), { onerror: error => console.error(error) }).fetch(request)
   }
 }

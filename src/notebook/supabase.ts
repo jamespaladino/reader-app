@@ -4,9 +4,9 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import {
   matchesTerm, mergeConversations, newestFirst, oldestFirst, patchConversation, patchEntry, patchPassage, searchLimit, validateAngle,
   validateConversation, validateEntry, validatePassage, type NotebookRepository,
-} from './repository'
+} from './repository.ts'
 import type { Conversation, Message, NotebookEntry, Passage, ReadingAngle, UsageRecord } from './types'
-import { newId } from '../lib/id'
+import { newId } from '../lib/id.ts'
 
 export const assetBucket = 'notebook-assets'
 const extensions: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }

@@ -1,7 +1,7 @@
 // The Holster MCP server's tools, run against the demo library with an in-memory transport: no Supabase involved.
 import { InMemoryTransport, type JSONRPCMessage } from '@modelcontextprotocol/server'
 import { describe, expect, it } from 'vitest'
-import type { LibraryData, LibrarySource } from '../server/library-source.ts'
+import type { LibraryData, LibrarySource, NewNote } from '../server/library-source.ts'
 import { createLibraryServer, findBook, libraryOutline, libraryStats, searchHighlights, searchLibrary } from '../server/library-mcp.ts'
 import { demoEntries } from '../src/demo'
 
@@ -15,8 +15,10 @@ const data: LibraryData = {
   ],
   conversations: [{ id: 'c1', bookId: learning.id, title: 'Investment in loss', createdAt: '2026-02-03T00:00:00Z', updatedAt: '2026-02-04T00:00:00Z' }],
 }
+const notes: NewNote[] = []
 const source: LibrarySource = {
   load: async () => data,
+  addNote: async note => { notes.push(note); return { id: 'n' + notes.length, title: note.text.slice(0, 20) } },
   messages: async () => [
     { role: 'user', content: 'What does investment in loss mean?', createdAt: '2026-02-03T00:00:00Z' },
     { role: 'assistant', content: 'Accepting short-term losses to learn.', createdAt: '2026-02-03T00:00:01Z' },
@@ -84,12 +86,14 @@ describe('MCP protocol', () => {
     return request
   }
 
-  it('lists read-only tools and the library resource', async () => {
+  it('lists the tools, read-only except add_note, and the library resource', async () => {
     const request = await connect()
     const { tools } = await request('tools/list')
     expect(tools.map((tool: { name: string }) => tool.name).sort())
-      .toEqual(['get_book', 'get_conversation', 'library_stats', 'search_highlights', 'search_library'])
-    expect(tools.every((tool: { annotations?: { readOnlyHint?: boolean } }) => tool.annotations?.readOnlyHint)).toBe(true)
+      .toEqual(['add_note', 'get_book', 'get_conversation', 'library_stats', 'search_highlights', 'search_library'])
+    const writes = tools.filter((tool: { annotations?: { readOnlyHint?: boolean } }) => !tool.annotations?.readOnlyHint)
+    expect(writes.map((tool: { name: string }) => tool.name)).toEqual(['add_note'])
+    expect(writes[0].annotations.destructiveHint).toBe(false)
     const { resources } = await request('resources/list')
     expect(resources[0].uri).toBe('holster://library')
   })
@@ -109,5 +113,23 @@ describe('MCP protocol', () => {
 
     const { contents } = await request('resources/read', { uri: 'holster://library' })
     expect(contents[0].text).toContain('The Art of Learning')
+  })
+
+  it('saves a note to one book, and nothing when the book is unclear', async () => {
+    const request = await connect()
+    notes.length = 0
+    const saved = await request('tools/call', { name: 'add_note', arguments: { title: 'The Art of Learning', text: 'Losing well is how you learn.', page: 30 } })
+    expect(saved.isError).toBeFalsy()
+    expect(saved.content[0].text).toContain('Saved a note to The Art of Learning')
+    expect(notes).toEqual([{ bookId: learning.id, text: 'Losing well is how you learn.', pageNumber: 30, chapter: undefined }])
+
+    const unknown = await request('tools/call', { name: 'add_note', arguments: { title: 'No such book anywhere', text: 'x' } })
+    expect(unknown.isError).toBe(true)
+    expect(unknown.content[0].text).toContain('Nothing was saved')
+    const unnamed = await request('tools/call', { name: 'add_note', arguments: { text: 'x' } })
+    expect(unnamed.isError).toBe(true)
+    const empty = await request('tools/call', { name: 'add_note', arguments: { book_id: learning.id, text: '' } })
+    expect(empty.isError).toBe(true)
+    expect(notes).toHaveLength(1)
   })
 })

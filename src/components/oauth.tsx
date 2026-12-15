@@ -59,13 +59,13 @@ function clients(url: string): { name: string; where: ReactNode; snippet?: { lab
 }
 
 function ConnectHelp({ close }: { close: () => void }) {
-  return <Modal title="Connect an AI app" description="Any app that supports remote MCP servers with OAuth sign-in can read your library." wide drawer="mobile" close={close}>
+  return <Modal title="Connect an AI app" description="Any app that supports remote MCP servers with OAuth sign-in can read your library and save notes to it." wide drawer="mobile" close={close}>
     <div className="flex flex-col gap-4 text-sm">
       <ol className="flex list-decimal flex-col gap-1.5 pl-5">
         <li className="flex flex-col gap-2">In the app, add an MCP server (often called a connector) with this address:
           <Copyable value={mcpServerUrl} label="Server address" /></li>
         <li>The app opens Holster. Sign in if asked, check what it can read and select <strong>Allow</strong>.</li>
-        <li>Ask about your library, such as “What did I rate highest last year?”. The app is then listed under Connected apps, where you can disconnect it.</li>
+        <li>Ask about your library, such as “What did I rate highest last year?”, or ask it to save an answer as a note on a book. The app is then listed under Connected apps, where you can disconnect it.</li>
       </ol>
       <Accordion type="single" collapsible>
         {clients(mcpServerUrl).map(client => <AccordionItem key={client.name} value={client.name}>
@@ -117,7 +117,7 @@ export function OAuthConsent({ authorizationId, brand }: { authorizationId: stri
       {error ? <p className="error" role="alert">{error}</p>
         : !details ? <p role="status" className="flex items-center gap-2 text-muted-foreground"><Spinner /> Loading the request…</p>
         : <>
-          <p>{name} will be able to <strong>read</strong> your library: books, statuses, ratings and reading dates, highlights, and conversations with the reading companion. It can't change anything.</p>
+          <p>{name} will be able to <strong>read</strong> your library (books, statuses, ratings and reading dates, notes, and conversations with the reading companion) and <strong>add notes</strong> to your books when you ask it to. It can't change or delete anything.</p>
           <p className="text-muted-foreground">Afterwards you'll return to {host(details.redirect_uri)}. You can disconnect it at any time in Settings.</p>
         </>}
     </CardContent>

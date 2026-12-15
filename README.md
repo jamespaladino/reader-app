@@ -99,7 +99,7 @@ Restart `npm run dev` (or `npm run build && npm run preview`) after changing the
 
 ## Use your library from Claude (MCP)
 
-Holster has an [MCP](https://modelcontextprotocol.io) server, so Claude or another MCP client can read your library and answer questions about it ("what did I rate highest last year?", "find my highlights about habits", "suggest what to read next from my To Read list"). It is read-only and needs accounts and sync (above): the demo library lives in the browser and can't be reached. There are two ways to run it, with the same tools:
+Holster has an [MCP](https://modelcontextprotocol.io) server, so Claude or another MCP client can read your library and answer questions about it ("what did I rate highest last year?", "find my highlights about habits", "suggest what to read next from my To Read list"), and save notes to a book ("save that answer as a note on Endurance"). Saving a note is the only change it can make: it can't edit or delete anything. It needs accounts and sync (above): the demo library lives in the browser and can't be reached. There are two ways to run it, with the same tools:
 
 - **Hosted**, for claude.ai, the Claude apps on phone and desktop, and any client that supports remote MCP servers with OAuth: a Supabase Edge Function. You sign in to Holster when you connect.
 - **Local**, for Claude Desktop and Claude Code on the computer that has this folder: `server/mcp.ts`, run by the client over stdio.
@@ -132,7 +132,7 @@ The local server caches the library for a minute.
 
 ### Tools
 
-`search_library` (words, status, author, genre, year read, rating, sort), `get_book` (metadata, description, status and dates, every highlight, and companion conversations), `library_stats` (by status and year, pages, ratings, top authors and genres; or one year's books), `search_highlights`, and `get_conversation` (a companion transcript). The `holster://library` resource is the whole library as an outline, for attaching as context. Data is always read as you with the publishable key, never an admin key.
+`search_library` (words, status, author, genre, year read, rating, sort), `get_book` (metadata, description, status and dates, every highlight, and companion conversations), `library_stats` (by status and year, pages, ratings, top authors and genres; or one year's books), `search_highlights`, `get_conversation` (a companion transcript), and `add_note` (saves text to a book's Notebook, shown under Notes on its page, the same as a note written in Holster). The `holster://library` resource is the whole library as an outline, for attaching as context. Data is always read and written as you with the publishable key, never an admin key. After changing the tools, deploy the hosted function again and restart the local server.
 
 **What is sent.** What a tool returns (titles, ratings, highlights, conversations) goes to the model your client uses, so it's sent to that client's AI provider.
 

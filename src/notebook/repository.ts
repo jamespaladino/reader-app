@@ -3,7 +3,7 @@
 import {
   notebookLimits, type Asset, type CaptureMethod, type Conversation, type Message, type NotebookEntry,
   type Passage, type ReadingAngle, type UsageRecord,
-} from './types'
+} from './types.ts'
 
 export type AssetInfo = Omit<Asset, 'blob'>
 

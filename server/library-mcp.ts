@@ -1,8 +1,10 @@
-// The Holster MCP server: read-only tools that let an MCP client (Claude Desktop, Claude Code and others) search the
-// reader's library, open a book with its highlights and conversations, and summarize their reading.
+// The Holster MCP server: tools that let an MCP client (Claude Desktop, Claude Code and others) search the reader's
+// library, open a book with its highlights and conversations, summarize their reading, and save a note to a book.
+// Saving a note is the only change it can make.
 import { McpServer, type CallToolResult } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { normalize, selectLibrary, sorts, statuses, type Entry, type Sort, type Status } from '../src/library.ts'
+import { notebookLimits } from '../src/notebook/types.ts'
 import type { Highlight, LibraryData, LibrarySource } from './library-source.ts'
 
 const statusNames = Object.keys(statuses) as [Status, ...Status[]]
@@ -171,7 +173,9 @@ export function libraryOutline({ entries }: LibraryData) {
 const instructions = `Holster is the user's personal reading library. Each book has a status (To Read, Reading or Read), an optional
 1–5 rating, completion dates, publisher metadata, saved highlights (passages) and conversations with Holster's reading
 companion. Use search_library or library_stats to find books, then get_book with a book's id for its details,
-highlights and conversations. The holster://library resource is the whole library as an outline. All tools are read-only.`.replace(/\n/g, ' ')
+highlights and conversations. The holster://library resource is the whole library as an outline. add_note saves text
+to a book's Notebook, where it shows under Notes on the book's page; use it only when the user asks to save something,
+and save what they asked for. Every other tool is read-only.`.replace(/\n/g, ' ')
 
 export function createLibraryServer(source: LibrarySource) {
   const server = new McpServer({ name: 'holster', title: 'Holster reading library', version: '0.1.0' }, { instructions })
@@ -246,6 +250,27 @@ export function createLibraryServer(source: LibrarySource) {
       `About: ${book ? book.book.title : 'a book no longer in the library'} · started ${conversation.createdAt.slice(0, 10)}`,
       ...messages.map(message => `\n**${message.role === 'user' ? 'Reader' : 'Companion'}:** ${message.content.trim()}`),
     ].join('\n')
+  }))
+
+  server.registerTool('add_note', {
+    title: 'Add note',
+    description: 'Save a note to a book in the library: it appears under Notes on the book\'s page in Holster, the same as a note written there. Use when the user asks to save or note something, such as an answer from this conversation or a passage. Give the book\'s id from search_library (or its title) and the note\'s text, in Markdown or plain text.',
+    inputSchema: z.object({
+      book_id: z.string().optional().describe('The book id from search_library.'),
+      title: z.string().optional().describe('The book\'s title, used when no id is given.'),
+      text: z.string().min(1).max(notebookLimits.text).describe('The note, as the user wants it saved.'),
+      page: z.number().int().min(1).max(notebookLimits.page).optional().describe('The page it refers to, if any.'),
+      chapter: z.string().max(notebookLimits.chapter).optional().describe('The chapter it refers to, if any.'),
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  }, tool(async (data, args: { book_id?: string; title?: string; text: string; page?: number; chapter?: string }) => {
+    if (!args.book_id && !args.title) throw new Error('Give the book\'s id or title.')
+    const found = findBook(data.entries, { id: args.book_id, title: args.title })
+    if (!found.length) throw new Error(`No book in the library matches ${args.book_id ? `id ${args.book_id}` : `"${args.title}"`}. Nothing was saved.`)
+    if (found.length > 1) throw new Error([`${found.length} books match, so nothing was saved; call add_note again with one of these ids:`, ...found.slice(0, 20).map(bookLine)].join('\n'))
+    const book = found[0]
+    const note = await source.addNote({ bookId: book.id, text: args.text, pageNumber: args.page, chapter: args.chapter?.trim() || undefined })
+    return `Saved a note to ${book.book.title}: "${note.title}". It's under Notes on the book's page in Holster.`
   }))
 
   server.registerResource('library', 'holster://library', {

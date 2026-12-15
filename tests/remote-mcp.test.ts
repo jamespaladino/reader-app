@@ -6,13 +6,17 @@ import { demoEntries } from '../src/demo'
 
 const resource = 'https://project.supabase.co/functions/v1/holster-mcp'
 const tokens: string[] = []
-const source: LibrarySource = { load: async () => ({ entries: demoEntries(), highlights: [], conversations: [] }), messages: async () => [] }
+const source: LibrarySource = {
+  load: async () => ({ entries: demoEntries(), highlights: [], conversations: [] }), messages: async () => [],
+  addNote: async () => ({ id: 'n1', title: 'Note' }),
+}
+const readers: string[] = []
 const handle = createRemoteHandler({
   supabaseUrl: 'https://project.supabase.co',
   supabaseKey: 'publishable',
   resource,
   verify: async token => token === 'good' ? 'user-1' : null,
-  sourceFor: token => { tokens.push(token); return source },
+  sourceFor: (token, userId) => { tokens.push(token); readers.push(userId); return source },
 })
 
 const rpc = (body: object, token?: string) => handle(new Request(resource, {
@@ -50,6 +54,8 @@ describe('hosted MCP server', () => {
     const call = await rpc({ id: 2, method: 'tools/call', params: { name: 'search_library', arguments: { author: 'waitzkin' } } }, 'good')
     expect((await message(call)).result.content[0].text).toContain('The Art of Learning')
     expect(tokens.every(token => token === 'good')).toBe(true)
+    expect(readers.length).toBeGreaterThan(0)
+    expect(readers.every(reader => reader === 'user-1')).toBe(true)
   })
 })
 

@@ -54,11 +54,14 @@ export async function signIn(email: string, password: string, path = sessionFile
 
 // The library as the saved session sees it, with a clear message when nobody has signed in.
 export function localSource(client: SupabaseClient): LibrarySource {
+  async function session() {
+    const { data, error } = await client.auth.getSession()
+    if (error || !data.session) throw new Error('Holster is not signed in. Run `npm run mcp:login` in the Holster project, then try again.')
+    return data.session
+  }
   return supabaseSource(client, {
     cacheMs: 60_000,
-    async before() {
-      const { data, error } = await client.auth.getSession()
-      if (error || !data.session) throw new Error('Holster is not signed in. Run `npm run mcp:login` in the Holster project, then try again.')
-    },
+    async before() { await session() },
+    userId: async () => (await session()).user.id,
   })
 }
