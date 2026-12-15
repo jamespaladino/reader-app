@@ -4,17 +4,21 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#f6f5f4" />
+  <!-- On the home screen, iOS reads this at launch. In dark mode the app draws under the status bar (whose text is then
+       always white), so pages like a book's can colour it; in light mode the bar stays the page's colour with dark text. -->
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="description" content="A quiet place for your personal reading library." />
   <link rel="manifest" href="/manifest.webmanifest" />
   <title>Holster — Personal Library</title>
   <script>
     // Paint in the account's last theme before Holster loads, so starting up doesn't flash light in dark mode.
     try {
-      // 'folio-theme' is the key before the app was renamed; main.tsx moves it on this first start.
-      var theme = localStorage.getItem('holster-theme') || localStorage.getItem('folio-theme') || 'system'
+      // 'bolster-theme' and 'folio-theme' are the keys from before the app was renamed; main.tsx moves them on this first start.
+      var theme = localStorage.getItem('holster-theme') || localStorage.getItem('bolster-theme') || localStorage.getItem('folio-theme') || 'system'
       var dark = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
       document.documentElement.dataset.theme = dark ? 'dark' : 'light'
       document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#1a1817' : '#f6f5f4')
+      if (dark) document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]').setAttribute('content', 'black-translucent')
     } catch (error) {}
   </script>
 </head>
