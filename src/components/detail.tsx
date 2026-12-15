@@ -16,7 +16,7 @@ import { NotebookView } from './notebook'
 import { ConversationView } from './conversation-loader'
 import { EntryDialog } from './capture'
 import { statusIcons } from './status-icons'
-import { BookInfo, ChoicePicker, Cover, FormField, Menu, MenuSub } from './common'
+import { BookInfo, ChoicePicker, Cover, FormField, keepCover, mediumCover, Menu, MenuSub } from './common'
 
 const ratings = [1, 2, 3, 4, 5] as const
 
@@ -116,8 +116,7 @@ export function BookDetail({ entry, back, backLabel = 'Library', remove, updateR
   const { genres, subjects } = classifiedMetadata ?? info
   // About is left out when there's nothing to say about the book.
   const aboutId = useId()
-  const backdropUrl = info.cover_url && /^https?:\/\//i.test(info.cover_url)
-    ? info.cover_url.replace(/^(https:\/\/covers\.openlibrary\.org\/b\/[a-z]+\/[^/?]+)-L\.jpg/, '$1-M.jpg') : ''
+  const backdropUrl = info.cover_url && /^https?:\/\//i.test(info.cover_url) ? mediumCover(info.cover_url) : ''
   const hasInfo = Boolean(info.description || info.publication_year || info.isbn || info.page_count || genres.length || subjects.length)
   const StatusIcon = statusIcons[reading.status]
   function selectStatus(status: Status) {
@@ -129,7 +128,7 @@ export function BookDetail({ entry, back, backLabel = 'Library', remove, updateR
   // header, so it uses the class rather than Page.
   return <div className="page detail-page">
     <div ref={backdrop} aria-hidden="true" className="detail-backdrop md:hidden" style={{ height: backdropHeight }}>
-      {backdropUrl && <img src={backdropUrl} alt="" />}
+      {backdropUrl && <img src={backdropUrl} alt="" onLoad={() => keepCover(backdropUrl)} />}
     </div>
     <div ref={topBar} className="detail-top-bar" data-solid={titleHidden || undefined}>
       {/* On phones Back is the chevron alone, as in the app's other phone top bars. */}

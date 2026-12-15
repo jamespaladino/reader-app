@@ -456,25 +456,43 @@ export function SelectionCheckbox<Id extends string | number>({ label, ids, sele
     onClick={event => { event.preventDefault(); toggle(ids, event.shiftKey) }} />
 }
 
+// Covers loaded since the app opened. Open Library's redirects can't be cached, so a new <img> for the same cover would
+// fetch it again. Holding a loaded image for each URL lets the browser reuse it when a page opens again.
+const loadedCovers = new Map<string, HTMLImageElement>()
+
+export function keepCover(url: string) {
+  if (loadedCovers.has(url)) return
+  const image = new Image()
+  image.src = url
+  loadedCovers.set(url, image)
+}
+
+// Open Library's medium image: a third the size of the large one, and usually served without redirects.
+export function mediumCover(url: string) {
+  return url.replace(/^(https:\/\/covers\.openlibrary\.org\/b\/[a-z]+\/[^/?]+)-L\.jpg/, '$1-M.jpg')
+}
+
 // A book's cover image. Without one, a plain card shows the title and first author in the usual text colours.
 // A book's cover. While its image loads, a skeleton holds the space and the image fades in once
-// it's ready; an image already in the browser's cache shows at once. A book with no image, or
-// one that fails to load, shows its title and author. The small size is the thumbnail used in lists, such as the
+// it's ready; a cover already loaded this session shows at once, and a large cover shows its small one while it loads.
+// A book with no image, or one that fails to load, shows its title and author. The small size is the thumbnail used in lists, such as the
 // Library's list view, Import's rows and Add book's results: 6px corners and no title or author.
 export function Cover({ book, size = 'default', className = '' }: { book: Metadata; size?: 'default' | 'sm'; className?: string }) {
   const [failed, setFailed] = useState('')
   const [loaded, setLoaded] = useState('')
   const stored = book.cover_url && /^https?:\/\//i.test(book.cover_url) ? book.cover_url : ''
-  // Small covers use Open Library's medium image: a third the size of the large one, and usually served without redirects.
-  const url = size === 'sm' ? stored.replace(/^(https:\/\/covers\.openlibrary\.org\/b\/[a-z]+\/[^/?]+)-L\.jpg/, '$1-M.jpg') : stored
+  const medium = mediumCover(stored)
+  const url = size === 'sm' ? medium : stored
   const image = url && failed !== url
-  const ready = loaded === url
+  const ready = loaded === url || loadedCovers.has(url)
+  const preview = !ready && medium !== url && loadedCovers.has(medium)
+  const show = () => { keepCover(url); setLoaded(url) }
   return <div data-size={size} className={'cover ' + className}>
-    {image ? !ready && <Skeleton className="absolute inset-0 rounded-none" />
+    {image ? !ready && (preview ? <img src={medium} alt="" /> : <Skeleton className="absolute inset-0 rounded-none" />)
       : <div className="cover-art" aria-hidden="true"><span>{book.title}</span><small>{book.authors[0]}</small></div>}
     {image && <img src={url} alt="" loading="lazy" className={cn('transition-opacity duration-300', ready ? 'opacity-100' : 'opacity-0')}
-      ref={img => { if (img?.complete && img.naturalWidth) setLoaded(url) }}
-      onLoad={() => setLoaded(url)} onError={() => setFailed(url)} />}
+      ref={img => { if (img?.complete && img.naturalWidth) show() }}
+      onLoad={show} onError={() => setFailed(url)} />}
   </div>
 }
 
