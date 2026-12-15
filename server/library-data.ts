@@ -1,13 +1,13 @@
 // The local (stdio) MCP server's sign-in: it signs in as the reader with the browser-safe publishable key, so
 // row-level security limits every query to that reader's records, exactly as in the app. The session is kept in
-// .bolster/mcp-session.json (not committed); `npm run mcp:login` creates it.
+// .holster/mcp-session.json (not committed); `npm run mcp:login` creates it.
 import { chmod, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { supabaseSource, type LibrarySource } from './library-source.ts'
 
 export const root = resolve(import.meta.dirname, '..')
-export const sessionFile = resolve(root, '.bolster/mcp-session.json')
+export const sessionFile = resolve(root, '.holster/mcp-session.json')
 
 // Reads .env and .env.local from the project root, as Vite does, without overriding variables already set.
 export function loadEnv() {
@@ -58,7 +58,7 @@ export function localSource(client: SupabaseClient): LibrarySource {
     cacheMs: 60_000,
     async before() {
       const { data, error } = await client.auth.getSession()
-      if (error || !data.session) throw new Error('Bolster is not signed in. Run `npm run mcp:login` in the Bolster project, then try again.')
+      if (error || !data.session) throw new Error('Holster is not signed in. Run `npm run mcp:login` in the Holster project, then try again.')
     },
   })
 }

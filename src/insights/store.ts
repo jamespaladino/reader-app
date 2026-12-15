@@ -32,7 +32,7 @@ export function decodeProfile(raw: string | null): ProfileData {
 }
 
 export function createProfileStore(account: string, storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage): ProfileStore {
-  const key = 'bolster-reading-profile-v1:' + account
+  const key = 'holster-reading-profile-v1:' + account
   const load = () => decodeProfile(storage.getItem(key))
   return {
     key, load,

@@ -6,12 +6,12 @@
   <meta name="theme-color" content="#f6f5f4" />
   <meta name="description" content="A quiet place for your personal reading library." />
   <link rel="manifest" href="/manifest.webmanifest" />
-  <title>Bolster — Personal Library</title>
+  <title>Holster — Personal Library</title>
   <script>
-    // Paint in the account's last theme before Bolster loads, so starting up doesn't flash light in dark mode.
+    // Paint in the account's last theme before Holster loads, so starting up doesn't flash light in dark mode.
     try {
       // 'folio-theme' is the key before the app was renamed; main.tsx moves it on this first start.
-      var theme = localStorage.getItem('bolster-theme') || localStorage.getItem('folio-theme') || 'system'
+      var theme = localStorage.getItem('holster-theme') || localStorage.getItem('folio-theme') || 'system'
       var dark = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
       document.documentElement.dataset.theme = dark ? 'dark' : 'light'
       document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#1a1817' : '#f6f5f4')

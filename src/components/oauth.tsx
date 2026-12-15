@@ -1,4 +1,4 @@
-// Bolster as an OAuth provider for its hosted MCP server (server/remote-mcp.ts): the consent screen Supabase Auth sends
+// Holster as an OAuth provider for its hosted MCP server (server/remote-mcp.ts): the consent screen Supabase Auth sends
 // readers to when an app such as Claude asks to read their library, and the Settings section listing connected apps.
 import { useEffect, useState, type ReactNode } from 'react'
 import { Copy } from 'lucide-react'
@@ -13,8 +13,8 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { Modal } from './common'
 import { Spinner } from '@/components/ui/spinner'
 
-// The address MCP clients connect to: the `bolster-mcp` Edge Function.
-export const mcpServerUrl = import.meta.env.VITE_SUPABASE_URL ? import.meta.env.VITE_SUPABASE_URL.replace(/\/$/, '') + '/functions/v1/bolster-mcp' : ''
+// The address MCP clients connect to: the `holster-mcp` Edge Function.
+export const mcpServerUrl = import.meta.env.VITE_SUPABASE_URL ? import.meta.env.VITE_SUPABASE_URL.replace(/\/$/, '') + '/functions/v1/holster-mcp' : ''
 
 // Supabase Auth sends readers to /oauth/consent/index.html?authorization_id=…; public/oauth/consent/index.html forwards that to
 // the #oauth/consent?authorization_id=… route.
@@ -47,14 +47,14 @@ function clients(url: string): { name: string; where: ReactNode; snippet?: { lab
   return [
     { name: 'Claude (web, desktop and mobile)', where: <>In claude.ai, open <strong>Settings → Connectors → Add custom connector</strong>, paste the address and select <strong>Connect</strong>. A connector added once is available in the Claude desktop and mobile apps too.</> },
     { name: 'Claude Code', where: <>Run this in a terminal, then run <Code>/mcp</Code> in a Claude Code session to sign in.</>,
-      snippet: { label: 'Command', value: `claude mcp add --transport http bolster ${url}` } },
+      snippet: { label: 'Command', value: `claude mcp add --transport http holster ${url}` } },
     { name: 'ChatGPT', where: <>Open <strong>Settings → Apps & Connectors → Advanced settings</strong> and turn on <strong>Developer mode</strong>, then create a connector with the address and OAuth sign-in. Needs a paid plan.</> },
     { name: 'Cursor', where: <>Add this to <Code>~/.cursor/mcp.json</Code>, then sign in when Cursor asks.</>,
-      snippet: { label: 'Configuration', multiline: true, value: JSON.stringify({ mcpServers: { bolster: { url } } }, null, 2) } },
+      snippet: { label: 'Configuration', multiline: true, value: JSON.stringify({ mcpServers: { holster: { url } } }, null, 2) } },
     { name: 'VS Code (Copilot)', where: <>Add this to <Code>.vscode/mcp.json</Code> or your user MCP configuration, then start the server and sign in.</>,
-      snippet: { label: 'Configuration', multiline: true, value: JSON.stringify({ servers: { bolster: { type: 'http', url } } }, null, 2) } },
+      snippet: { label: 'Configuration', multiline: true, value: JSON.stringify({ servers: { holster: { type: 'http', url } } }, null, 2) } },
     { name: 'Gemini CLI', where: <>Add this to <Code>~/.gemini/settings.json</Code>, then sign in when Gemini asks.</>,
-      snippet: { label: 'Configuration', multiline: true, value: JSON.stringify({ mcpServers: { bolster: { httpUrl: url } } }, null, 2) } },
+      snippet: { label: 'Configuration', multiline: true, value: JSON.stringify({ mcpServers: { holster: { httpUrl: url } } }, null, 2) } },
   ]
 }
 
@@ -64,7 +64,7 @@ function ConnectHelp({ close }: { close: () => void }) {
       <ol className="flex list-decimal flex-col gap-1.5 pl-5">
         <li className="flex flex-col gap-2">In the app, add an MCP server (often called a connector) with this address:
           <Copyable value={mcpServerUrl} label="Server address" /></li>
-        <li>The app opens Bolster. Sign in if asked, check what it can read and select <strong>Allow</strong>.</li>
+        <li>The app opens Holster. Sign in if asked, check what it can read and select <strong>Allow</strong>.</li>
         <li>Ask about your library, such as “What did I rate highest last year?”. The app is then listed under Connected apps, where you can disconnect it.</li>
       </ol>
       <Accordion type="single" collapsible>
@@ -76,7 +76,7 @@ function ConnectHelp({ close }: { close: () => void }) {
           </AccordionContent>
         </AccordionItem>)}
       </Accordion>
-      <p className="text-muted-foreground">Menu names in other apps change; if one doesn't match, look in its settings for MCP, Connectors or Tools. Apps that only run MCP servers on your computer can use the local server in the Bolster project (see its README). In apps without MCP, paste the summary from <strong>Copy context</strong> under Import & Export.</p>
+      <p className="text-muted-foreground">Menu names in other apps change; if one doesn't match, look in its settings for MCP, Connectors or Tools. Apps that only run MCP servers on your computer can use the local server in the Holster project (see its README). In apps without MCP, paste the summary from <strong>Copy context</strong> under Import & Export.</p>
     </div>
   </Modal>
 }
@@ -110,7 +110,7 @@ export function OAuthConsent({ authorizationId, brand }: { authorizationId: stri
 
   const name = details?.client.name || 'An app'
   return <Card className="auth-inner">
-    <CardHeader>{brand}<CardTitle className="mt-4"><h1>{details ? `Connect ${name} to Bolster` : 'Connect an app to Bolster'}</h1></CardTitle>
+    <CardHeader>{brand}<CardTitle className="mt-4"><h1>{details ? `Connect ${name} to Holster` : 'Connect an app to Holster'}</h1></CardTitle>
       {details && <CardDescription>Signed in as {details.user.email}</CardDescription>}
     </CardHeader>
     <CardContent className="flex flex-col gap-3 text-sm">

@@ -23,7 +23,7 @@ export function AiSpendingSettings() {
 
   return <section>
     <h2>Usage</h2>
-    <p className="text-sm text-muted-foreground">Bolster's estimates from Anthropic's published prices, not your invoice. Set a spend limit in the Anthropic Console as well.</p>
+    <p className="text-sm text-muted-foreground">Holster's estimates from Anthropic's published prices, not your invoice. Set a spend limit in the Anthropic Console as well.</p>
     {error ? <p role="alert" className="text-sm text-muted-foreground">{error}</p>
       : !usage ? <p role="status" className="text-sm text-muted-foreground">Loading…</p>
       : <div className="settings-data-rows">
@@ -42,7 +42,7 @@ export function AiSpendingSettings() {
             <span key={group.name} className="block">{featureLabels[group.name] ?? group.name} {money(group.costUsd)}</span>)} />}
         </dl>
         {usage.canEditBudget ? <BudgetField limitUsd={usage.limitUsd} saved={setUsage} />
-          : <dl><Row label="Monthly budget" value={money(usage.limitUsd)} note="Change it on the computer running Bolster." /></dl>}
+          : <dl><Row label="Monthly budget" value={money(usage.limitUsd)} note="Change it on the computer running Holster." /></dl>}
       </div>}
   </section>
 }

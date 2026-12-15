@@ -4,7 +4,7 @@ export type ImportRecord = { at: string; imported: number; failed: number }
 const keep = 20
 
 export function createImportHistory(account: string, storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage) {
-  const key = 'bolster-import-history-v1:' + account
+  const key = 'holster-import-history-v1:' + account
   function load(): ImportRecord[] {
     try {
       const stored = JSON.parse(storage.getItem(key) ?? '[]') as unknown

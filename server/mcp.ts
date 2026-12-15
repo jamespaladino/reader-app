@@ -1,6 +1,6 @@
-// Bolster's MCP server, over stdio. Register it with an MCP client as `node /path/to/bolster/server/mcp.ts`.
+// Holster's MCP server, over stdio. Register it with an MCP client as `node /path/to/holster/server/mcp.ts`.
 //   node server/mcp.ts          serve the library (what the MCP client runs)
-//   node server/mcp.ts login    sign in once with your Bolster email and password
+//   node server/mcp.ts login    sign in once with your Holster email and password
 //   node server/mcp.ts logout   forget the saved session
 // stdout carries the protocol, so messages for people go to stderr.
 import { rm } from 'node:fs/promises'
@@ -44,7 +44,7 @@ function askHidden(question: string) {
 }
 
 async function login() {
-  const email = process.env.BOLSTER_EMAIL || await ask('Bolster email: ')
+  const email = process.env.HOLSTER_EMAIL || await ask('Holster email: ')
   const password = await askHidden('Password: ')
   const signedIn = await signIn(email, password)
   console.log(`Signed in as ${signedIn}. The session is saved in ${sessionFile}; MCP clients can now read your library.`)

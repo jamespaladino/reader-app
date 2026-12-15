@@ -1,7 +1,7 @@
-// The hosted Bolster MCP server: the same tools as the local one, served over HTTP for clients such as claude.ai and
-// the Claude apps. Supabase Auth's OAuth 2.1 server signs the reader in (its consent screen is Bolster's
+// The hosted Holster MCP server: the same tools as the local one, served over HTTP for clients such as claude.ai and
+// the Claude apps. Supabase Auth's OAuth 2.1 server signs the reader in (its consent screen is Holster's
 // #oauth/consent page); this handler only checks the access token it issues and reads the library as that reader.
-// Runs in the `bolster-mcp` Supabase Edge Function (supabase/functions/bolster-mcp) and, in tests, in Node.
+// Runs in the `holster-mcp` Supabase Edge Function (supabase/functions/holster-mcp) and, in tests, in Node.
 import { createMcpHandler } from '@modelcontextprotocol/server'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { createLibraryServer } from './library-mcp.ts'
@@ -13,7 +13,7 @@ export interface RemoteOptions {
   supabaseKey: string
   // The URL clients connect to: the Edge Function's public address.
   resource: string
-  // Returns the reader's user id for a valid Bolster access token, or null. Defaults to Supabase's own verification.
+  // Returns the reader's user id for a valid Holster access token, or null. Defaults to Supabase's own verification.
   verify?: (token: string) => Promise<string | null>
   // The library the token can read. Defaults to Supabase, queried with the token so row-level security applies.
   sourceFor?: (token: string) => LibrarySource
@@ -48,7 +48,7 @@ export function createRemoteHandler(options: RemoteOptions) {
   // RFC 9728: where clients learn which authorization server issues tokens for this server.
   const metadata = {
     resource,
-    resource_name: 'Bolster reading library',
+    resource_name: 'Holster reading library',
     authorization_servers: [`${supabaseUrl.replace(/\/$/, '')}/auth/v1`],
     bearer_methods_supported: ['header'],
   }
@@ -61,7 +61,7 @@ export function createRemoteHandler(options: RemoteOptions) {
     const path = new URL(request.url).pathname
     if (path.endsWith('/oauth-protected-resource')) return Response.json(metadata, { headers: { 'Cache-Control': 'public, max-age=3600' } })
     const token = request.headers.get('Authorization')?.match(/^Bearer\s+(\S+)$/i)?.[1]
-    if (!token) return unauthorized('Sign in to Bolster to use this server.')
+    if (!token) return unauthorized('Sign in to Holster to use this server.')
     if (!await verify(token)) return unauthorized('The access token is invalid or has expired.')
     // A fresh, stateless server for each request, reading the library as this reader.
     const source = sourceFor(token)

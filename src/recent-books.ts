@@ -3,7 +3,7 @@
 const keep = 5
 
 export function createRecentBooks(account: string, storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage) {
-  const key = 'bolster-recent-books-v1:' + account
+  const key = 'holster-recent-books-v1:' + account
   function load(): string[] {
     try {
       const stored = JSON.parse(storage.getItem(key) ?? '[]') as unknown

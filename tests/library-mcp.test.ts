@@ -1,4 +1,4 @@
-// The Bolster MCP server's tools, run against the demo library with an in-memory transport: no Supabase involved.
+// The Holster MCP server's tools, run against the demo library with an in-memory transport: no Supabase involved.
 import { InMemoryTransport, type JSONRPCMessage } from '@modelcontextprotocol/server'
 import { describe, expect, it } from 'vitest'
 import type { LibraryData, LibrarySource } from '../server/library-source.ts'
@@ -91,7 +91,7 @@ describe('MCP protocol', () => {
       .toEqual(['get_book', 'get_conversation', 'library_stats', 'search_highlights', 'search_library'])
     expect(tools.every((tool: { annotations?: { readOnlyHint?: boolean } }) => tool.annotations?.readOnlyHint)).toBe(true)
     const { resources } = await request('resources/list')
-    expect(resources[0].uri).toBe('bolster://library')
+    expect(resources[0].uri).toBe('holster://library')
   })
 
   it('calls tools', async () => {
@@ -107,7 +107,7 @@ describe('MCP protocol', () => {
     const missing = await request('tools/call', { name: 'get_book', arguments: {} })
     expect(missing.isError).toBe(true)
 
-    const { contents } = await request('resources/read', { uri: 'bolster://library' })
+    const { contents } = await request('resources/read', { uri: 'holster://library' })
     expect(contents[0].text).toContain('The Art of Learning')
   })
 })

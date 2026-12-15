@@ -38,7 +38,7 @@ import { Suggestion } from './ai-elements/suggestion'
 import { reference } from './notebook'
 
 // Answers read as plain sans-serif text at the conversation's size. Headings, quotes and code follow shadcn's typography,
-// scaled to the 14px body: semibold and tight headings in the same sans-serif, so a heading never turns into Bolster's serif page titles.
+// scaled to the 14px body: semibold and tight headings in the same sans-serif, so a heading never turns into Holster's serif page titles.
 export const answerType = cn('font-sans text-sm leading-6',
   '[&_:is(h1,h2,h3,h4,h5,h6)]:mt-5 [&_:is(h1,h2,h3,h4,h5,h6)]:mb-2 [&_:is(h1,h2,h3,h4,h5,h6)]:font-sans [&_:is(h1,h2,h3,h4,h5,h6)]:font-semibold [&_:is(h1,h2,h3,h4,h5,h6)]:tracking-tight',
   '[&_h1]:text-xl [&_h1]:font-bold [&_h2]:text-lg [&_h3]:text-base [&_:is(h4,h5,h6)]:text-sm',
@@ -382,7 +382,7 @@ export function ConversationView({ notebook, book, close, changed }: {
   // The page's colour on phones, the drawer's on larger screens.
   const surface = pageRoot ? 'bg-background' : 'bg-popover'
   const thread = <Conversation className="min-h-0">
-    {/* The drawer turns off text selection for dragging; Bolster's drawers don't drag, and the thread's text is for keeping. */}
+    {/* The drawer turns off text selection for dragging; Holster's drawers don't drag, and the thread's text is for keeping. */}
     <ConversationContent data-selectable-thread="" className={cn('min-h-full gap-6 select-text', pageRoot ? 'px-[18px] pt-4' : 'px-[26px] pt-2')} style={{ paddingBottom: composerHeight + space }}>
       {loadError && <p role="alert" className="text-sm text-destructive">{loadError}</p>}
       {!loaded && !loadError && <PageLoader label="Opening conversation…" className="flex-1" />}
@@ -471,7 +471,7 @@ export function ConversationView({ notebook, book, close, changed }: {
   const contextSheet = contextOpen && <ContextSheet close={() => setContextOpen(false)} apply={applyContext}
     initial={{ angleText: angle?.text ?? '', libraryOn }} />
   const body = <div className={cn('flex min-h-0 flex-1 flex-col', !pageRoot && '-mx-6 -mb-6 pb-6')}
-    // On phones, clear the home indicator when Bolster runs from the home screen.
+    // On phones, clear the home indicator when Holster runs from the home screen.
     style={pageRoot ? { paddingBottom: 'max(16px, env(safe-area-inset-bottom))' } : undefined}>
     <div ref={area} className="relative flex min-h-0 flex-1 flex-col">
       {thread}
@@ -575,7 +575,7 @@ function Unlock({ unlocked }: { unlocked: (status: CompanionStatus) => void }) {
           <Input id={id} type="password" autoComplete="off" value={code} aria-invalid={!!error || undefined} onChange={event => setCode(event.target.value)} />
           <Button type="submit" disabled={!code || busy}>{busy ? <Spinner /> : <KeyRound />} Unlock</Button>
         </div>
-        <FieldDescription>Enter the code set as BOLSTER_ACCESS_TOKEN on the computer running Bolster. This device remembers it.</FieldDescription>
+        <FieldDescription>Enter the code set as HOLSTER_ACCESS_TOKEN on the computer running Holster. This device remembers it.</FieldDescription>
         {error && <FieldError>{error}</FieldError>}
       </>}
     </FormField>

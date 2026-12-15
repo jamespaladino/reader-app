@@ -105,7 +105,7 @@ export function createBudget({ file, limitUsd, now = () => new Date() }: { file:
       const spent = current.months[month()]?.spentUsd ?? 0
       const cap = limit(current)
       if (spent + reserved + maxCostUsd > cap) {
-        throw new BudgetExceeded(`This month's AI budget of $${cap.toFixed(2)} is used up ($${spent.toFixed(2)} spent). Raise it in Settings on the computer running Bolster to continue.`)
+        throw new BudgetExceeded(`This month's AI budget of $${cap.toFixed(2)} is used up ($${spent.toFixed(2)} spent). Raise it in Settings on the computer running Holster to continue.`)
       }
       reserved += maxCostUsd
       let settled = false

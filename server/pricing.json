@@ -1,5 +1,5 @@
 {
-  "note": "Estimated prices in USD per million tokens, from Anthropic's published rates (checked 2026-11-03). Haiku 5.5 rates apply to prompts up to 100K tokens; Bolster's requests stay far below that. Update this file when prices change.",
+  "note": "Estimated prices in USD per million tokens, from Anthropic's published rates (checked 2026-11-03). Haiku 5.5 rates apply to prompts up to 100K tokens; Holster's requests stay far below that. Update this file when prices change.",
   "provider": "anthropic",
   "tiers": {
     "standard": { "model": "claude-haiku-5-5", "maxOutputTokens": 1500, "effort": "low" }

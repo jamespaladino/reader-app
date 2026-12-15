@@ -1,5 +1,5 @@
 // The reading companion's HTTP endpoint. It holds the API key, enforces the monthly budget and decides who may
-// make paid requests: this computer always, other devices only after entering BOLSTER_ACCESS_TOKEN once.
+// make paid requests: this computer always, other devices only after entering HOLSTER_ACCESS_TOKEN once.
 import { createHash, timingSafeEqual } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { resolve } from 'node:path'
@@ -14,7 +14,7 @@ export type CompanionEnv = Record<string, string | undefined>
 export type Middleware = (req: IncomingMessage, res: ServerResponse, next: () => void) => void
 
 const base = '/api/companion'
-const cookieName = 'bolster_companion'
+const cookieName = 'holster_companion'
 const maxBodyBytes = 256 * 1024
 
 const text = (max: number) => z.string().max(max)
@@ -43,15 +43,15 @@ const chatSchema = z.object({
 }) satisfies z.ZodType<ChatRequest>
 
 export function providerFor(env: CompanionEnv): ChatProvider | undefined {
-  if (env.BOLSTER_AI_PROVIDER === 'mock') return mockProvider()
+  if (env.HOLSTER_AI_PROVIDER === 'mock') return mockProvider()
   if (env.ANTHROPIC_API_KEY) return anthropicProvider(env.ANTHROPIC_API_KEY)
   return undefined
 }
 
 export function createCompanion({ env, provider = providerFor(env), budget }: { env: CompanionEnv; provider?: ChatProvider; budget?: Budget }): Middleware {
-  const limitUsd = Number(env.BOLSTER_MONTHLY_BUDGET_USD ?? 5)
-  const ledger = budget ?? createBudget({ file: resolve(env.BOLSTER_DATA_DIR ?? '.bolster', 'ai-ledger.json'), limitUsd: Number.isFinite(limitUsd) ? limitUsd : 5 })
-  const accessDigest = env.BOLSTER_ACCESS_TOKEN ? digest(env.BOLSTER_ACCESS_TOKEN) : undefined
+  const limitUsd = Number(env.HOLSTER_MONTHLY_BUDGET_USD ?? 5)
+  const ledger = budget ?? createBudget({ file: resolve(env.HOLSTER_DATA_DIR ?? '.holster', 'ai-ledger.json'), limitUsd: Number.isFinite(limitUsd) ? limitUsd : 5 })
+  const accessDigest = env.HOLSTER_ACCESS_TOKEN ? digest(env.HOLSTER_ACCESS_TOKEN) : undefined
   const inFlight = new Set<string>()
   const attempts = new Map<string, { count: number; since: number }>()
   // The mock provider costs nothing, so it never touches the ledger.
@@ -69,7 +69,7 @@ export function createCompanion({ env, provider = providerFor(env), budget }: { 
       locked: !allowed(req),
       provider: provider?.name ?? 'none',
       budget: { limitUsd: await ledger.limit(), spentUsd: free ? 0 : await ledger.spent() },
-      message: provider ? undefined : 'No AI provider is set up on the server. Add ANTHROPIC_API_KEY to .env.local and restart, or set BOLSTER_AI_PROVIDER=mock to try it without one.',
+      message: provider ? undefined : 'No AI provider is set up on the server. Add ANTHROPIC_API_KEY to .env.local and restart, or set HOLSTER_AI_PROVIDER=mock to try it without one.',
     }
   }
 
@@ -81,7 +81,7 @@ export function createCompanion({ env, provider = providerFor(env), budget }: { 
     if (recent.count >= 10) return json(res, 429, { error: 'Too many attempts. Wait ten minutes and try again.' })
     attempts.set(address, { ...recent, count: recent.count + 1 })
     const { token } = z.object({ token: text(500) }).parse(JSON.parse(await readBody(req)))
-    if (!accessDigest) return json(res, 403, { error: 'BOLSTER_ACCESS_TOKEN is not set on the server, so only this computer can use the companion.' })
+    if (!accessDigest) return json(res, 403, { error: 'HOLSTER_ACCESS_TOKEN is not set on the server, so only this computer can use the companion.' })
     if (!safeEqual(digest(token), accessDigest)) return json(res, 401, { error: 'That access code is not right.' })
     attempts.delete(address)
     res.setHeader('Set-Cookie', `${cookieName}=${encodeURIComponent(token)}; Path=${base}; HttpOnly; SameSite=Strict; Max-Age=31536000`)
@@ -152,9 +152,9 @@ export function createCompanion({ env, provider = providerFor(env), budget }: { 
     return { ...await ledger.summary(), canEditBudget: isLoopback(req.socket.remoteAddress) }
   }
 
-  // Only the computer running Bolster may change the budget, so an unlocked phone cannot raise its own spending.
+  // Only the computer running Holster may change the budget, so an unlocked phone cannot raise its own spending.
   async function setBudget(req: IncomingMessage, res: ServerResponse) {
-    if (!isLoopback(req.socket.remoteAddress)) return json(res, 403, { error: 'Change the budget on the computer running Bolster.' })
+    if (!isLoopback(req.socket.remoteAddress)) return json(res, 403, { error: 'Change the budget on the computer running Holster.' })
     const { limitUsd } = z.object({ limitUsd: z.number().min(0).max(1000) }).parse(JSON.parse(await readBody(req)))
     await ledger.setLimit(Math.round(limitUsd * 100) / 100)
     return json(res, 200, await usage(req))
@@ -171,7 +171,7 @@ export function createCompanion({ env, provider = providerFor(env), budget }: { 
         return json(res, 200, await usage(req))
       }
       if (req.method !== 'POST') return json(res, 405, { error: 'Not allowed.' })
-      if (!sameOrigin(req)) return json(res, 403, { error: 'Requests must come from Bolster itself.' })
+      if (!sameOrigin(req)) return json(res, 403, { error: 'Requests must come from Holster itself.' })
       if (!(req.headers['content-type'] ?? '').startsWith('application/json')) return json(res, 415, { error: 'Send JSON.' })
       if (route === '/session') return unlock(req, res)
       if (!allowed(req)) return json(res, 401, { error: 'Enter the access code to use the companion on this device.', locked: true })

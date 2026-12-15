@@ -19,7 +19,7 @@ describe('import history', () => {
 
   it('ignores unreadable data', () => {
     const storage = memoryStorage()
-    storage.setItem('bolster-import-history-v1:a', 'not json')
+    storage.setItem('holster-import-history-v1:a', 'not json')
     expect(createImportHistory('a', storage).load()).toEqual([])
   })
 })

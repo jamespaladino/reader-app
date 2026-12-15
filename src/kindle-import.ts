@@ -65,7 +65,7 @@ export function parseKindleText(text: string): KindleBook[] {
   return books
 }
 
-// Bolster's Markdown import format: "- Title — First Author; Second Author" under a section heading.
+// Holster's Markdown import format: "- Title — First Author; Second Author" under a section heading.
 export function kindleMarkdown(books: KindleBook[], heading = 'Kindle library') {
   return ['## ' + heading, '', ...books.map(book => '- ' + book.title + (book.authors.length ? ' — ' + book.authors.join('; ') : ''))].join('\n')
 }

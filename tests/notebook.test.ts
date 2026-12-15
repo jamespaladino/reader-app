@@ -30,7 +30,7 @@ describe('legacy highlights', () => {
       { id: 'n1', entry_id: 'book-a', text: 'My own thought', page: 3, kind: 'note', created_at: '2026-01-03T00:00:00.000Z' },
       { id: 'h0', entry_id: 'book-b', text: 'Old style', page: null, created_at: '2026-01-01T00:00:00.000Z' },
     ]
-    const storage = { getItem: (key: string) => key === 'bolster-highlights-v1:test' ? JSON.stringify(legacy) : null }
+    const storage = { getItem: (key: string) => key === 'holster-highlights-v1:test' ? JSON.stringify(legacy) : null }
     const factory = new IDBFactory()
     const first = notebook(factory, storage)
     const entries = await first.listEntries('book-a')
@@ -205,7 +205,7 @@ describe('removing notes', () => {
     const factory = new IDBFactory()
     const time = '2026-01-01T00:00:00.000Z'
     await new Promise<void>((resolve, reject) => {
-      const open = factory.open('bolster-notebook:test', 1)
+      const open = factory.open('holster-notebook:test', 1)
       open.onupgradeneeded = () => {
         const db = open.result
         // The version 1 layout, as it shipped.

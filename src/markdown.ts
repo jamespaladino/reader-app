@@ -27,7 +27,7 @@ export function parseList(source: string): Omit<ImportRow, 'id'>[] {
   const items = lines.some(line => listItem.test(line)) ? lines.filter(line => listItem.test(line)) : lines.filter(line => !/^\s*#/.test(line))
   const clean = (value: string) => value.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\*\*|__|^\*|\*$/g, '').trim()
   return items.flatMap(line => {
-    // Bolster's own Markdown export adds "(read 2025-03-14)" to finished books.
+    // Holster's own Markdown export adds "(read 2025-03-14)" to finished books.
     const content = line.replace(listItem, '').replace(/\s+\((?:read|finished) \d{4}-\d{2}-\d{2}\)\s*$/i, '').trim()
     if (!/\p{L}/u.test(content) || content.length > 160) return []
     const delimiter = content.match(/\s+[-–—]\s+/) ?? [...content.matchAll(/\s+by\s+/gi)].at(-1)

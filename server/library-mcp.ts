@@ -1,4 +1,4 @@
-// The Bolster MCP server: read-only tools that let an MCP client (Claude Desktop, Claude Code and others) search the
+// The Holster MCP server: read-only tools that let an MCP client (Claude Desktop, Claude Code and others) search the
 // reader's library, open a book with its highlights and conversations, and summarize their reading.
 import { McpServer, type CallToolResult } from '@modelcontextprotocol/server'
 import { z } from 'zod'
@@ -168,13 +168,13 @@ export function libraryOutline({ entries }: LibraryData) {
   return sections.join('\n')
 }
 
-const instructions = `Bolster is the user's personal reading library. Each book has a status (To Read, Reading or Read), an optional
-1–5 rating, completion dates, publisher metadata, saved highlights (passages) and conversations with Bolster's reading
+const instructions = `Holster is the user's personal reading library. Each book has a status (To Read, Reading or Read), an optional
+1–5 rating, completion dates, publisher metadata, saved highlights (passages) and conversations with Holster's reading
 companion. Use search_library or library_stats to find books, then get_book with a book's id for its details,
-highlights and conversations. The bolster://library resource is the whole library as an outline. All tools are read-only.`.replace(/\n/g, ' ')
+highlights and conversations. The holster://library resource is the whole library as an outline. All tools are read-only.`.replace(/\n/g, ' ')
 
 export function createLibraryServer(source: LibrarySource) {
-  const server = new McpServer({ name: 'bolster', title: 'Bolster reading library', version: '0.1.0' }, { instructions })
+  const server = new McpServer({ name: 'holster', title: 'Holster reading library', version: '0.1.0' }, { instructions })
 
   // Runs a tool against fresh (or briefly cached) data and turns errors into tool errors the model can read.
   const tool = <A>(run: (data: LibraryData, args: A) => string | Promise<string>) => async (args: A) => {
@@ -199,7 +199,7 @@ export function createLibraryServer(source: LibrarySource) {
 
   server.registerTool('get_book', {
     title: 'Get book',
-    description: 'Everything Bolster holds about one book: metadata, description, reading status, rating and dates, every saved highlight, and its reading-companion conversations. Give the id from search_library, or a title.',
+    description: 'Everything Holster holds about one book: metadata, description, reading status, rating and dates, every saved highlight, and its reading-companion conversations. Give the id from search_library, or a title.',
     inputSchema: z.object({
       id: z.string().optional().describe('The book id from search_library.'),
       title: z.string().optional().describe('The book\'s title, used when no id is given.'),
@@ -233,7 +233,7 @@ export function createLibraryServer(source: LibrarySource) {
 
   server.registerTool('get_conversation', {
     title: 'Get conversation',
-    description: 'The transcript of a conversation the reader had with Bolster\'s reading companion about a book. Conversation ids are listed by get_book.',
+    description: 'The transcript of a conversation the reader had with Holster\'s reading companion about a book. Conversation ids are listed by get_book.',
     inputSchema: z.object({ id: z.string().describe('The conversation id from get_book.') }),
     annotations: readOnly,
   }, tool(async (data, { id }: { id: string }) => {
@@ -248,7 +248,7 @@ export function createLibraryServer(source: LibrarySource) {
     ].join('\n')
   }))
 
-  server.registerResource('library', 'bolster://library', {
+  server.registerResource('library', 'holster://library', {
     title: 'Reading library',
     description: 'Every book in the library, grouped by status and by year read, with ratings.',
     mimeType: 'text/markdown',

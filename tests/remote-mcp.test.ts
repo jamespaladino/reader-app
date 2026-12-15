@@ -4,7 +4,7 @@ import type { LibrarySource } from '../server/library-source.ts'
 import { createRemoteHandler, supabaseVerifier } from '../server/remote-mcp.ts'
 import { demoEntries } from '../src/demo'
 
-const resource = 'https://project.supabase.co/functions/v1/bolster-mcp'
+const resource = 'https://project.supabase.co/functions/v1/holster-mcp'
 const tokens: string[] = []
 const source: LibrarySource = { load: async () => ({ entries: demoEntries(), highlights: [], conversations: [] }), messages: async () => [] }
 const handle = createRemoteHandler({
@@ -45,7 +45,7 @@ describe('hosted MCP server', () => {
   it('serves the library tools to a valid token, reading as that reader', async () => {
     const init = await rpc({ id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'test', version: '1' } } }, 'good')
     expect(init.status).toBe(200)
-    expect((await message(init)).result.serverInfo.name).toBe('bolster')
+    expect((await message(init)).result.serverInfo.name).toBe('holster')
 
     const call = await rpc({ id: 2, method: 'tools/call', params: { name: 'search_library', arguments: { author: 'waitzkin' } } }, 'good')
     expect((await message(call)).result.content[0].text).toContain('The Art of Learning')

@@ -31,7 +31,7 @@ const testProvider: ChatProvider = {
 
 let dir: string
 let server: Server | undefined
-beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), 'bolster-companion-')) })
+beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), 'holster-companion-')) })
 afterEach(async () => {
   server?.closeAllConnections()
   await new Promise(resolve => server ? server.close(resolve) : resolve(undefined))
@@ -58,7 +58,7 @@ async function events(response: Response) {
 
 describe('companion server', () => {
   it('streams a mock answer to this computer without touching the ledger', async () => {
-    const url = await serve(createCompanion({ env: { BOLSTER_DATA_DIR: dir }, provider: mockProvider({ delayMs: 0 }) }))
+    const url = await serve(createCompanion({ env: { HOLSTER_DATA_DIR: dir }, provider: mockProvider({ delayMs: 0 }) }))
     const status = await (await fetch(url + '/status')).json()
     expect(status).toMatchObject({ available: true, locked: false, provider: 'mock' })
 
@@ -72,14 +72,14 @@ describe('companion server', () => {
   })
 
   it('says when no provider is configured', async () => {
-    const url = await serve(createCompanion({ env: { BOLSTER_DATA_DIR: dir } }))
+    const url = await serve(createCompanion({ env: { HOLSTER_DATA_DIR: dir } }))
     expect(await (await fetch(url + '/status')).json()).toMatchObject({ available: false })
     const response = await post(url + '/chat', request)
     expect(response.status).toBe(503)
   })
 
   it('refuses requests from other sites and malformed requests', async () => {
-    const url = await serve(createCompanion({ env: { BOLSTER_DATA_DIR: dir }, provider: mockProvider({ delayMs: 0 }) }))
+    const url = await serve(createCompanion({ env: { HOLSTER_DATA_DIR: dir }, provider: mockProvider({ delayMs: 0 }) }))
     expect((await post(url + '/chat', request, { Origin: 'https://evil.example' })).status).toBe(403)
     expect((await post(url + '/chat', request, { 'Sec-Fetch-Site': 'cross-site' })).status).toBe(403)
     expect((await post(url + '/chat', { ...request, messages: [] })).status).toBe(400)
@@ -87,7 +87,7 @@ describe('companion server', () => {
   })
 
   it('locks other devices until they enter the access code', async () => {
-    const url = await serve(createCompanion({ env: { BOLSTER_DATA_DIR: dir, BOLSTER_ACCESS_TOKEN: 'correct horse' }, provider: mockProvider({ delayMs: 0 }) }), { remote: true })
+    const url = await serve(createCompanion({ env: { HOLSTER_DATA_DIR: dir, HOLSTER_ACCESS_TOKEN: 'correct horse' }, provider: mockProvider({ delayMs: 0 }) }), { remote: true })
     expect(await (await fetch(url + '/status')).json()).toMatchObject({ locked: true })
     expect((await post(url + '/chat', request)).status).toBe(401)
     expect((await post(url + '/session', { token: 'wrong' })).status).toBe(401)
@@ -101,7 +101,7 @@ describe('companion server', () => {
   })
 
   it('keeps other devices out entirely when no access code is set', async () => {
-    const url = await serve(createCompanion({ env: { BOLSTER_DATA_DIR: dir }, provider: mockProvider({ delayMs: 0 }) }), { remote: true })
+    const url = await serve(createCompanion({ env: { HOLSTER_DATA_DIR: dir }, provider: mockProvider({ delayMs: 0 }) }), { remote: true })
     expect((await post(url + '/session', { token: 'anything' })).status).toBe(403)
     expect((await post(url + '/chat', request)).status).toBe(401)
   })
@@ -145,7 +145,7 @@ describe('companion server', () => {
   })
 
   it('refuses budget changes from other devices', async () => {
-    const env = { BOLSTER_DATA_DIR: dir, BOLSTER_ACCESS_TOKEN: 'correct horse' }
+    const env = { HOLSTER_DATA_DIR: dir, HOLSTER_ACCESS_TOKEN: 'correct horse' }
     const url = await serve(createCompanion({ env, provider: mockProvider({ delayMs: 0 }) }), { remote: true })
     expect((await fetch(url + '/usage')).status).toBe(401)
     const pair = (await post(url + '/session', { token: 'correct horse' })).headers.get('set-cookie')!.split(';')[0]

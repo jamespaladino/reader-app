@@ -15,7 +15,7 @@ export const csvSources = {
 }
 export type CsvSource = keyof typeof csvSources
 
-// Shelves without a Bolster status (did-not-finish, paused, custom shelves) are left for Review.
+// Shelves without a Holster status (did-not-finish, paused, custom shelves) are left for Review.
 const shelves: Record<string, Status> = { read: 'finished', 'currently-reading': 'reading', 'to-read': 'want' }
 
 // RFC 4180: quoted fields may hold commas, doubled quotes and line breaks.
@@ -51,7 +51,7 @@ const dateFrom = (value = '') => {
   const match = value.trim().match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})/)
   return match ? match[1] + '-' + match[2].padStart(2, '0') + '-' + match[3].padStart(2, '0') : ''
 }
-// 0 means unrated. Bolster rates in whole stars, so StoryGraph's quarter stars are rounded.
+// 0 means unrated. Holster rates in whole stars, so StoryGraph's quarter stars are rounded.
 const ratingFrom = (value = '') => {
   const rating = Math.round(Number(value))
   return rating >= 1 ? Math.min(rating, 5) : null

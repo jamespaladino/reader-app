@@ -15,7 +15,7 @@ const now = () => new Date().toISOString()
 const all = <T>(store: IDBObjectStore, bookId?: string) =>
   request<T[]>(bookId === undefined ? store.getAll() : store.index('bookId').getAll(bookId))
 
-// Converts highlights saved by earlier versions of Bolster (localStorage) into Notebook records.
+// Converts highlights saved by earlier versions of Holster (localStorage) into Notebook records.
 // The original ids are kept, so running it again never duplicates anything.
 export function convertLegacy(items: LegacyHighlight[]) {
   const passages: Passage[] = []
@@ -33,12 +33,15 @@ export function convertLegacy(items: LegacyHighlight[]) {
   return { passages, entries }
 }
 
-// The app was called Folio, and its Notebook database was named after it. Copies that database into this one the
-// first time this one opens, so the demo Notebook survives the rename. The old database is left as it was.
-async function copyRenamed(db: IDBDatabase, previous: string, factory: IDBFactory) {
+// The app was called Folio and then Bolster, and its Notebook database was named after it. Copies the newest of those
+// databases into this one the first time this one opens, so the demo Notebook survives the renames. The old databases
+// are left as they were.
+async function copyRenamed(db: IDBDatabase, previousNames: string[], factory: IDBFactory) {
   const flag = 'renamed-from'
   if (await transact(db, 'meta', 'readonly', stores => request(stores.meta.get(flag)))) return
-  const exists = (await factory.databases?.() ?? []).some(info => info.name === previous)
+  const existing = new Set((await factory.databases?.() ?? []).map(info => info.name))
+  const previous = previousNames.find(name => existing.has(name)) ?? previousNames[0]
+  const exists = existing.has(previous)
   const records = new Map<StoreName, unknown[]>()
   if (exists) {
     const old = await openDatabase(previous, factory)
@@ -55,12 +58,12 @@ async function copyRenamed(db: IDBDatabase, previous: string, factory: IDBFactor
 }
 
 export function createLocalNotebook(account: string, { factory, storage }: Options = {}): NotebookRepository {
-  const legacyKey = 'bolster-highlights-v1:' + account
+  const legacyKey = 'holster-highlights-v1:' + account
   let ready: Promise<IDBDatabase> | undefined
 
   async function open() {
-    const db = await openDatabase('bolster-notebook:' + account, factory)
-    await copyRenamed(db, 'folio-notebook:' + account, factory ?? indexedDB)
+    const db = await openDatabase('holster-notebook:' + account, factory)
+    await copyRenamed(db, ['bolster-notebook:' + account, 'folio-notebook:' + account], factory ?? indexedDB)
     await transact(db, ['meta', 'passages', 'entries'], 'readwrite', async stores => {
       if (await request(stores.meta.get('legacy-import'))) return
       let legacy: LegacyHighlight[] = []

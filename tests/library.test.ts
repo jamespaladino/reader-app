@@ -44,7 +44,7 @@ describe('reading-list import', () => {
     expect(importIssues({ ...row, status: 'finished', year: '' })).toEqual([])
   })
 
-  it('reads Bolster\'s own Markdown export back as titles and authors', () => {
+  it('reads Holster\'s own Markdown export back as titles and authors', () => {
     const book = { ...entry('Persuasion', 'finished', 2026), finished_at: '2026-02-17' }
     expect(parseList(exportMarkdown([book]))).toEqual([expect.objectContaining({ title: 'Persuasion', authors: 'Jane Austen' })])
   })

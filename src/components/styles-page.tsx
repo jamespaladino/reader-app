@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 import { Cover, FormField, Page } from './common'
 import { answerType } from './conversation'
 
-// A reference page for Bolster's styles, at #styles: type and book covers. Each specimen is rendered with
+// A reference page for Holster's styles, at #styles: type and book covers. Each specimen is rendered with
 // the app's real classes and selectors, and type values are read back from the browser, so the page
 // always shows what the app actually uses at the current window width and theme.
 
@@ -151,7 +151,7 @@ export function StylesPage({ book }: { book?: Metadata }) {
   }, [])
   const sample = text.trim() || 'The quick brown fox jumps over the lazy dog'
 
-  return <Page title="Styles" description={<>Bolster's type and book covers, with the values the browser applies at {width}px wide.</>}>
+  return <Page title="Styles" description={<>Holster's type and book covers, with the values the browser applies at {width}px wide.</>}>
     {/* The same buttons as the Library's views: the current one filled grey, the other muted. */}
     <div role="group" aria-label="Show styles for" className="mb-8 flex gap-1">
       {([['type', 'Typography'], ['covers', 'Covers']] as const).map(([value, label]) =>

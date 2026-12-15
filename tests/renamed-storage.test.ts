@@ -1,4 +1,4 @@
-// The app was renamed from Folio to Bolster: data kept in the browser under the old names must carry over.
+// The app was renamed from Folio to Bolster to Holster: data kept in the browser under the old names must carry over.
 import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
 import { describe, expect, it } from 'vitest'
@@ -19,20 +19,21 @@ function memoryStorage(values: Record<string, string>): Storage {
 }
 
 describe('renamed storage', () => {
-  it('moves folio- keys to bolster- keys without overwriting newer values', () => {
+  it('moves folio- and bolster- keys to holster- keys without overwriting newer values', () => {
     const storage = memoryStorage({
-      'folio-theme': 'dark',
+      'folio-theme': 'light',
+      'bolster-theme': 'dark',
       'folio-reading-profile-v1:user-1': '{"genres":{}}',
       'folio-sidebar': 'collapsed',
-      'bolster-sidebar': 'expanded',
+      'holster-sidebar': 'expanded',
       'other-key': 'kept',
     })
     renameStoredKeys(storage)
-    expect(storage.getItem('bolster-theme')).toBe('dark')
-    expect(storage.getItem('bolster-reading-profile-v1:user-1')).toBe('{"genres":{}}')
-    expect(storage.getItem('bolster-sidebar')).toBe('expanded')
+    expect(storage.getItem('holster-theme')).toBe('dark')
+    expect(storage.getItem('holster-reading-profile-v1:user-1')).toBe('{"genres":{}}')
+    expect(storage.getItem('holster-sidebar')).toBe('expanded')
     expect(storage.getItem('other-key')).toBe('kept')
-    expect(Array.from({ length: storage.length }, (_, index) => storage.key(index)).some(key => key?.startsWith('folio-'))).toBe(false)
+    expect(Array.from({ length: storage.length }, (_, index) => storage.key(index)).some(key => /^(folio|bolster)-/.test(key ?? ''))).toBe(false)
   })
 
   it('copies the demo Notebook from its old database once', async () => {
@@ -51,5 +52,20 @@ describe('renamed storage', () => {
     await notebook.deleteEntry('h')
     // Opening again doesn't copy the old records back.
     expect(await createLocalNotebook('demo', { factory, storage }).listAllEntries()).toEqual([])
+  })
+
+  it('prefers the Bolster Notebook over the older Folio one', async () => {
+    const factory = new IDBFactory()
+    const time = '2026-01-01T00:00:00.000Z'
+    for (const [name, id] of [['folio-notebook:demo', 'old'], ['bolster-notebook:demo', 'newer']]) {
+      const db = await openDatabase(name, factory)
+      await transact(db, ['passages', 'entries', 'meta'], 'readwrite', stores => {
+        stores.meta.put({ key: 'legacy-import', at: time, count: 0 })
+        stores.entries.put({ id, bookId: 'b', type: 'highlight', title: id, passageIds: [], createdAt: time, updatedAt: time })
+      })
+      db.close()
+    }
+    const notebook = createLocalNotebook('demo', { factory, storage: { getItem: () => null } })
+    expect((await notebook.listAllEntries()).map(entry => entry.id)).toEqual(['newer'])
   })
 })

@@ -96,10 +96,10 @@ function useRoute() {
   return route
 }
 
-// `remember` keeps the account's theme on this device, so index.html can paint the next start in it before Bolster loads.
+// `remember` keeps the account's theme on this device, so index.html can paint the next start in it before Holster loads.
 function Theme({ value, remember = false }: { value: Preferences['theme']; remember?: boolean }) {
   useEffect(() => {
-    if (remember) localStorage.setItem('bolster-theme', value)
+    if (remember) localStorage.setItem('holster-theme', value)
     const scheme = matchMedia('(prefers-color-scheme: dark)')
     const apply = () => {
       const dark = value === 'dark' || (value === 'system' && scheme.matches)
@@ -171,14 +171,14 @@ export function App() {
   return <Workspace key={session?.user.id ?? 'demo'} session={session} />
 }
 
-// The one loader from opening Bolster until the library is ready: checking the session, then loading the library,
+// The one loader from opening Holster until the library is ready: checking the session, then loading the library,
 // show the same screen in the same place, so it reads as a single step.
 function StartupLoader() {
   return <main className="initial"><PageLoader label="Loading library…" /></main>
 }
 
 function Brand() {
-  return <a className="brand" href="#home" aria-label="Bolster home"><span className="brand-icon"><Diameter size={20} strokeWidth={1.7} aria-hidden="true" /></span></a>
+  return <a className="brand" href="#home" aria-label="Holster home"><span className="brand-icon"><Diameter size={20} strokeWidth={1.7} aria-hidden="true" /></span></a>
 }
 
 function JobActivity({ status, icon: Icon, open }: {
@@ -384,10 +384,10 @@ function Workspace({ session }: { session: Session | null }) {
   const [deleting, setDeleting] = useState<Entry[] | 'library' | null>(null)
   const [modalError, setModalError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('bolster-sidebar') === 'collapsed')
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('holster-sidebar') === 'collapsed')
   const sidebarDragStart = useRef<number | null>(null)
   const [grouping, setGrouping] = useState<LibraryGrouping>(() => {
-    const stored = localStorage.getItem('bolster-library-group')
+    const stored = localStorage.getItem('holster-library-group')
     return stored && stored in libraryGroupings ? stored as LibraryGrouping : 'auto'
   })
   const [filters, setFilters] = useState(emptyLibraryFilters)
@@ -679,7 +679,7 @@ function Workspace({ session }: { session: Session | null }) {
           books: deleting === 'library' ? {} : Object.fromEntries(Object.entries(latest.books).filter(([id]) => !ids.has(id))),
           authors: deleting === 'library' ? {} : Object.fromEntries(Object.entries(latest.authors).filter(([id]) => !ids.has(id.split(':', 1)[0]))),
         }))
-      } catch { setError('The books were deleted, but Bolster could not clear the associated local classification data.') }
+      } catch { setError('The books were deleted, but Holster could not clear the associated local classification data.') }
       if (deleting === 'library') toast.success('Library deleted.')
       else if (deleting.length === 1) toast.success(deleting[0].book.title, { description: 'Removed from your library' })
       else toast.success(deleting.length + ' books removed from your library')
@@ -704,7 +704,7 @@ function Workspace({ session }: { session: Session | null }) {
     const url = URL.createObjectURL(new Blob([content], { type: mime + ';charset=utf-8' }))
     const link = document.createElement('a')
     link.href = url
-    link.download = 'bolster-reading-list.' + format
+    link.download = 'holster-reading-list.' + format
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
@@ -806,7 +806,7 @@ function Workspace({ session }: { session: Session | null }) {
   })}</div>
 
   function setSidebarOpen(open: boolean) {
-    localStorage.setItem('bolster-sidebar', open ? 'expanded' : 'collapsed')
+    localStorage.setItem('holster-sidebar', open ? 'expanded' : 'collapsed')
     setCollapsed(!open)
   }
 
@@ -878,7 +878,7 @@ function Workspace({ session }: { session: Session | null }) {
     else { setClassSort(undefined); void setPreferences({ preferred_sort_order: value as Sort }) }
   }
   function changeGrouping(value: string) {
-    localStorage.setItem('bolster-library-group', value); setGrouping(value as LibraryGrouping)
+    localStorage.setItem('holster-library-group', value); setGrouping(value as LibraryGrouping)
   }
   const accountEmail = session?.user.email !== accountLabel ? session?.user.email : undefined
 

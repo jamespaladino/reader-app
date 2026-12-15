@@ -41,7 +41,7 @@ export function openDatabase(name: string, factory: IDBFactory = indexedDB) {
     }
     open.onsuccess = () => resolve(open.result)
     open.onerror = () => reject(open.error)
-    open.onblocked = () => reject(new Error('Close other Bolster tabs to finish updating the Notebook.'))
+    open.onblocked = () => reject(new Error('Close other Holster tabs to finish updating the Notebook.'))
   })
 }
 

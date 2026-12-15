@@ -3,5 +3,5 @@ dist/
 .env*
 !.env.example
 .DS_Store
-.bolster/
+.holster/
 supabase/.temp/
