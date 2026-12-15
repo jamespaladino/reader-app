@@ -112,8 +112,10 @@ export function NotebookView({ notebook, entry, library, match, revision = 0, co
     {loadError ? <BlankState role="alert" title="Couldn't load the Notebook" description={loadError}>
       <Button variant="outline" onClick={() => void load()}>Retry</Button>
     </BlankState> : !visible ? <PageLoader label="Loading Notebook…" />
+    // Collapsed, the list clips its overflow; its padding (offset by a negative margin) keeps room for each entry's menu
+    // button, which reaches a little past the text.
     : visible.length ? <ul ref={list} id={listId} aria-label={entry ? 'Notebook for ' + entry.book.title : 'Notebook entries'}
-      className={'grid gap-10' + (collapsed ? ' max-h-160 overflow-hidden' : '') + (collapsed && truncated ? ' mask-b-from-50%' : '')}>
+      className={'grid gap-10' + (collapsed ? ' -mx-2 -mt-2 max-h-160 overflow-hidden px-2 pt-2' : '') + (collapsed && truncated ? ' mask-b-from-50%' : '')}>
       {visible.map(item => <EntryCard key={item.id} item={item} passages={passages} bookTitle={books.get(item.bookId)}
         term={match?.id === item.id ? match.term : undefined}
         edit={() => setEditing(item)} remove={() => { setDeleteError(''); setDeleting(item) }} />)}

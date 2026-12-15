@@ -363,11 +363,34 @@ body[data-entry-page] .mobile-bar { display: none !important; }
   .page { --page-inset: .75rem; }
   /* On phones the book page's top bar stays at the top while the page scrolls, edge to edge like the other phone top
      bars. Its padding covers the safe area when stuck; the matching negative margin leaves it where it was. */
+  /* Over the blurred cover the bar is clear until the title shows in it. */
   .detail-top-bar {
     --bar-top: max(.5rem, env(safe-area-inset-top));
-    position: sticky; top: 0; z-index: 10; background: var(--background);
+    position: sticky; top: 0; z-index: 10; transition: background-color .15s;
     margin: calc(-1 * var(--bar-top)) calc(-1rem - var(--page-inset)) .85rem;
     padding: var(--bar-top) calc(1rem + var(--page-inset)) .5rem;
+  }
+  .detail-top-bar[data-solid] { background: var(--background); }
+  /* The book's cover, blurred, behind the top of the page from the screen's edges and top; it fades out below the
+     buttons. Its height is set from the page. */
+  .detail-page { position: relative; isolation: isolate; }
+  .detail-backdrop {
+    /* Centred on the screen at its full width (the page is centred too), so it reaches both edges without widening
+       the page. */
+    position: absolute; z-index: -1; pointer-events: none; overflow: hidden;
+    top: calc(-1 * max(1.65rem, env(safe-area-inset-top))); left: 50%; width: 100vw; transform: translateX(-50%);
+    /* An eased fade, so the colour thins out gradually rather than in a straight ramp. */
+    mask-image: linear-gradient(to bottom, #000 30%, rgb(0 0 0 / .9) 42%, rgb(0 0 0 / .72) 54%, rgb(0 0 0 / .5) 66%,
+      rgb(0 0 0 / .3) 77%, rgb(0 0 0 / .14) 87%, rgb(0 0 0 / .04) 95%, transparent);
+  }
+  .detail-backdrop img { width: 100%; height: 100%; object-fit: cover; filter: blur(72px) saturate(1.4); transform: scale(1.6); opacity: .6; }
+  /* Fully opaque in dark mode, and a little darker so white text stays readable on pale covers. */
+  [data-theme="dark"] .detail-backdrop img { opacity: 1; filter: blur(72px) saturate(1.4) brightness(.7); }
+  /* A fine film grain over the colour, faded out with it by the mask. */
+  .detail-backdrop::after {
+    content: ""; position: absolute; inset: 0; opacity: .22; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 160px;
   }
   /* Rows start at the page inset. The heading ends with the ⋯ ghost button, and the toolbar starts with the ghost
      All button, whose text sits 10px inside it. */

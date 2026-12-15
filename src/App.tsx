@@ -409,6 +409,10 @@ function Workspace({ session }: { session: Session | null }) {
   const isLibrary = route !== 'settings' && !isProfile && !isInsights && !isHome && !isNotebook && !isImport && route !== 'styles'
   const view = libraryStatusViews.find(item => item.page === route)
   const previousRoute = useRef(route)
+  // The page a book was opened from, where the book page's Back returns. A book opened directly goes back to the Library.
+  const [bookOrigin, setBookOrigin] = useState('all')
+  const originLabels: Record<string, string> = { home: 'Home', all: 'Library', notebook: 'Notebook', insights: 'Insights',
+    ...Object.fromEntries(libraryStatusViews.map(item => [item.page, item.label])) }
   const entry = route.startsWith('book/') ? entries.find(item => item.id === route.slice(5)) : undefined
   // Opening a book's page makes it the most recent, for Search library.
   useEffect(() => { if (entry) recentBooks.add(entry.id) }, [entry?.id, recentBooks])
@@ -494,8 +498,10 @@ function Workspace({ session }: { session: Session | null }) {
   useEffect(() => {
     const prior = previousRoute.current
     previousRoute.current = route
-    if (applyingDrill.current && (route === 'all' || libraryStatusViews.some(item => item.page === route))) applyingDrill.current = false
-    else if (!(route.startsWith('book/') || prior.startsWith('book/') && route === 'all')) clearLibraryFilters()
+    if (route.startsWith('book/') && !prior.startsWith('book/')) setBookOrigin(prior)
+    const libraryView = route === 'all' || libraryStatusViews.some(item => item.page === route)
+    if (applyingDrill.current && libraryView) applyingDrill.current = false
+    else if (!(route.startsWith('book/') || prior.startsWith('book/') && libraryView)) clearLibraryFilters()
     setError('')
     window.scrollTo(0, 0)
   }, [route])
@@ -1036,7 +1042,8 @@ function Workspace({ session }: { session: Session | null }) {
           {deleteSettings}
         </Page> : entry ? <BookDetail key={entry.id} entry={entry} notebook={notebook} notebookRevision={notebookRevision}
           notebookMatch={notebookSearch?.entryId === entry.id ? notebookSearch.match : undefined}
-          back={() => { window.location.hash = 'all' }} classifiedMetadata={classes.get(entry.id)}
+          back={() => { window.location.hash = originLabels[bookOrigin] ? bookOrigin : 'all' }}
+          backLabel={originLabels[bookOrigin] ?? 'Library'} classifiedMetadata={classes.get(entry.id)}
           remove={() => askDelete([entry])} updateReading={reading => updateReading(entry, reading)} /> :
         route.startsWith('book/') ? <BlankState icon={<BookOpen />} title="Book not found">
           <Button variant="outline" asChild><a href="#all">Back to library</a></Button>

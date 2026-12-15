@@ -23,21 +23,22 @@ const ratings = [1, 2, 3, 4, 5] as const
 // The book page's main actions: the whole tile is the button, with the icon in a card and the label below it.
 const tile = 'h-auto w-24 flex-col gap-1.5 p-0 hover:bg-transparent aria-expanded:bg-transparent focus-visible:border-transparent dark:hover:bg-transparent'
 const tileCard = 'flex h-14 w-24 items-center justify-center rounded-xl border transition-colors group-focus-visible/button:border-ring'
-const outlineCard = tileCard + ' border-border bg-card group-hover/button:bg-muted group-aria-expanded/button:bg-muted'
+// Note and Ask are a see-through, frosted version of the filled Status card, so Status stays first.
+const glassCard = tileCard + ' border-primary/10 bg-primary/15 backdrop-blur-md group-hover/button:bg-primary/25 group-aria-expanded/button:bg-primary/25'
 const filledCard = tileCard + ' border-primary bg-primary text-primary-foreground group-hover/button:bg-primary/80'
 
 // A tile: its card, with the label under it. With `anchor`, a popover the tile opens is placed against the card, not
 // the whole tile with its label.
 function TileContent({ icon, label, filled = false, anchor = false }: { icon: ReactNode; label: string; filled?: boolean; anchor?: boolean }) {
-  const card = <span className={filled ? filledCard : outlineCard}>{icon}</span>
+  const card = <span className={filled ? filledCard : glassCard}>{icon}</span>
   return <>{anchor ? <PopoverAnchor asChild>{card}</PopoverAnchor> : card}<span className="font-normal">{label}</span></>
 }
 
 // The Artist, Warrior and Philosopher percentages on a book's page are hidden for now; set to true to show them again.
 const showArchetypeWeights = false
 
-export function BookDetail({ entry, back, remove, updateReading, classifiedMetadata, notebook, notebookRevision, notebookMatch }: {
-  classifiedMetadata?: Pick<ReturnType<typeof classification>, 'genres' | 'subjects' | 'weights'>; entry: Entry; notebook: NotebookRepository; notebookRevision: number; notebookMatch?: NotebookMatch; back: () => void; remove: () => void; updateReading: (reading: Partial<Reading>) => Promise<void>
+export function BookDetail({ entry, back, backLabel = 'Library', remove, updateReading, classifiedMetadata, notebook, notebookRevision, notebookMatch }: {
+  classifiedMetadata?: Pick<ReturnType<typeof classification>, 'genres' | 'subjects' | 'weights'>; entry: Entry; notebook: NotebookRepository; notebookRevision: number; notebookMatch?: NotebookMatch; back: () => void; backLabel?: string; remove: () => void; updateReading: (reading: Partial<Reading>) => Promise<void>
 }) {
   const [adding, setAdding] = useState(false)
   // Whether the title heading has scrolled up behind the top bar.
@@ -58,6 +59,20 @@ export function BookDetail({ entry, back, remove, updateReading, classifiedMetad
     window.addEventListener('scroll', check, { passive: true })
     window.addEventListener('resize', check)
     return () => { cancelAnimationFrame(frame); window.removeEventListener('scroll', check); window.removeEventListener('resize', check) }
+  }, [])
+  // On phones the cover, blurred, colours the top of the page down to just past the Status, Note and Ask buttons, where
+  // it fades out. Its height follows those buttons as the title wraps or the window changes.
+  const backdrop = useRef<HTMLDivElement>(null)
+  const actions = useRef<HTMLElement>(null)
+  const [backdropHeight, setBackdropHeight] = useState<number>()
+  useLayoutEffect(() => {
+    const area = backdrop.current, end = actions.current
+    if (!area || !end) return
+    const measure = () => setBackdropHeight(end.getBoundingClientRect().bottom - area.getBoundingClientRect().top + 96)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(document.body)
+    return () => observer.disconnect()
   }, [])
   const [asking, setAsking] = useState(false)
   const [notebookVersion, setNotebookVersion] = useState(0)
@@ -101,6 +116,8 @@ export function BookDetail({ entry, back, remove, updateReading, classifiedMetad
   const { genres, subjects } = classifiedMetadata ?? info
   // About is left out when there's nothing to say about the book.
   const aboutId = useId()
+  const backdropUrl = info.cover_url && /^https?:\/\//i.test(info.cover_url)
+    ? info.cover_url.replace(/^(https:\/\/covers\.openlibrary\.org\/b\/[a-z]+\/[^/?]+)-L\.jpg/, '$1-M.jpg') : ''
   const hasInfo = Boolean(info.description || info.publication_year || info.isbn || info.page_count || genres.length || subjects.length)
   const StatusIcon = statusIcons[reading.status]
   function selectStatus(status: Status) {
@@ -111,8 +128,14 @@ export function BookDetail({ entry, back, remove, updateReading, classifiedMetad
   // The shared page layout (the same width, centring and phone inset as every page); the book page brings its own
   // header, so it uses the class rather than Page.
   return <div className="page detail-page">
-    <div ref={topBar} className="detail-top-bar">
-      <Button variant="ghost" className="back-button" onClick={back}><ChevronLeft size={17} /> Library</Button>
+    <div ref={backdrop} aria-hidden="true" className="detail-backdrop md:hidden" style={{ height: backdropHeight }}>
+      {backdropUrl && <img src={backdropUrl} alt="" />}
+    </div>
+    <div ref={topBar} className="detail-top-bar" data-solid={titleHidden || undefined}>
+      {/* On phones Back is the chevron alone, as in the app's other phone top bars. */}
+      {/* Back returns to the page the book was opened from, and names it. */}
+      <Button variant="ghost" className="back-button max-md:hidden" onClick={back}><ChevronLeft size={17} /> {backLabel}</Button>
+      <Button variant="ghost" size="icon" className="-ml-2 justify-self-start md:hidden" aria-label={'Back to ' + backLabel} onClick={back}><ChevronLeft /></Button>
       {/* On phones, where the bar stays at the top, the title shows once the heading has scrolled by: the same type as Add a
           book's top bar. It's only for sighted readers; the page's h1 names the book for everyone. */}
       <p aria-hidden="true" className={cn('truncate text-center font-serif text-lg font-normal leading-tight transition-opacity duration-150 md:hidden',
@@ -142,7 +165,7 @@ export function BookDetail({ entry, back, remove, updateReading, classifiedMetad
       <header className="detail-header">
         <h1 ref={heading}>{info.title}</h1>
         {info.authors.length > 0 && <p className="muted">{info.authors.join(', ')}</p>}
-        <section className="detail-section detail-reading" aria-label="Reading details">
+        <section ref={actions} className="detail-section detail-reading" aria-label="Reading details">
           <div className="flex justify-center gap-4 md:@xl/detail:justify-start md:@xl/detail:gap-6" role="group" aria-label="Status, notes and questions">
             {/* The same status picker as Add book: radio rows, with the completion date under Read. */}
             <ChoicePicker label="Status" value={reading.status} options={statuses} icons={statusIcons} change={selectStatus}
@@ -151,10 +174,10 @@ export function BookDetail({ entry, back, remove, updateReading, classifiedMetad
               </Button>}
               details={{ finished: <Completion reading={reading} change={changeReading} /> }} />
             <Button variant="ghost" className={tile} onClick={() => setAdding(true)}>
-              <TileContent icon={<PenLine className="size-5 text-muted-foreground" aria-hidden="true" />} label="Note" />
+              <TileContent icon={<PenLine className="size-5" aria-hidden="true" />} label="Note" />
             </Button>
             <Button variant="ghost" className={tile} onClick={() => setAsking(true)}>
-              <TileContent icon={<MessageCircle className="size-5 text-muted-foreground" aria-hidden="true" />} label="Ask" />
+              <TileContent icon={<MessageCircle className="size-5" aria-hidden="true" />} label="Ask" />
             </Button>
           </div>
           {readingSave.startsWith('Could') && <div className="notes-status">
