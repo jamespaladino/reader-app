@@ -52,12 +52,10 @@
   body { @apply bg-background text-foreground; }
 }
 :root {
-  /* The space the phone's status bar takes. On the home screen iOS blurs a little below it too, so content starts
-     .25rem lower; where there's no inset, as in a browser tab, this is 0. */
-  --safe-top: calc(env(safe-area-inset-top, 0px) + min(env(safe-area-inset-top, 0px), .25rem));
-  /* Where the buttons in a phone page's top bar start. On the home screen that's level with the other pages' headings
-     (.main-content's 1.65rem), clear of the blur; with no inset the bar is compact, .5rem from the top. */
-  --bar-top: calc(var(--safe-top) + max(.5rem, min(env(safe-area-inset-top, 0px), 1.65rem)));
+  /* The space the phone's status bar takes when the page is drawn under it; usually 0, as iOS starts the page below it. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  /* Where every phone page starts: its heading, or the buttons in its top bar. */
+  --bar-top: calc(var(--safe-top) + .5rem);
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 16px;
   color-scheme: light;
@@ -364,7 +362,7 @@ body[data-entry-page] .mobile-bar { display: none !important; }
   .detail-header .detail-reading { margin-inline: auto; }
   .mobile-bar { position: fixed; z-index: 8; inset: auto 0 0; display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); padding: .26rem 0 max(.26rem, env(safe-area-inset-bottom)); background: var(--sidebar); border-top: 1px solid var(--border); }
   .mobile-bar a, .mobile-bar button { display: flex; flex-direction: column; justify-content: center; align-items: center; border: 0; border-radius: 6px; gap: .15rem; background: transparent; min-height: 46px; font-size: .75rem; }
-  .main-content { margin: 0; padding: calc(var(--safe-top) + 1.65rem) 1rem calc(5rem + env(safe-area-inset-bottom)); }
+  .main-content { margin: 0; padding: var(--bar-top) 1rem calc(5rem + env(safe-area-inset-bottom)); }
   .page-heading p { font-size: .91rem; }
   .page { --page-inset: .75rem; }
   /* On phones the book page's top bar stays at the top while the page scrolls, edge to edge like the other phone top
@@ -383,9 +381,10 @@ body[data-entry-page] .mobile-bar { display: none !important; }
     /* Centred on the screen at its full width (the page is centred too), so it reaches both edges without widening
        the page. */
     position: absolute; z-index: -1; pointer-events: none; overflow: hidden;
-    top: calc(-1 * calc(var(--safe-top) + 1.65rem)); left: 50%; width: 100vw; transform: translateX(-50%);
-    /* An eased fade, so the colour thins out gradually rather than in a straight ramp. */
-    mask-image: linear-gradient(to bottom, #000 30%, rgb(0 0 0 / .9) 42%, rgb(0 0 0 / .72) 54%, rgb(0 0 0 / .5) 66%,
+    top: calc(-1 * var(--bar-top)); left: 50%; width: 100vw; transform: translateX(-50%);
+    /* An eased fade, so the colour thins out gradually rather than in a straight ramp. It also fades in at the top, so
+       it doesn't start in a hard line below the status bar. */
+    mask-image: linear-gradient(to bottom, transparent, rgb(0 0 0 / .5) 6%, #000 16%, #000 30%, rgb(0 0 0 / .9) 42%, rgb(0 0 0 / .72) 54%, rgb(0 0 0 / .5) 66%,
       rgb(0 0 0 / .3) 77%, rgb(0 0 0 / .14) 87%, rgb(0 0 0 / .04) 95%, transparent);
   }
   .detail-backdrop img { width: 100%; height: 100%; object-fit: cover; filter: blur(72px) saturate(1.4); transform: scale(1.6); opacity: .6; }
@@ -473,5 +472,5 @@ body[data-entry-page] .mobile-bar { display: none !important; }
 .home-cover { width: clamp(7.5rem, 12vw, 11rem); }
 .home-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
 /* On phones Home fills the space between .main-content's top and bottom padding, so it centres there without scrolling. */
-@media (max-width: 767px) { .home { min-height: calc(100dvh - var(--safe-top) - 6.65rem - env(safe-area-inset-bottom)); } }
+@media (max-width: 767px) { .home { min-height: calc(100dvh - var(--bar-top) - 5rem - env(safe-area-inset-bottom)); } }
 @media (prefers-reduced-motion: reduce) { .home-book { transition: none; } .home-book:hover { transform: none; } .book-selection, .books.list .book-item { transition: none; } }

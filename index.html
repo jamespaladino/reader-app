@@ -4,9 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#f6f5f4" />
-  <!-- On the home screen, iOS reads this at launch. In dark mode the app draws under the status bar (whose text is then
-       always white), so pages like a book's can colour it; in light mode the bar stays the page's colour with dark text. -->
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <!-- No apple-mobile-web-app-status-bar-style: with black-translucent, iOS 26 draws the home screen app under the status
+       bar, blurs whatever is near it, and reports the screen too short, leaving a gap below the bottom bar. -->
   <meta name="description" content="A quiet place for your personal reading library." />
   <link rel="manifest" href="/manifest.webmanifest" />
   <title>Holster — Personal Library</title>
@@ -18,7 +17,6 @@
       var dark = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
       document.documentElement.dataset.theme = dark ? 'dark' : 'light'
       document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#1a1817' : '#f6f5f4')
-      if (dark) document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]').setAttribute('content', 'black-translucent')
     } catch (error) {}
   </script>
 </head>

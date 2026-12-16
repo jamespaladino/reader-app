@@ -205,7 +205,7 @@ export function FormSheet({ page, title, description, hideTitle = false, search,
   children: ReactNode
 }) {
   const titleId = useId()
-  const bar = 'sticky top-0 z-10 -mx-4 -mt-[calc(var(--safe-top)_+_1.65rem)] bg-background px-4 pt-(--bar-top) pb-2'
+  const bar = 'sticky top-0 z-10 -mx-4 -mt-(--bar-top) bg-background px-4 pt-(--bar-top) pb-2'
   if (page.root) return createPortal(<section className="flex min-h-[calc(100dvh-7rem)] flex-col gap-4" aria-labelledby={titleId}>
     {/* The search field and a ghost Cancel button as they come, inside the page's edges. */}
     {search ? <div className={cn(bar, 'flex items-center gap-2')}>
