@@ -1,4 +1,4 @@
-import { ArrowDownUp, Palette, Book as BookIcon, BookOpen, ChartNoAxesColumn, ChevronDown, Gauge, SunMoon, ChevronsUpDown, Command as CommandIcon, Copy, Diameter, Eye, File, ArrowDownToLine, LayoutGrid, MoreHorizontal, Rows3, House, LibraryBig, List, LogOut, Notebook, Pause, Pen, PenLine, Play, Plus, Search, Settings, Settings2, Star, Trash2, X, CircleCheck, ListChecks, Unplug } from 'lucide-react'
+import { ArrowDownUp, Book as BookIcon, BookOpen, ChartNoAxesColumn, ChevronDown, Gauge, SunMoon, ChevronsUpDown, Command as CommandIcon, Copy, Diameter, Eye, File, ArrowDownToLine, LayoutGrid, MoreHorizontal, Rows3, House, LibraryBig, List, LogOut, Notebook, Pause, Pen, PenLine, Play, Plus, Search, Settings, Settings2, Star, Trash2, X, CircleCheck, ListChecks, Unplug } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { blankReading, changeStatus, defaults, duplicate, emptyFilters, metadataOf, selectLibrary, sorts, statuses, type Entry, type Metadata, type Preferences, type Reading, type Sort, type Status } from './library'
@@ -409,7 +409,9 @@ function Workspace({ session }: { session: Session | null }) {
   // Settings opens from Profile on phones, so closing it always goes there, wherever Settings was reached from.
   // (Going back in history instead could land on a page Settings had opened, such as Import, and loop.)
   const closeSettings = () => { window.location.hash = 'profile' }
-  const isLibrary = route !== 'settings' && !isProfile && !isInsights && !isHome && !isNotebook && !isImport && !isSearch && route !== 'styles'
+  // Not linked from anywhere in the app: it opens at /styles (see public/styles/index.html).
+  const isStyles = route === 'styles'
+  const isLibrary = route !== 'settings' && !isProfile && !isInsights && !isHome && !isNotebook && !isImport && !isSearch && !isStyles
   const view = libraryStatusViews.find(item => item.page === route)
   const previousRoute = useRef(route)
   // The page a book was opened from, where the book page's Back returns. A book opened directly goes back to the Library.
@@ -958,10 +960,6 @@ function Workspace({ session }: { session: Session | null }) {
                 </SidebarMenuButton>
               </SidebarMenuItem>
             })}
-          </SidebarMenu><SidebarMenu className="gap-px">
-            <SidebarMenuItem><SidebarMenuButton asChild tooltip="Styles" isActive={route === 'styles'}>
-              <a href="#styles" aria-current={route === 'styles' ? 'page' : undefined}><Palette /><span>Styles</span></a>
-            </SidebarMenuButton></SidebarMenuItem>
           </SidebarMenu></nav>
         </SidebarGroupContent></SidebarGroup>
       </SidebarContent>
@@ -1039,7 +1037,7 @@ function Workspace({ session }: { session: Session | null }) {
             <Insights entries={entries} profile={profile} drill={openInsightBooks} />
           </Suspense>
         </Page> :
-        route === 'styles' ? <Suspense fallback={<PageLoader label="Loading styles…" />}><StylesPage book={entries.find(item => item.book.cover_url)?.book} /></Suspense> :
+        isStyles ? <Suspense fallback={<PageLoader label="Loading styles…" />}><StylesPage book={entries.find(item => item.book.cover_url)?.book} /></Suspense> :
         route === 'settings' ? <Page title="Settings" description="Manage your account, appearance, and reading data." width="narrow" className="settings-page">
           {session && <AccountSettings user={session.user} />}
           {appearanceSettings}
