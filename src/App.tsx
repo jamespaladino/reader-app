@@ -17,7 +17,7 @@ import { BookDetail } from './components/detail'
 import { LibraryContext } from './library-context'
 import { LibraryFilterMenu, type FilterGroup } from './components/library-filters'
 import { AiSpendingSettings } from './components/ai-usage'
-import { archetypes, classification, labels, unclassified, type Archetype, type ProfileData } from './insights/classification'
+import { archetypes, classification, labels, unclassified, type ProfileData } from './insights/classification'
 import { createProfileStore } from './insights/store'
 import { createImportHistory } from './import-history'
 import { createRecentBooks } from './recent-books'
@@ -61,7 +61,7 @@ const libraryStatusViews = [
   { page: 'want', label: 'To read' },
 ] as const
 
-const libraryGroupings = { auto: 'Automatic', none: 'None', status: 'Reading status', year: 'Year read' }
+const libraryGroupings = { none: 'None', status: 'Reading status', year: 'Year read' }
 type LibraryGrouping = keyof typeof libraryGroupings
 
 // Bulk edits from the Actions menu, below its status list (see components/bulk-actions.tsx).
@@ -69,10 +69,9 @@ const readingEdits = {
   rating: { label: 'Rating', icon: Star },
 }
 type ReadingEdit = keyof typeof readingEdits
-const classificationSorts = { genre: 'Genre', subject: 'Subject', archetype: 'Archetype' } as const
+const classificationSorts = { genre: 'Genre', subject: 'Subject' } as const
 type ClassificationSort = keyof typeof classificationSorts
-const weightSorts: Record<Archetype, string> = { Artist: 'Artist weight', Warrior: 'Warrior weight', Philosopher: 'Philosopher weight' }
-const classFields = { genre: 'genres', subject: 'subjects', archetype: 'archetypes' } as const
+const classFields = { genre: 'genres', subject: 'subjects' } as const
 const emptyLibraryFilters = { ...emptyFilters, status: [] as Status[], author: [] as string[], year: [] as string[], rating: [] as string[] }
 function toggleFilter<T>(values: T[], value: T, checked: boolean) {
   return checked ? values.includes(value) ? values : [...values, value] : values.filter(option => option !== value)
@@ -331,7 +330,7 @@ function Workspace({ session }: { session: Session | null }) {
   const [viewingImports, setViewingImports] = useState(false)
   useEffect(() => setPastImports(importHistory.load()), [importHistory])
   const [classFilters, setClassFilters] = useState(emptyClassFilters)
-  const [classSort, setClassSort] = useState<ClassificationSort | Archetype>()
+  const [classSort, setClassSort] = useState<ClassificationSort>()
   const [libraryPeriod, setLibraryPeriod] = useState<DateRange>()
   const [chartSelection, setChartSelection] = useState<{ label: string; ids: Set<string> }>()
   const applyingDrill = useRef(false)
@@ -392,7 +391,7 @@ function Workspace({ session }: { session: Session | null }) {
   const sidebarDragStart = useRef<number | null>(null)
   const [grouping, setGrouping] = useState<LibraryGrouping>(() => {
     const stored = localStorage.getItem('holster-library-group')
-    return stored && stored in libraryGroupings ? stored as LibraryGrouping : 'auto'
+    return stored && stored in libraryGroupings ? stored as LibraryGrouping : 'none'
   })
   const [filters, setFilters] = useState(emptyLibraryFilters)
   const [selected, setSelected] = useState(() => new Set<string>())
@@ -427,12 +426,8 @@ function Workspace({ session }: { session: Session | null }) {
     const current = classes.get(item.id)!
     return matchesClassFilters(current, classFilters)
   }), { ...filters, genre: '', status: scope }, prefs.preferred_sort_order)
-  if (classSort && classSort in weightSorts) {
-    const name = classSort as Archetype
-    const weight = (item: Entry) => classes.get(item.id)?.weights?.[name] ?? -1
-    filtered.sort((a, b) => weight(b) - weight(a) || a.book.title.localeCompare(b.book.title))
-  } else if (classSort) {
-    const field = classFields[classSort as ClassificationSort]
+  if (classSort) {
+    const field = classFields[classSort]
     const first = (item: Entry) => [...classes.get(item.id)![field]].sort((a, b) => a.localeCompare(b))[0] ?? '\uffff'
     filtered.sort((a, b) => first(a).localeCompare(first(b)) || a.book.title.localeCompare(b.book.title))
   }
@@ -734,7 +729,7 @@ function Workspace({ session }: { session: Session | null }) {
   // Archetype isn't offered in the filter menu, but Insights can still open the Library filtered by it, so it still
   // counts in the filter menu's summary, and Clear filters removes it.
   const drillOnlyGroups: FilterGroup[] = [
-    { label: classificationSorts.archetype, values: classFilters.archetype,
+    { label: 'Archetype', values: classFilters.archetype,
       options: [...archetypes.map((name): [string, string] => [name, name]), [unclassified, 'Unclassified']],
       change: (value, checked) => setClassFilters(current => ({ ...current, archetype: toggleFilter(current.archetype, value, checked) })) },
   ]
@@ -764,16 +759,12 @@ function Workspace({ session }: { session: Session | null }) {
       change: () => setChartSelection(undefined) })
   }
 
-  // "Automatic" keeps the original behaviour: group the Read view by year when sorted by date.
-  const effectiveGrouping = grouping !== 'auto' ? grouping
-    : scope === 'finished' && filters.year.length !== 1 && !classSort &&
-      (prefs.preferred_sort_order === 'added' || prefs.preferred_sort_order === 'finished') ? 'year' : 'none'
-  const groups = effectiveGrouping === 'year'
+  const groups = grouping === 'year'
     ? [...years, null].map(year => ({
       key: String(year), label: year ? String(year) : scope === 'finished' ? 'Unknown year' : 'No year read',
       items: filtered.filter(item => item.finished_year === year),
     }))
-    : effectiveGrouping === 'status'
+    : grouping === 'status'
       ? (Object.keys(statuses) as Status[]).map(status => ({ key: status, label: statuses[status], items: filtered.filter(item => item.status === status) }))
       : []
   const visibleGroups = groups.filter(group => group.items.length > 0)
@@ -886,7 +877,7 @@ function Workspace({ session }: { session: Session | null }) {
   const gridView = prefs.preferred_library_view !== 'list'
   const sortValue = classSort ?? prefs.preferred_sort_order
   function changeSort(value: string) {
-    if (value in classificationSorts || value in weightSorts) setClassSort(value as ClassificationSort | Archetype)
+    if (value in classificationSorts) setClassSort(value as ClassificationSort)
     else { setClassSort(undefined); void setPreferences({ preferred_sort_order: value as Sort }) }
   }
   function changeGrouping(value: string) {
@@ -1083,7 +1074,7 @@ function Workspace({ session }: { session: Session | null }) {
                 <DropdownMenuSeparator />
                 <MenuSub label="Sort by" icon={<ArrowDownUp />}>
                   <DropdownMenuRadioGroup value={sortValue} onValueChange={changeSort}>
-                    {Object.entries({ ...sorts, ...classificationSorts, ...weightSorts }).map(([value, title]) =>
+                    {Object.entries({ ...sorts, ...classificationSorts }).map(([value, title]) =>
                       <DropdownMenuRadioItem key={value} value={value}>{title}</DropdownMenuRadioItem>)}
                   </DropdownMenuRadioGroup>
                 </MenuSub>
@@ -1121,7 +1112,7 @@ function Workspace({ session }: { session: Session | null }) {
               <Popover label="Library display settings" tooltip="Display options" triggerClassName="max-md:hidden" trigger={<Settings2 size={19} aria-hidden="true" />}>
                 <div className="library-display-row"><Label htmlFor="library-sort">Sort by</Label>
                   <NativeSelect id="library-sort" size="sm" className="w-40 justify-self-end" value={sortValue} onChange={event => changeSort(event.target.value)}>
-                    {Object.entries({ ...sorts, ...classificationSorts, ...weightSorts }).map(([value, title]) =>
+                    {Object.entries({ ...sorts, ...classificationSorts }).map(([value, title]) =>
                       <NativeSelectOption key={value} value={value}>{title}</NativeSelectOption>)}
                   </NativeSelect>
                 </div>
