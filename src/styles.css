@@ -337,6 +337,9 @@ body[data-entry-page] .mobile-bar { display: none !important; }
 .auth-inner h1 { font-size: 1.9rem; }
 .auth-error { position: absolute; inset: calc(var(--safe-top) + 1rem) 1rem auto; text-align: center; }
 
+/* In the home screen app iOS blurs a strip below the status bar, so phone pages start lower, clear of it. */
+@media (max-width: 767px) and (display-mode: standalone) { :root { --bar-top: calc(var(--safe-top) + 1.65rem); } }
+
 @media (max-width: 1050px) {
   .books.grid { grid-template-columns: repeat(auto-fill,minmax(min(100%, 180px),1fr)); gap: 1rem; }
 }
@@ -382,9 +385,9 @@ body[data-entry-page] .mobile-bar { display: none !important; }
        the page. */
     position: absolute; z-index: -1; pointer-events: none; overflow: hidden;
     top: calc(-1 * var(--bar-top)); left: 50%; width: 100vw; transform: translateX(-50%);
-    /* An eased fade, so the colour thins out gradually rather than in a straight ramp. It also fades in at the top, so
-       it doesn't start in a hard line below the status bar. */
-    mask-image: linear-gradient(to bottom, transparent, rgb(0 0 0 / .5) 6%, #000 16%, #000 30%, rgb(0 0 0 / .9) 42%, rgb(0 0 0 / .72) 54%, rgb(0 0 0 / .5) 66%,
+    /* An eased fade, so the colour thins out gradually rather than in a straight ramp. The top
+       stays solid. */
+    mask-image: linear-gradient(to bottom, #000 30%, rgb(0 0 0 / .9) 42%, rgb(0 0 0 / .72) 54%, rgb(0 0 0 / .5) 66%,
       rgb(0 0 0 / .3) 77%, rgb(0 0 0 / .14) 87%, rgb(0 0 0 / .04) 95%, transparent);
   }
   .detail-backdrop img { width: 100%; height: 100%; object-fit: cover; filter: blur(72px) saturate(1.4); transform: scale(1.6); opacity: .6; }
