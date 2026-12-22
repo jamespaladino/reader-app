@@ -371,7 +371,11 @@ body[data-entry-page] .mobile-bar { display: none !important; }
   [data-theme="dark"] .detail-page[data-tinted] { --cover-top: color-mix(in srgb, var(--cover-color) 70%, black); }
   /* iOS paints the status bar in the colour of the frontmost bar fixed to the top of the page, and leaves out its blur
      there. This one carries the cover's colour up to the top of the screen. */
-  .detail-status-bar { position: fixed; z-index: 1; inset: 0 0 auto; height: .5rem; pointer-events: none; background: var(--cover-top); }
+  .detail-status-bar { display: none; }
+  /* Only iOS has this property. Elsewhere there's no status bar to colour, and the strip would show as a line. */
+  @supports (-webkit-touch-callout: none) {
+    .detail-status-bar { display: block; position: fixed; z-index: 1; inset: 0 0 auto; height: .5rem; pointer-events: none; background: var(--cover-top); }
+  }
   .detail-backdrop {
     /* Centred on the screen at its full width (the page is centred too), so it reaches both edges without widening
        the page. */
