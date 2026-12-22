@@ -16,7 +16,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Progress } from '@/components/ui/progress'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
-import { CommandResults, CommandRow } from './command'
+import { CommandResults, CommandRow, CommandSection } from './command'
 import { Cover, FormSheet, Modal, useHeight, usePhone, usePhonePage } from './common'
 import { cn } from '@/lib/utils'
 import { BookOpen, ChevronDown, File, ScanText, XIcon } from 'lucide-react'
@@ -267,6 +267,17 @@ function BookPicker({ entries, value, disabled, change }: { entries: Entry[]; va
   // No visible label: the cover and title say what it is; screen readers hear "Book".
   return <Popover modal open={open} onOpenChange={setOpen}>
     <PopoverTrigger asChild>
+  // The books being read come first, since a note is most likely about one of them.
+  const reading = entries.filter(item => item.status === 'reading')
+  const rest = entries.filter(item => item.status !== 'reading')
+  const row = (item: Entry) => <CommandRow key={item.id} value={item.id} keywords={[item.book.title, ...item.book.authors]}
+    data-checked={item.id === value} onSelect={() => { change(item.id); setOpen(false) }}>
+    <BookOpen aria-hidden="true" />
+    <span className="grid min-w-0">
+      <span className="truncate font-medium">{item.book.title}</span>
+      {item.book.authors.length > 0 && <small className="truncate text-xs text-muted-foreground">{item.book.authors.join(', ')}</small>}
+    </span>
+  </CommandRow>
       <Button variant="outline" aria-label={'Book: ' + (entry?.book.title ?? 'choose a book')} disabled={disabled} className="h-auto min-h-20 w-full justify-start gap-3 rounded-xl px-3 py-2 text-left">
         <span className="w-10 shrink-0" aria-hidden="true">
           {entry ? <Cover key={entry.id} book={entry.book} className="[&_.cover-art_small]:hidden [&_.cover-art_span]:hidden" />
@@ -284,14 +295,8 @@ function BookPicker({ entries, value, disabled, change }: { entries: Entry[]; va
         <CommandInput placeholder="Search by title or author…" />
         <CommandResults className="max-h-[min(18rem,calc(var(--radix-popover-content-available-height)-3rem))]">
           <CommandEmpty>No matching books</CommandEmpty>
-          {entries.map(item => <CommandRow key={item.id} value={item.id} keywords={[item.book.title, ...item.book.authors]}
-            data-checked={item.id === value} onSelect={() => { change(item.id); setOpen(false) }}>
-            <BookOpen aria-hidden="true" />
-            <span className="grid min-w-0">
-              <span className="truncate font-medium">{item.book.title}</span>
-              {item.book.authors.length > 0 && <small className="truncate text-xs text-muted-foreground">{item.book.authors.join(', ')}</small>}
-            </span>
-          </CommandRow>)}
+          {reading.length > 0 && <CommandSection heading="Reading">{reading.map(row)}</CommandSection>}
+          {rest.length > 0 && <CommandSection heading={reading.length > 0 ? 'Books' : undefined}>{rest.map(row)}</CommandSection>}
         </CommandResults>
       </Command>
     </PopoverContent>
