@@ -1,5 +1,5 @@
 import { ChevronLeft, Barcode, Calendar, FileText, Hash, MessageCircle, MoreHorizontal, PenLine, Star, Tag, Trash2 } from 'lucide-react'
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 import { changeStatus, readingFields, statuses, type Entry, type Reading, type Status } from '../library'
@@ -16,7 +16,7 @@ import { NotebookView } from './notebook'
 import { ConversationView } from './conversation-loader'
 import { EntryDialog } from './capture'
 import { statusIcons } from './status-icons'
-import { BookInfo, ChoicePicker, Cover, FormField, keepCover, mediumCover, Menu, MenuSub } from './common'
+import { BookInfo, ChoicePicker, Cover, backdropCover, FormField, keepCover, Menu, MenuSub } from './common'
 
 const ratings = [1, 2, 3, 4, 5] as const
 
@@ -116,7 +116,8 @@ export function BookDetail({ entry, back, backLabel = 'Library', remove, updateR
   const { genres, subjects } = classifiedMetadata ?? info
   // About is left out when there's nothing to say about the book.
   const aboutId = useId()
-  const backdropUrl = info.cover_url && /^https?:\/\//i.test(info.cover_url) ? mediumCover(info.cover_url) : ''
+  // Chosen once per cover, so the backdrop doesn't change when the large cover loads.
+  const backdropUrl = useMemo(() => info.cover_url && /^https?:\/\//i.test(info.cover_url) ? backdropCover(info.cover_url) : '', [info.cover_url])
   const hasInfo = Boolean(info.description || info.publication_year || info.isbn || info.page_count || genres.length || subjects.length)
   const StatusIcon = statusIcons[reading.status]
   function selectStatus(status: Status) {
