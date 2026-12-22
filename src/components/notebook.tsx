@@ -7,8 +7,9 @@ import type { NotebookMatch } from '@/highlights'
 import type { NotebookRepository } from '@/notebook'
 import { type EntryType, type NotebookEntry, type Passage } from '@/notebook/types'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
-import { EntryDialog, isDerivedTitle } from './capture'
+import { EntryDialog, isDerivedTitle, noteText } from './capture'
 import { BlankState, ConfirmDelete, Menu, PageLoader } from './common'
 
 const errorText = (cause: unknown, fallback: string) => cause instanceof Error ? cause.message : fallback
@@ -115,7 +116,7 @@ export function NotebookView({ notebook, entry, library, match, revision = 0, co
     // Collapsed, the list clips its overflow; its padding (offset by a negative margin) keeps room for each entry's menu
     // button, which reaches a little past the text.
     : visible.length ? <ul ref={list} id={listId} aria-label={entry ? 'Notebook for ' + entry.book.title : 'Notebook entries'}
-      className={'grid gap-10' + (collapsed ? ' -mx-2 -mt-2 max-h-160 overflow-hidden px-2 pt-2' : '') + (collapsed && truncated ? ' mask-b-from-50%' : '')}>
+      className={'grid gap-12' + (collapsed ? ' -mx-2 -mt-2 max-h-160 overflow-hidden px-2 pt-2' : '') + (collapsed && truncated ? ' mask-b-from-50%' : '')}>
       {visible.map(item => <EntryCard key={item.id} item={item} passages={passages} bookTitle={books.get(item.bookId)}
         term={match?.id === item.id ? match.term : undefined}
         edit={() => setEditing(item)} remove={() => { setDeleteError(''); setDeleting(item) }} />)}
@@ -139,13 +140,14 @@ function EntryMeta({ bookId, bookTitle, createdAt, children }: {
   bookId: string; bookTitle?: string; createdAt?: string; children?: ReactNode
 }) {
   const date = createdAt && new Date(createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
-  return <div className="flex h-5 items-center gap-2 text-xs text-muted-foreground">
+  // The hidden first item is a line of note text, so this smaller text shares its baseline.
+  return <div className={cn(noteText, "mb-3 flex h-6 items-baseline gap-2 text-muted-foreground *:text-xs before:invisible before:-mr-2 before:w-0 before:content-['.']")}>
     {bookTitle && <a className="min-w-0 truncate hover:underline" href={'#book/' + bookId}>{bookTitle}</a>}
     {bookTitle && date && <span aria-hidden="true">·</span>}
     {date && <time dateTime={createdAt} className="shrink-0">{date}</time>}
     {/* The icon button keeps its size but doesn't make the line taller. On wider screens its icon lines up with the text's
         right edge; on phones the button does, so its icon lines up with the page's icon-only Add button above. */}
-    {children && <div className="-my-1.5 -mr-2 ml-auto shrink-0 max-md:mr-0">{children}</div>}
+    {children && <div className="relative top-px -my-1 -mr-2 ml-auto shrink-0 self-center max-md:mr-0">{children}</div>}
   </div>
 }
 
@@ -162,8 +164,10 @@ function EntryCard({ item, passages, bookTitle, term, edit, remove }: {
     catch { toast.error('Could not copy to the clipboard.') }
   }
 
-  // Entries sit straight on the page, separated only by space.
-  return <li className="grid gap-2">
+  // Entries sit straight on the page, separated only by space. Every line is 24px, so baselines are one line apart in the
+  // text, one and a half under the book's line (its 12px margin), two across a blank line, and three between entries (the
+  // list's 48px gap and the next line).
+  return <li className="grid">
       <EntryMeta bookId={item.bookId} bookTitle={bookTitle} createdAt={item.createdAt}>
         <Menu label={entryLabels[item.type] + ' actions'} trigger={<MoreHorizontal />}>
           <DropdownMenuItem onSelect={edit}><Pencil /> Edit</DropdownMenuItem>
@@ -172,8 +176,8 @@ function EntryCard({ item, passages, bookTitle, term, edit, remove }: {
           <DropdownMenuItem variant="destructive" onSelect={remove}><Trash2 /> Delete</DropdownMenuItem>
         </Menu>
       </EntryMeta>
-      {showTitle && <h3 className="font-serif text-lg leading-snug wrap-anywhere"><NotebookText text={item.title} term={term} /></h3>}
-      {passage && <blockquote className="preserve-lines min-w-0 text-base leading-relaxed">
+      {showTitle && <h3 className="font-serif text-lg leading-6 wrap-anywhere"><NotebookText text={item.title} term={term} /></h3>}
+      {passage && <blockquote className={cn(noteText, 'preserve-lines min-w-0')}>
         <NotebookText text={passage.correctedText} term={term} />
       </blockquote>}
   </li>

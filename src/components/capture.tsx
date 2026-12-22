@@ -23,6 +23,9 @@ import { BookOpen, ChevronDown, File, ScanText, XIcon } from 'lucide-react'
 
 export type PhotoSource = { file: File; method: Extract<CaptureMethod, 'camera' | 'upload' | 'drop' | 'paste-image'> }
 
+// A note's text, the same while writing it and in the Notebook. Its 24px line is the Notebook's rhythm (see EntryCard).
+export const noteText = 'text-base leading-6'
+
 const errorText = (cause: unknown, fallback: string) => cause instanceof Error ? cause.message : fallback
 
 // A hidden photo picker. Without `capture`, phones show their own menu (take a photo, photo library or
@@ -215,7 +218,7 @@ export function EntryDialog({ notebook, entries, chooseBook = false, initialBook
     <TooltipContent>Scan text</TooltipContent>
   </Tooltip>
   // The text fills the form without a border; on phones Scan text floats at the bottom right, above the keyboard.
-  const writing = 'min-h-[40dvh] flex-1 resize-none rounded-none border-0 bg-transparent px-0 py-1 text-base shadow-none focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent md:text-base'
+  const writing = cn(noteText, 'min-h-[40dvh] flex-1 resize-none rounded-none border-0 bg-transparent px-0 py-1 shadow-none focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent')
   const form = <>
     <form id={formId} style={pageRoot ? { paddingBottom: barHeight + 16 } : undefined}
       className={cn('flex flex-1 flex-col gap-4 rounded-lg', dragging && 'outline-2 outline-offset-4 outline-primary outline-dashed')}
@@ -234,7 +237,7 @@ export function EntryDialog({ notebook, entries, chooseBook = false, initialBook
       {/* The placeholders say what each box is for; the labels stay for screen readers. */}
       {/* While a photo is read, its progress sits in the middle of the passage area. */}
       <div className="relative flex flex-1 flex-col">
-        <Textarea aria-label="Passage" className={cn(writing, 'font-serif placeholder:font-sans', (opening || reading) && 'invisible')} value={text}
+        <Textarea aria-label="Passage" className={cn(writing, (opening || reading) && 'invisible')} value={text}
           readOnly={opening || reading} maxLength={notebookLimits.text} placeholder="The author's words. Read from a photo, pasted, or typed."
           onChange={event => setText(event.target.value)} />
         {(opening || reading) && <div className="absolute inset-0 flex items-center justify-center">
@@ -264,9 +267,6 @@ export function EntryDialog({ notebook, entries, chooseBook = false, initialBook
 function BookPicker({ entries, value, disabled, change }: { entries: Entry[]; value: string; disabled: boolean; change: (id: string) => void }) {
   const [open, setOpen] = useState(false)
   const entry = entries.find(item => item.id === value)
-  // No visible label: the cover and title say what it is; screen readers hear "Book".
-  return <Popover modal open={open} onOpenChange={setOpen}>
-    <PopoverTrigger asChild>
   // The books being read come first, since a note is most likely about one of them.
   const reading = entries.filter(item => item.status === 'reading')
   const rest = entries.filter(item => item.status !== 'reading')
@@ -278,6 +278,9 @@ function BookPicker({ entries, value, disabled, change }: { entries: Entry[]; va
       {item.book.authors.length > 0 && <small className="truncate text-xs text-muted-foreground">{item.book.authors.join(', ')}</small>}
     </span>
   </CommandRow>
+  // No visible label: the cover and title say what it is; screen readers hear "Book".
+  return <Popover modal open={open} onOpenChange={setOpen}>
+    <PopoverTrigger asChild>
       <Button variant="outline" aria-label={'Book: ' + (entry?.book.title ?? 'choose a book')} disabled={disabled} className="h-auto min-h-20 w-full justify-start gap-3 rounded-xl px-3 py-2 text-left">
         <span className="w-10 shrink-0" aria-hidden="true">
           {entry ? <Cover key={entry.id} book={entry.book} className="[&_.cover-art_small]:hidden [&_.cover-art_span]:hidden" />
