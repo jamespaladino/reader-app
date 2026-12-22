@@ -286,14 +286,10 @@ body[data-entry-page] .mobile-bar { display: none !important; }
 .detail-sidebar { grid-area: sidebar; min-width: 0; }
 .detail-body { grid-area: body; min-width: 0; }
 .detail-sidebar, .detail-body { display: flex; flex-direction: column; gap: var(--detail-section-gap); }
-/* The top bar: Back, the book's title once its heading has scrolled by (phones only), and the menu. Equal side columns
-   keep that title centred. */
-.detail-top-bar {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr); align-items: center; gap: .55rem;
-  margin-bottom: 1.35rem;
-}
-.detail-top-bar .back-button { margin: 0 0 0 -.55rem; justify-self: start; }
-.detail-title-actions { grid-column: 3; display: flex; flex: none; align-items: center; gap: .5rem; justify-self: end; }
+/* The top bar: Back and the menu. It scrolls away with the page. */
+.detail-top-bar { display: flex; align-items: center; justify-content: space-between; gap: .55rem; margin-bottom: 1.35rem; }
+.detail-top-bar .back-button { margin: 0 0 0 -.55rem; }
+.detail-title-actions { display: flex; flex: none; align-items: center; gap: .5rem; }
 .detail-rating-stars { color: var(--gold); }
 .detail-rating-stars { display: flex; gap: .14rem; }
 
@@ -368,23 +364,14 @@ body[data-entry-page] .mobile-bar { display: none !important; }
   .main-content { margin: 0; padding: var(--bar-top) 1rem calc(5rem + env(safe-area-inset-bottom)); }
   .page-heading p { font-size: .91rem; }
   .page { --page-inset: .75rem; }
-  /* On phones the book page's top bar stays at the top while the page scrolls, edge to edge like the other phone top
-     bars. Its padding covers the safe area when stuck; the matching negative margin leaves it where it was. */
-  /* Over the blurred cover the bar is clear until the title shows in it. */
-  .detail-top-bar {
-    position: sticky; top: 0; z-index: 10; transition: background-color .15s;
-    margin: calc(-1 * var(--bar-top)) calc(-1rem - var(--page-inset)) .85rem;
-    padding: var(--bar-top) calc(1rem + var(--page-inset)) .5rem;
-  }
-  .detail-top-bar[data-solid] { background: var(--background); }
   /* The book's cover, blurred, behind the top of the page from the screen's edges and top; it fades out below the
      buttons. Its height is set from the page. */
-  .detail-page { position: relative; isolation: isolate; --cover-top: color-mix(in srgb, var(--cover-color) 60%, var(--background)); }
-  [data-theme="dark"] .detail-page { --cover-top: color-mix(in srgb, var(--cover-color) 70%, black); }
+  .detail-page { position: relative; isolation: isolate; --cover-top: var(--background); }
+  .detail-page[data-tinted] { --cover-top: color-mix(in srgb, var(--cover-color) 60%, var(--background)); }
+  [data-theme="dark"] .detail-page[data-tinted] { --cover-top: color-mix(in srgb, var(--cover-color) 70%, black); }
   /* iOS paints the status bar in the colour of the frontmost bar fixed to the top of the page, and leaves out its blur
-     there. This one carries the cover's colour up to the top of the screen. It's removed, not recoloured, once the top
-     bar is solid, as iOS keeps an element's first colour. */
-  .detail-status-bar { position: fixed; z-index: 11; inset: 0 0 auto; height: .5rem; pointer-events: none; background: var(--cover-top); }
+     there. This one carries the cover's colour up to the top of the screen. */
+  .detail-status-bar { position: fixed; z-index: 1; inset: 0 0 auto; height: .5rem; pointer-events: none; background: var(--cover-top); }
   .detail-backdrop {
     /* Centred on the screen at its full width (the page is centred too), so it reaches both edges without widening
        the page. */
@@ -395,11 +382,12 @@ body[data-entry-page] .mobile-bar { display: none !important; }
     mask-image: linear-gradient(to bottom, #000 30%, rgb(0 0 0 / .9) 42%, rgb(0 0 0 / .72) 54%, rgb(0 0 0 / .5) 66%,
       rgb(0 0 0 / .3) 77%, rgb(0 0 0 / .14) 87%, rgb(0 0 0 / .04) 95%, transparent);
   }
-  .detail-backdrop img { width: 100%; height: 100%; object-fit: cover; filter: blur(72px) saturate(1.4); transform: scale(1.6); opacity: .6; }
+  /* Already blurred when it's drawn (see CoverBlur): a CSS blur this large held up the page for most of a second on iPhone. */
+  .detail-backdrop canvas { width: 100%; height: 100%; filter: saturate(1.4); transform: scale(1.6); opacity: .6; }
   /* Fully opaque in dark mode, and a little darker so white text stays readable on pale covers. */
-  [data-theme="dark"] .detail-backdrop img { opacity: 1; filter: blur(72px) saturate(1.4) brightness(.7); }
+  [data-theme="dark"] .detail-backdrop canvas { opacity: 1; filter: saturate(1.4) brightness(.7); }
   /* The backdrop starts in the status bar's colour, so there's no line between them. */
-  .detail-backdrop[data-tinted]::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 40%; background: linear-gradient(to bottom, var(--cover-top) .5rem, transparent); }
+  .detail-page[data-tinted] .detail-backdrop::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 40%; background: linear-gradient(to bottom, var(--cover-top) .5rem, transparent); }
   /* A fine film grain over the colour, faded out with it by the mask. */
   .detail-backdrop::after {
     content: ""; position: absolute; inset: 0; opacity: .22; mix-blend-mode: overlay;

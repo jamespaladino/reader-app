@@ -520,6 +520,44 @@ export function CoverPicture({ url, onError, ...props }: Omit<ComponentProps<'im
     onError={() => { if (readable) setReadable(false); else onError?.() }} />
 }
 
+// A cover heavily blurred, for the colour behind the book page. It's blurred once on a tiny canvas that the browser then
+// stretches, by adding up shifted, weighted copies: across, then down. That works for covers whose pixels can't be read.
+export function CoverBlur({ url, height }: { url: string; height?: number }) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const picture = useRef<HTMLDivElement>(null)
+  const draw = () => {
+    const target = canvas.current, image = picture.current?.querySelector('img')
+    if (!target?.clientWidth || !image?.complete || !image.naturalWidth) return
+    const width = 20, scale = width / target.clientWidth, sigma = 72 * scale, reach = Math.ceil(sigma * 2.5)
+    const size = { width, height: Math.max(1, Math.round(target.clientHeight * scale)) }
+    const steps = Array.from({ length: reach * 2 + 1 }, (_, i) => i - reach)
+    const weights = steps.map(step => Math.exp(-step * step / (2 * sigma * sigma)))
+    const total = weights.reduce((sum, weight) => sum + weight, 0)
+    const blur = (to: HTMLCanvasElement, from: HTMLCanvasElement, across: boolean) => {
+      Object.assign(to, size)
+      const context = to.getContext('2d')!
+      context.globalCompositeOperation = 'lighter'
+      steps.forEach((step, i) => {
+        context.globalAlpha = weights[i] / total
+        context.drawImage(from, across ? step : 0, across ? 0 : step)
+      })
+    }
+    // The cover fills the canvas, cropped evenly.
+    const small = Object.assign(document.createElement('canvas'), size)
+    const fit = Math.max(size.width / image.naturalWidth, size.height / image.naturalHeight)
+    const w = image.naturalWidth * fit, h = image.naturalHeight * fit
+    small.getContext('2d')!.drawImage(image, (size.width - w) / 2, (size.height - h) / 2, w, h)
+    const across = document.createElement('canvas')
+    blur(across, small, true)
+    blur(target, across, false)
+  }
+  useLayoutEffect(draw, [url, height])
+  return <>
+    <canvas ref={canvas} />
+    <div ref={picture} hidden><CoverPicture key={url} url={url} onLoad={event => { keepCover(url, event.currentTarget); draw() }} /></div>
+  </>
+}
+
 // A book's cover. A book with no image, or one that fails to load, shows its title and author. The small size is the
 // thumbnail used in lists, such as the Library's list view, Import's rows and Add book's results: 6px corners and no
 // title or author.

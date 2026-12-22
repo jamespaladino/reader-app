@@ -1,6 +1,5 @@
 import { ChevronLeft, Barcode, Calendar, FileText, Hash, MessageCircle, MoreHorizontal, PenLine, Star, Tag, Trash2 } from 'lucide-react'
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { cn } from '@/lib/utils'
+import { useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { changeStatus, readingFields, statuses, type Entry, type Reading, type Status } from '../library'
 import { zeroWeights, type classification } from '../insights/classification'
@@ -16,7 +15,7 @@ import { NotebookView } from './notebook'
 import { ConversationView } from './conversation-loader'
 import { EntryDialog } from './capture'
 import { statusIcons } from './status-icons'
-import { BookInfo, ChoicePicker, Cover, CoverPicture, backdropCover, FormField, keepCover, Menu, MenuSub, useCoverColor } from './common'
+import { BookInfo, ChoicePicker, Cover, CoverBlur, backdropCover, FormField, Menu, MenuSub, useCoverColor } from './common'
 
 const ratings = [1, 2, 3, 4, 5] as const
 
@@ -41,25 +40,6 @@ export function BookDetail({ entry, back, backLabel = 'Library', remove, updateR
   classifiedMetadata?: Pick<ReturnType<typeof classification>, 'genres' | 'subjects' | 'weights'>; entry: Entry; notebook: NotebookRepository; notebookRevision: number; notebookMatch?: NotebookMatch; back: () => void; backLabel?: string; remove: () => void; updateReading: (reading: Partial<Reading>) => Promise<void>
 }) {
   const [adding, setAdding] = useState(false)
-  // Whether the title heading has scrolled up behind the top bar.
-  const topBar = useRef<HTMLDivElement>(null)
-  const heading = useRef<HTMLHeadingElement>(null)
-  const [titleHidden, setTitleHidden] = useState(false)
-  useEffect(() => {
-    const node = heading.current, bar = topBar.current
-    if (!node || !bar) return
-    // Measured against the bar as it is now, since it's taller on phones (where it also covers the safe area).
-    // Checked on the next frame, once the page has laid out after a scroll or resize.
-    let frame = 0
-    const check = () => {
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => setTitleHidden(node.getBoundingClientRect().bottom <= bar.getBoundingClientRect().bottom))
-    }
-    check()
-    window.addEventListener('scroll', check, { passive: true })
-    window.addEventListener('resize', check)
-    return () => { cancelAnimationFrame(frame); window.removeEventListener('scroll', check); window.removeEventListener('resize', check) }
-  }, [])
   // On phones the cover, blurred, colours the top of the page down to just past the Status, Note and Ask buttons, where
   // it fades out. Its height follows those buttons as the title wraps or the window changes.
   const backdrop = useRef<HTMLDivElement>(null)
@@ -128,20 +108,16 @@ export function BookDetail({ entry, back, backLabel = 'Library', remove, updateR
   }
   // The shared page layout (the same width, centring and phone inset as every page); the book page brings its own
   // header, so it uses the class rather than Page.
-  return <div className="page detail-page" style={coverColor ? { '--cover-color': coverColor } as CSSProperties : undefined}>
-    {coverColor && !titleHidden && <div aria-hidden="true" className="detail-status-bar md:hidden" />}
-    <div ref={backdrop} aria-hidden="true" className="detail-backdrop md:hidden" data-tinted={coverColor ? true : undefined} style={{ height: backdropHeight }}>
-      {backdropUrl && <CoverPicture key={backdropUrl} url={backdropUrl} onLoad={event => keepCover(backdropUrl, event.currentTarget)} />}
+  return <div className="page detail-page" data-tinted={coverColor ? true : undefined} style={coverColor ? { '--cover-color': coverColor } as CSSProperties : undefined}>
+    {coverColor && <div aria-hidden="true" className="detail-status-bar md:hidden" />}
+    <div ref={backdrop} aria-hidden="true" className="detail-backdrop md:hidden" style={{ height: backdropHeight }}>
+      {backdropUrl && <CoverBlur url={backdropUrl} height={backdropHeight} />}
     </div>
-    <div ref={topBar} className="detail-top-bar" data-solid={titleHidden || undefined}>
+    <div className="detail-top-bar">
       {/* On phones Back is the chevron alone, as in the app's other phone top bars. */}
       {/* Back returns to the page the book was opened from, and names it. */}
       <Button variant="ghost" className="back-button max-md:hidden" onClick={back}><ChevronLeft size={17} /> {backLabel}</Button>
-      <Button variant="ghost" size="icon" className="-ml-2 justify-self-start md:hidden" aria-label={'Back to ' + backLabel} onClick={back}><ChevronLeft /></Button>
-      {/* On phones, where the bar stays at the top, the title shows once the heading has scrolled by: the same type as Add a
-          book's top bar. It's only for sighted readers; the page's h1 names the book for everyone. */}
-      <p aria-hidden="true" className={cn('truncate text-center font-serif text-lg font-normal leading-tight transition-opacity duration-150 md:hidden',
-        titleHidden ? 'opacity-100' : 'pointer-events-none opacity-0')}>{info.title}</p>
+      <Button variant="ghost" size="icon" className="-ml-2 md:hidden" aria-label={'Back to ' + backLabel} onClick={back}><ChevronLeft /></Button>
       <div className="detail-title-actions">
         {readingSave && !readingSave.startsWith('Could') && <p className="text-sm text-muted-foreground" role="status">{readingSave}</p>}
         <Menu trigger={<MoreHorizontal size={20} />} label="Book actions">
@@ -165,7 +141,7 @@ export function BookDetail({ entry, back, backLabel = 'Library', remove, updateR
     </div>
     <div className="detail-layout">
       <header className="detail-header">
-        <h1 ref={heading}>{info.title}</h1>
+        <h1>{info.title}</h1>
         {info.authors.length > 0 && <p className="muted">{info.authors.join(', ')}</p>}
         <section ref={actions} className="detail-section detail-reading" aria-label="Reading details">
           <div className="flex justify-center gap-4 md:@xl/detail:justify-start md:@xl/detail:gap-6" role="group" aria-label="Status, notes and questions">
