@@ -477,6 +477,37 @@ export function backdropCover(url: string) {
   return loadedCovers.has(url) ? url : mediumCover(url)
 }
 
+const coverColors = new Map<string, string>()
+
+// The average colour of the top of a cover, as saturated as the backdrop shows it, or '' until it's known. It stays ''
+// for covers from sites that don't let the page read their pixels, such as Google Books.
+export function useCoverColor(url: string) {
+  const [, update] = useState('')
+  useEffect(() => {
+    if (!url || coverColors.has(url)) return
+    let current = true
+    const image = new Image()
+    image.crossOrigin = 'anonymous'
+    image.src = url
+    image.decode().then(() => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 8
+      canvas.height = 12
+      const context = canvas.getContext('2d')
+      if (!context) return
+      context.drawImage(image, 0, 0, 8, 12)
+      const { data } = context.getImageData(0, 0, 8, 6)
+      const [r, g, b] = [0, 1, 2].map(channel => data.reduce((sum, value, i) => i % 4 === channel ? sum + value : sum, 0) / (data.length / 4))
+      const grey = 0.213 * r + 0.715 * g + 0.072 * b
+      const color = `rgb(${[r, g, b].map(value => Math.round(Math.min(255, Math.max(0, grey + (value - grey) * 1.4)))).join(' ')})`
+      coverColors.set(url, color)
+      if (current) update(color)
+    }).catch(() => {})
+    return () => { current = false }
+  }, [url])
+  return coverColors.get(url) ?? ''
+}
+
 // A book's cover. A book with no image, or one that fails to load, shows its title and author. The small size is the
 // thumbnail used in lists, such as the Library's list view, Import's rows and Add book's results: 6px corners and no
 // title or author.

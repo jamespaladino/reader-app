@@ -1,5 +1,5 @@
 import { ChevronLeft, Barcode, Calendar, FileText, Hash, MessageCircle, MoreHorizontal, PenLine, Star, Tag, Trash2 } from 'lucide-react'
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 import { changeStatus, readingFields, statuses, type Entry, type Reading, type Status } from '../library'
@@ -16,7 +16,7 @@ import { NotebookView } from './notebook'
 import { ConversationView } from './conversation-loader'
 import { EntryDialog } from './capture'
 import { statusIcons } from './status-icons'
-import { BookInfo, ChoicePicker, Cover, backdropCover, FormField, keepCover, Menu, MenuSub } from './common'
+import { BookInfo, ChoicePicker, Cover, backdropCover, FormField, keepCover, Menu, MenuSub, useCoverColor } from './common'
 
 const ratings = [1, 2, 3, 4, 5] as const
 
@@ -118,6 +118,7 @@ export function BookDetail({ entry, back, backLabel = 'Library', remove, updateR
   const aboutId = useId()
   // Chosen once per cover, so the backdrop doesn't change when the large cover loads.
   const backdropUrl = useMemo(() => info.cover_url && /^https?:\/\//i.test(info.cover_url) ? backdropCover(info.cover_url) : '', [info.cover_url])
+  const coverColor = useCoverColor(backdropUrl)
   const hasInfo = Boolean(info.description || info.publication_year || info.isbn || info.page_count || genres.length || subjects.length)
   const StatusIcon = statusIcons[reading.status]
   function selectStatus(status: Status) {
@@ -127,8 +128,9 @@ export function BookDetail({ entry, back, backLabel = 'Library', remove, updateR
   }
   // The shared page layout (the same width, centring and phone inset as every page); the book page brings its own
   // header, so it uses the class rather than Page.
-  return <div className="page detail-page">
-    <div ref={backdrop} aria-hidden="true" className="detail-backdrop md:hidden" style={{ height: backdropHeight }}>
+  return <div className="page detail-page" style={coverColor ? { '--cover-color': coverColor } as CSSProperties : undefined}>
+    {coverColor && !titleHidden && <div aria-hidden="true" className="detail-status-bar md:hidden" />}
+    <div ref={backdrop} aria-hidden="true" className="detail-backdrop md:hidden" data-tinted={coverColor ? true : undefined} style={{ height: backdropHeight }}>
       {backdropUrl && <img src={backdropUrl} alt="" onLoad={() => keepCover(backdropUrl)} />}
     </div>
     <div ref={topBar} className="detail-top-bar" data-solid={titleHidden || undefined}>
