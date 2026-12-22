@@ -16,7 +16,7 @@ import { NotebookView } from './notebook'
 import { ConversationView } from './conversation-loader'
 import { EntryDialog } from './capture'
 import { statusIcons } from './status-icons'
-import { BookInfo, ChoicePicker, Cover, backdropCover, FormField, keepCover, Menu, MenuSub, useCoverColor } from './common'
+import { BookInfo, ChoicePicker, Cover, CoverPicture, backdropCover, FormField, keepCover, Menu, MenuSub, useCoverColor } from './common'
 
 const ratings = [1, 2, 3, 4, 5] as const
 
@@ -131,7 +131,7 @@ export function BookDetail({ entry, back, backLabel = 'Library', remove, updateR
   return <div className="page detail-page" style={coverColor ? { '--cover-color': coverColor } as CSSProperties : undefined}>
     {coverColor && !titleHidden && <div aria-hidden="true" className="detail-status-bar md:hidden" />}
     <div ref={backdrop} aria-hidden="true" className="detail-backdrop md:hidden" data-tinted={coverColor ? true : undefined} style={{ height: backdropHeight }}>
-      {backdropUrl && <img src={backdropUrl} alt="" onLoad={() => keepCover(backdropUrl)} />}
+      {backdropUrl && <CoverPicture key={backdropUrl} url={backdropUrl} onLoad={event => keepCover(backdropUrl, event.currentTarget)} />}
     </div>
     <div ref={topBar} className="detail-top-bar" data-solid={titleHidden || undefined}>
       {/* On phones Back is the chevron alone, as in the app's other phone top bars. */}

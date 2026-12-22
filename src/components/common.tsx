@@ -1,7 +1,7 @@
 // Holster compositions built from the shadcn/ui components in ./ui.
 import { Barcode, Calendar, ChevronDown, ChevronLeft, ChevronRight, FileText, Hash, Search, Star, Tag, XIcon, type LucideIcon } from 'lucide-react'
 import { createPortal } from 'react-dom'
-import { Children, Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type FocusEventHandler, type ReactNode } from 'react'
+import { Children, Fragment, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type FocusEventHandler, type ReactNode } from 'react'
 import type { Metadata } from '@/library'
 import { cn } from '@/lib/utils'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -460,11 +460,13 @@ export function SelectionCheckbox<Id extends string | number>({ label, ids, sele
 // opens again. Between visits, public/covers-sw.js keeps them on the device.
 const loadedCovers = new Map<string, HTMLImageElement>()
 
-export function keepCover(url: string) {
+export function keepCover(url: string, loaded: HTMLImageElement) {
   if (loadedCovers.has(url)) return
   const image = new Image()
+  image.crossOrigin = loaded.crossOrigin
   image.src = url
   loadedCovers.set(url, image)
+  readCoverColor(url, loaded)
 }
 
 // Open Library's medium image: a third the size of the large one, and usually served without redirects.
@@ -477,35 +479,45 @@ export function backdropCover(url: string) {
   return loadedCovers.has(url) ? url : mediumCover(url)
 }
 
+// Each loaded cover's colour, by its medium image, so it's known whichever size loaded first.
 const coverColors = new Map<string, string>()
+const colorListeners = new Set<() => void>()
 
-// The average colour of the top of a cover, as saturated as the backdrop shows it, or '' until it's known. It stays ''
-// for covers from sites that don't let the page read their pixels, such as Google Books.
+// The average colour of the top of a cover, as saturated as the book page's backdrop shows it. Read from the image as it
+// loads, so it's ready with the picture, and usually from the library before the book is opened.
+function readCoverColor(url: string, image: HTMLImageElement) {
+  const key = mediumCover(url)
+  if (coverColors.has(key) || !image.crossOrigin) return
+  const canvas = document.createElement('canvas')
+  canvas.width = 8
+  canvas.height = 12
+  const context = canvas.getContext('2d', { willReadFrequently: true })
+  if (!context) return
+  context.drawImage(image, 0, 0, 8, 12)
+  const { data } = context.getImageData(0, 0, 8, 6)
+  const [r, g, b] = [0, 1, 2].map(channel => data.reduce((sum, value, i) => i % 4 === channel ? sum + value : sum, 0) / (data.length / 4))
+  const grey = 0.213 * r + 0.715 * g + 0.072 * b
+  coverColors.set(key, `rgb(${[r, g, b].map(value => Math.round(Math.min(255, Math.max(0, grey + (value - grey) * 1.4)))).join(' ')})`)
+  colorListeners.forEach(listener => listener())
+}
+
+function listenForColors(listener: () => void) {
+  colorListeners.add(listener)
+  return () => { colorListeners.delete(listener) }
+}
+
+// A cover's colour, or '' until it has loaded. It stays '' for covers from sites that don't let the page read their
+// pixels, such as Google Books.
 export function useCoverColor(url: string) {
-  const [, update] = useState('')
-  useEffect(() => {
-    if (!url || coverColors.has(url)) return
-    let current = true
-    const image = new Image()
-    image.crossOrigin = 'anonymous'
-    image.src = url
-    image.decode().then(() => {
-      const canvas = document.createElement('canvas')
-      canvas.width = 8
-      canvas.height = 12
-      const context = canvas.getContext('2d')
-      if (!context) return
-      context.drawImage(image, 0, 0, 8, 12)
-      const { data } = context.getImageData(0, 0, 8, 6)
-      const [r, g, b] = [0, 1, 2].map(channel => data.reduce((sum, value, i) => i % 4 === channel ? sum + value : sum, 0) / (data.length / 4))
-      const grey = 0.213 * r + 0.715 * g + 0.072 * b
-      const color = `rgb(${[r, g, b].map(value => Math.round(Math.min(255, Math.max(0, grey + (value - grey) * 1.4)))).join(' ')})`
-      coverColors.set(url, color)
-      if (current) update(color)
-    }).catch(() => {})
-    return () => { current = false }
-  }, [url])
-  return coverColors.get(url) ?? ''
+  return useSyncExternalStore(listenForColors, () => coverColors.get(mediumCover(url)) ?? '')
+}
+
+// A cover's <img>. Open Library's are asked for with CORS so their colour can be read, and without it if that fails.
+export function CoverPicture({ url, onError, ...props }: Omit<ComponentProps<'img'>, 'src' | 'alt' | 'crossOrigin' | 'onError'> & { url: string; onError?: () => void }) {
+  const [readable, setReadable] = useState(url.startsWith('https://covers.openlibrary.org/'))
+  // crossOrigin comes before src, so the image isn't requested twice.
+  return <img key={String(readable)} crossOrigin={readable ? 'anonymous' : undefined} src={url} alt="" {...props}
+    onError={() => { if (readable) setReadable(false); else onError?.() }} />
 }
 
 // A book's cover. A book with no image, or one that fails to load, shows its title and author. The small size is the
@@ -529,12 +541,12 @@ function CoverImage({ url, failed }: { url: string; failed: () => void }) {
   const [state, setState] = useState<'loading' | 'fading' | 'shown'>(instant ? 'shown' : 'loading')
   // Decoded first, so the fade doesn't start before there's a picture to draw.
   const show = (image: HTMLImageElement) => void image.decode().catch(() => {}).then(() => {
-    keepCover(url)
+    keepCover(url, image)
     setState(current => current === 'loading' ? 'fading' : current)
   })
   return <>
-    {state !== 'shown' && (preview ? <img src={preview} alt="" decoding="sync" /> : <Skeleton className="absolute inset-0 rounded-none" />)}
-    <img src={url} alt="" loading={instant || preview ? 'eager' : 'lazy'} decoding={instant ? 'sync' : 'async'}
+    {state !== 'shown' && (preview ? <CoverPicture url={preview} decoding="sync" /> : <Skeleton className="absolute inset-0 rounded-none" />)}
+    <CoverPicture url={url} loading={instant || preview ? 'eager' : 'lazy'} decoding={instant ? 'sync' : 'async'}
       className={cn(!instant && 'transition-opacity duration-300', state === 'loading' && 'opacity-0')}
       onLoad={event => show(event.currentTarget)} onTransitionEnd={() => setState('shown')}
       onError={() => { if (!preview) failed() }} />
