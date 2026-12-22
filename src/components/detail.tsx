@@ -115,8 +115,8 @@ export function BookDetail({ entry, back, backLabel = 'Library', remove, updateR
     </div>
     <div className="detail-top-bar">
       {/* On phones Back is the chevron alone, as in the app's other phone top bars. */}
-      {/* Back returns to the page the book was opened from, and names it. */}
-      <Button variant="ghost" className="back-button max-md:hidden" onClick={back}><ChevronLeft size={17} /> {backLabel}</Button>
+      {/* Back returns to the page the book was opened from. */}
+      <Button variant="ghost" className="back-button max-md:hidden" onClick={back}><ChevronLeft size={17} /> Back</Button>
       <Button variant="ghost" size="icon" className="-ml-2 md:hidden" aria-label={'Back to ' + backLabel} onClick={back}><ChevronLeft /></Button>
       <div className="detail-title-actions">
         {readingSave && !readingSave.startsWith('Could') && <p className="text-sm text-muted-foreground" role="status">{readingSave}</p>}
