@@ -702,7 +702,7 @@ function Workspace({ session }: { session: Session | null }) {
       const result = await supabase?.auth.signOut()
       if (result?.error) throw result.error
       window.location.hash = 'all'
-    } catch (cause) { setError(errorMessage(cause)) }
+    } catch (cause) { toast.error('Could not sign out. ' + errorMessage(cause)) }
   }
 
   function download(format: 'md' | 'json' | 'csv') {
@@ -1213,7 +1213,7 @@ function Workspace({ session }: { session: Session | null }) {
     {/* Hidden during import, which has its own bar of buttons at the top. */}
     {phoneSettings && <PhoneSettings name={accountLabel} email={accountEmail} close={closeSettings}
       avatar={<AccountAvatar label={accountLabel} size="lg" fallbackClassName="text-base" />}
-      account={session && <AccountSettings user={session.user} />}
+      account={session && <AccountSettings user={session.user} />} signOut={session ? () => void signOut() : undefined}
       groups={[
         [{ id: 'appearance', label: 'Appearance', icon: SunMoon, value: themeLabel, content: appearanceSettings },
           { id: 'usage', label: 'Usage', icon: Gauge, content: <AiSpendingSettings /> },

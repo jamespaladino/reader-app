@@ -2,7 +2,7 @@
 // opens its section in place, with a back arrow to the list.
 import { useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronLeft, X, type LucideIcon } from 'lucide-react'
+import { ChevronLeft, LogOut, X, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ItemMedia } from '@/components/ui/item'
@@ -10,12 +10,14 @@ import { ListCard, ListRow, usePhonePage } from './common'
 
 export type SettingsSection = { id: string; label: string; icon: LucideIcon; value?: string; destructive?: boolean; content: ReactNode }
 
-export function PhoneSettings({ name, email, avatar, account, groups, close }: {
+export function PhoneSettings({ name, email, avatar, account, groups, signOut, close }: {
   name: string; email?: string; avatar: ReactNode
   // The account's own settings, opened from the card with the name; absent in the demo, which has no account.
   account?: ReactNode
   // Each group is one card of rows.
   groups: SettingsSection[][]
+  // Absent in the demo, which has no account.
+  signOut?: () => void
   close: () => void
 }) {
   // Settings has its own route, so Back leaves it through that rather than a history step of the page's own.
@@ -43,6 +45,10 @@ export function PhoneSettings({ name, email, avatar, account, groups, close }: {
           {group.map(section => <ListRow key={section.id} button onClick={() => setOpenId(section.id)} title={section.label} value={section.value}
             destructive={section.destructive} media={<ItemMedia variant="icon"><section.icon className="size-5" /></ItemMedia>} />)}
         </ListCard>)}
+        {/* No arrow: it acts at once rather than opening a section. */}
+        {signOut && <ListCard icons>
+          <ListRow button end={false} onClick={signOut} title="Sign out" media={<ItemMedia variant="icon"><LogOut className="size-5" /></ItemMedia>} />
+        </ListCard>}
       </div>}
   </section>, root)
 }
