@@ -1,6 +1,6 @@
 // Where the page's data comes from: the companion server, Open Library, the shared classifications and this browser.
 import { companionStatus, postCompanion } from '../ai/client'
-import type { Entry, Metadata, Reading } from '../library'
+import { normalize, type Entry, type Metadata, type Reading } from '../library'
 import { batchSize, bestMatch, findMatch, searchMany } from '../open-library'
 import { createClassificationStore } from './classification-store'
 import type { ClassifyResponse, SuggestRequest, SuggestResponse } from './requests'
@@ -52,6 +52,12 @@ async function findBooks(books: Metadata[], enough = books.length) {
   return found
 }
 
+// Open Library's capitals and accents vary ("wind, sand and stars"), so where only those differ, the suggestion's are kept.
+export function tidyNames(book: Metadata, { title, author }: { title: string; author: string }): Metadata {
+  const tidy = (found: string, suggested: string) => normalize(found) === normalize(suggested) ? suggested : found
+  return { ...book, title: tidy(book.title, title), authors: book.authors.map(name => tidy(name, author)) }
+}
+
 // Enough for the five showing and a few replacements without a slow search for every book the first pass missed.
 const enoughCandidates = 10
 
@@ -89,7 +95,7 @@ export function createServices(account: string, userId: string | undefined, blan
       books.forEach(({ weights, benefits, rationale, genres, reason }, index) => {
         const book = found[index]
         if (book?.external_id && !candidates.has(book.external_id))
-          candidates.set(book.external_id, { workId: book.external_id, book, genres, reason, classification: { weights, benefits, rationale, model } })
+          candidates.set(book.external_id, { workId: book.external_id, book: tidyNames(book, books[index]), genres, reason, classification: { weights, benefits, rationale, model } })
       })
       // A work that's already classified keeps its classification.
       const saved = await (await store).save(Object.fromEntries([...candidates].map(([id, candidate]) => [id, candidate.classification])))

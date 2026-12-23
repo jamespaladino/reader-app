@@ -5,6 +5,7 @@ import { answersTarget, averageWeights, nutritionRows, readingTarget, toHundred 
 import { applyAction, describeResults, needsMore, newPool, rank, refill, settle, undoDecline } from '../src/suggestions/pool.ts'
 import { questions } from '../src/suggestions/questions.ts'
 import { readerSummary } from '../src/suggestions/reader.ts'
+import { tidyNames } from '../src/suggestions/services.ts'
 import { blankSaved, type Candidate, type Classification, type Saved, type Weights } from '../src/suggestions/types.ts'
 
 const mix = (Artist: number, Warrior: number, Philosopher: number): Weights => ({ Artist, Warrior, Philosopher })
@@ -183,5 +184,14 @@ describe('the reader summary', () => {
     expect(summary.toRead).toHaveLength(30)
     expect(summary.avoid).toContain('Reading now')
     expect(JSON.stringify(summary)).not.toContain('e1"')
+  })
+})
+
+describe('names from Open Library', () => {
+  it('takes the suggestion’s capitals and accents, but never different words', () => {
+    const suggested = { title: 'Wind, Sand and Stars', author: 'Antoine de Saint-Exupéry' }
+    expect(tidyNames({ ...blankBook, title: 'wind, sand and stars', authors: ['antoine de saint exupery', 'Lewis Galantière'] }, suggested))
+      .toMatchObject({ title: 'Wind, Sand and Stars', authors: ['Antoine de Saint-Exupéry', 'Lewis Galantière'] })
+    expect(tidyNames({ ...blankBook, title: 'Terre des hommes', authors: [] }, suggested).title).toBe('Terre des hommes')
   })
 })
