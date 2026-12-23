@@ -9,13 +9,14 @@ import { Spinner } from '@/components/ui/spinner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
+import { setSize } from '@/suggestions/pool'
 import { questions } from '@/suggestions/questions'
-import { setNames, type NutritionRow, type Candidate, type Declined, type SetId, type SetView, type SuggestionsModel } from '@/suggestions/types'
+import { setNames, type NutritionRow, type Candidate, type SetId, type SetView, type SuggestionsModel } from '@/suggestions/types'
 import { ArchetypeWeightRows } from './archetype-weights'
 import { BlankState, Cover, ListCard, Modal, Page, PageLoader } from './common'
 import { SuggestionsDiagnostics } from './suggestions-diagnostics'
 import { SuggestionsUsage } from './suggestions-usage'
-import { Benefits, DeclinedBook, greyscale, Mix, ReadDialog, runAction, SuggestedBook, type ButtonAction } from './suggested-book'
+import { Benefits, GoneBook, greyscale, Mix, ReadDialog, runAction, SuggestedBook, type ButtonAction } from './suggested-book'
 
 const about = 'Books feed three capacities: the Artist feels and expresses, the Warrior acts, and the Philosopher understands.'
 
@@ -34,10 +35,8 @@ const count = (n: number) => n + (n === 1 ? ' book' : ' books')
 
 export function SuggestionsPage({ model, tab = 'suggestions' }: { model: SuggestionsModel; tab?: 'suggestions' | 'insights' | 'diagnostics' | 'usage' }) {
   // The book whose Read dialog is open, and the place it was opened from.
-  const [asking, setAsking] = useState<{ set: SetId; index: number; candidate: Candidate }>()
+  const [asking, setAsking] = useState<{ set: SetId; index: number; candidate: Candidate; moved: boolean }>()
   const askedAt = useRef<number>(undefined)
-  // The book turned down last, until there's a reason or anything else is done.
-  const [gone, setGone] = useState<Gone>()
   // Search for books or Back has been pressed, so focus follows the section that arrives.
   const swapped = useRef(false)
   const showing = model.asking ? 'questions' : model.set ? 'set' : undefined
@@ -94,14 +93,10 @@ export function SuggestionsPage({ model, tab = 'suggestions' }: { model: Suggest
           <Classify model={model} />
           {model.asking && <Questions model={model} swap={() => { swapped.current = true }} />}
           {set && <SuggestionSet set={set} more={model.more}
-            back={model.back && (() => { swapped.current = true; setGone(undefined); model.back?.() })}
+            back={model.back && (() => { swapped.current = true; model.back?.() })}
             stuck={!!model.error || !!model.unavailable}
-            gone={gone?.set === set.id ? gone : undefined} forget={() => setGone(undefined)}
-            press={async (index, candidate, action) => {
-              const declined = await runAction(model.act, set.id, candidate, action)
-              setGone(declined && { set: set.id, index, title: candidate.book.title, declined })
-            }}
-            read={(index, candidate) => { askedAt.current = index; setAsking({ set: set.id, index, candidate }) }} />}
+            press={(candidate, action, moved) => void runAction(model.act, set.id, candidate, action, { moved })}
+            read={(index, candidate, moved) => { askedAt.current = index; setAsking({ set: set.id, index, candidate, moved }) }} />}
           {/* With nothing else to show, say why rather than leave the tab blank. */}
           {!model.asking && !set && !model.classifying && !model.unclassified && (model.rows.length
             ? <p className="text-sm text-muted-foreground">No saved suggestions yet.</p>
@@ -118,16 +113,13 @@ export function SuggestionsPage({ model, tab = 'suggestions' }: { model: Suggest
         </TabsContent></>}
       </Tabs>
     </div>
-    {asking && <ReadDialog title={asking.candidate.book.title} close={() => setAsking(undefined)}
-      save={reading => void runAction(model.act, asking.set, asking.candidate, 'read', reading)} />}
+    {asking && <ReadDialog title={asking.candidate.book.title} moved={asking.moved} close={() => setAsking(undefined)}
+      save={reading => void runAction(model.act, asking.set, asking.candidate, 'read', { reading, moved: asking.moved })} />}
   </Page>
 }
 
-type Gone = { set: SetId; index: number; title: string; declined: Declined }
-
-// The book's first button if there is one, else the place itself. Also the place itself above the reasons for turning a
-// book down, so another Enter doesn't pick one.
-const focusPlace = (place: HTMLElement) => ((!place.querySelector('[data-gone]') && place.querySelector<HTMLElement>('[aria-haspopup="menu"]')) || place).focus({ preventScroll: true })
+// The place itself, never a button in it: a held Enter would press that too.
+const focusPlace = (place: HTMLElement | null | undefined) => place?.focus({ preventScroll: true })
 
 // One of the places in the list. It stays while books come and go, so keyboard focus has somewhere to stay. When the
 // focused control goes, such as the whole book while another is found, focus stays in the place.
@@ -140,7 +132,7 @@ function Place({ index, content, children }: { index: number; content: string; c
     // After a closing menu has finished handing focus back.
     const timer = setTimeout(() => {
       const place = ref.current
-      if (place && held.current && (document.activeElement === document.body || document.activeElement === place)) focusPlace(place)
+      if (place && held.current && document.activeElement === document.body) focusPlace(place)
     })
     return () => clearTimeout(timer)
   }, [content])
@@ -286,37 +278,40 @@ function Finding({ label, className }: { label: string; className?: string }) {
   </div>
 }
 
-function SuggestionSet({ set, stuck, gone, forget, back, more, press, read }: {
-  set: SetView; stuck: boolean; gone?: Gone; forget: () => void; back?: () => void; more?: () => void
-  press: (index: number, candidate: Candidate, action: ButtonAction) => void; read: (index: number, candidate: Candidate) => void
+function SuggestionSet({ set, stuck, back, more, press, read }: {
+  set: SetView; stuck: boolean; back?: () => void; more?: () => void
+  // `moved`: it's already in the library, so its status changes.
+  press: (candidate: Candidate, action: ButtonAction, moved: boolean) => void; read: (index: number, candidate: Candidate, moved: boolean) => void
 }) {
   const starting = set.finding && set.books.every(book => !book)
-  const missing = set.books.filter(book => !book).length
   const firstMissing = set.books.indexOf(null)
   const list = useRef<HTMLElement>(null)
   const places = set.books.length
   // How many places there were when more were asked for. Focus goes to the first new one, which takes the button's spot.
   const asked = useRef<number>(undefined)
-  const focusAt = (index: number) => list.current?.querySelector<HTMLElement>(`[data-place="${index}"]`)?.focus({ preventScroll: true })
+  const last = useRef(places)
+  const focusAt = (index: number) => focusPlace(list.current?.querySelector<HTMLElement>(`[data-place="${index}"]`))
   useEffect(() => {
     if (asked.current !== undefined && places > asked.current) focusAt(asked.current)
+    // The focused place went, because nothing was found for it.
+    else if (places < last.current && document.activeElement === document.body) focusAt(places - 1)
+    last.current = places
     asked.current = undefined
   }, [places])
 
   return <section ref={list} {...section(setNames[set.id])} className={cn(sectionStyle, 'grid min-w-0 grid-cols-1')}>
     {back && <Button variant="ghost" className="-ml-2.5 mb-3 justify-self-start" onClick={back}><ChevronLeft />Back</Button>}
-    {set.books.map((item, index) => <Place key={index} index={index} content={[item?.candidate.workId, item?.status, gone?.index === index && gone.title].join()}>
-      {gone?.index === index && <div data-gone><DeclinedBook title={gone.title} declined={gone.declined} close={forget} /></div>}
+    {set.books.map((item, index) => <Place key={index} index={index} content={[item?.candidate.workId, item?.status, set.gone[index]?.title].join()}>
+      {set.gone[index] && <GoneBook {...set.gone[index]} />}
       {item ? <SuggestedBook candidate={item.candidate} status={item.status} canDecline={item.canDecline}
-          press={action => press(index, item.candidate, action)} read={() => read(index, item.candidate)} />
+          press={action => press(item.candidate, action, !!item.status)} read={() => read(index, item.candidate, !!item.status)} />
         : index !== firstMissing ? null
         : starting ? <Finding label="Finding books…" className="border-t py-6" />
-        : set.finding ? <Finding label={missing > 1 ? 'Finding more books…' : 'Finding another book…'} className="border-t py-6" />
-        : stuck && <p className="border-t py-6 text-sm text-muted-foreground">{missing > 1 ? 'No more books yet.' : 'No replacement yet.'}</p>}
+        : set.finding ? <Finding label={firstMissing >= setSize ? 'Finding more books…' : 'Finding another book…'} className="border-t py-6" />
+        : stuck && <p className="border-t py-6 text-sm text-muted-foreground">No replacement yet.</p>}
     </Place>)}
     {more && !starting && <div className="border-t pt-6">
       <Button className="w-full md:w-auto" disabled={set.finding} onClick={() => {
-        forget()
         if (firstMissing >= 0) focusAt(firstMissing)
         else asked.current = places
         more()

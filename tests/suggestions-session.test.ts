@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { blankBook, blankReading, type Entry, type Metadata } from '../src/library.ts'
-import { currentPool } from '../src/suggestions/pool.ts'
+import { currentPool, newPool } from '../src/suggestions/pool.ts'
 import { createServices, matchKey, type Services } from '../src/suggestions/services.ts'
 import { createSession } from '../src/suggestions/session.ts'
 import { blankSaved, type Candidate, type Saved } from '../src/suggestions/types.ts'
@@ -220,15 +220,76 @@ describe('a session', () => {
     expect(storage.saved.pools.reading!.shown).not.toContain('OL99W')
   })
 
+  it('records a reason, and offers nothing more for that book', async () => {
+    const { session, storage } = setup()
+    await session.find('reading', 'set')
+    const id = storage.saved.pools.reading!.shown[1]!
+    await session.act('reading', id, 'no')
+    expect(session.get().gone).toMatchObject([{ index: 1, candidate: { workId: id } }])
+    session.because('reading', id, 'author')
+    expect(storage.saved.feedback).toMatchObject([{ workId: id, why: 'author' }])
+    expect(session.get().gone).toEqual([])
+    session.undo('reading', id)
+    expect(declined(storage.saved)).toEqual([id])
+  })
+
+  it('undoes in any order without losing books that were left alone or are being added', async () => {
+    const { session, storage } = setup(undefined, { addBook: () => new Promise(() => {}) })
+    await session.find('reading', 'set')
+    const shown = () => storage.saved.pools.reading!.shown
+    const before = [...shown()]
+    await session.act('reading', before[4]!, 'no')
+    await session.act('reading', before[2]!, 'no')
+    const replacement = shown()[2]!
+    void session.act('reading', replacement, 'want')
+    session.undo('reading', before[2]!)
+    session.undo('reading', before[4]!)
+    expect(shown()).toEqual([before[0], before[1], before[2], replacement, before[3], before[4]])
+  })
+
+  it('leaves a request to the tab that’s making it', async () => {
+    const alone = vi.fn(async () => {})
+    const { session, storage } = setup(undefined, { alone })
+    storage.saved = { ...blankSaved, showing: 'reading', pools: { reading: newPool({ Artist: 30, Warrior: 40, Philosopher: 30 }, range(1, 3)) } }
+    session.changed()
+    for (let count = 0; count < 5; count++) { session.topUp(); await settled(session) }
+    expect(alone).toHaveBeenCalledTimes(1)
+    session.changed()
+    session.topUp(); await settled(session)
+    expect(alone).toHaveBeenCalledTimes(2)
+  })
+
+  it('doesn’t keep places it couldn’t fill, so reopening the page asks for nothing', async () => {
+    const { session, storage, services } = setup(undefined, { suggest: vi.fn(async () => range(1, 7)) })
+    session.show('reading'); await settled(session)
+    session.more()
+    session.topUp(); await settled(session)
+    expect(storage.saved.pools.reading!.shown).toHaveLength(7)
+    expect(session.get().failure).toBeDefined()
+    const again = createSession(services)
+    again.topUp(); await settled(again)
+    expect(services.suggest).toHaveBeenCalledTimes(2)
+    // Try again asks for five more.
+    vi.mocked(services.suggest).mockResolvedValue(range(20, 15))
+    session.retry(); session.topUp(); await settled(session)
+    expect(storage.saved.pools.reading!.shown).toHaveLength(12)
+  })
+
+  it('knows the classification of a book as soon as it’s added', async () => {
+    const { session, storage } = setup()
+    await session.find('reading', 'set')
+    const id = storage.saved.pools.reading!.shown[0]!
+    void session.act('reading', id, 'read')
+    expect(session.get().classifications[id]).toBeDefined()
+  })
+
   it('undoes Not for me after the page has been left and opened again', async () => {
     const { session, storage } = setup()
     await session.find('reading', 'set')
     const id = storage.saved.pools.reading!.shown[1]!
-    const gone = await session.act('reading', id, 'no')
+    await session.act('reading', id, 'no')
     session.open()
-    gone!.because('author')
-    expect(storage.saved.feedback).toMatchObject([{ workId: id, why: 'author' }])
-    gone!.undo()
+    session.undo('reading', id)
     expect(session.get().saved.pools.reading!.shown[1]).toBe(id)
     expect(declined(storage.saved)).toEqual([])
   })
@@ -256,7 +317,7 @@ describe('a session', () => {
     await session.find('reading', 'set')
     const pool = storage.saved.pools.reading!
     expect(vi.mocked(services.suggest).mock.lastCall![0]).toEqual(pool.made!.sent)
-    expect(pool.made!.took!.ms).toBeGreaterThanOrEqual(pool.made!.took!.aiMs)
+    expect(pool.made!.took).toEqual({ ms: 0, aiMs: 0 })
     expect(pool.made!.sent.target).toEqual(pool.target)
     expect(session.diagnose()!.made).toEqual(pool.made)
     expect(pool.made!.kept).toBeUndefined()

@@ -2,10 +2,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { duplicate, type Entry } from '../library'
 import { nutritionRows } from './nutrition'
-import { currentPool, needsMore, setSize } from './pool'
+import { currentPool, setSize } from './pool'
 import type { Services } from './services'
 import { createSession, workIdOf } from './session'
-import type { SetId, SetView, SuggestionsModel } from './types'
+import type { Gone, SetId, SetView, SuggestionsModel } from './types'
 
 const sessions = new WeakMap<Services, ReturnType<typeof createSession>>()
 function sessionFor(services: Services) {
@@ -17,7 +17,7 @@ function sessionFor(services: Services) {
 // `start` begins a request as the page opens, so the preview can show it in progress.
 export function useSuggestions(entries: Entry[], services: Services, start?: 'classify' | 'suggest'): SuggestionsModel {
   const session = sessionFor(services)
-  const { saved, classifications, classifying, finding, failure, adding } = useSyncExternalStore(session.subscribe, session.get)
+  const { saved, classifications, classifying, finding, failure, adding, gone } = useSyncExternalStore(session.subscribe, session.get)
   const [loading, setLoading] = useState(true)
   const [unavailable, setUnavailable] = useState<string>()
   const [ready, setReady] = useState(false)
@@ -36,7 +36,7 @@ export function useSuggestions(entries: Entry[], services: Services, start?: 'cl
       setUnavailable(unavailable)
       setReady(true)
     })
-    const stop = services.onChange(() => session.update(current => current))
+    const stop = services.onChange(session.changed)
     return () => { open = false; stop() }
   }, [services, session])
 
@@ -62,9 +62,7 @@ export function useSuggestions(entries: Entry[], services: Services, start?: 'cl
   useEffect(() => {
     if (loading) return
     session.update(current => current)
-    if (!ready || unavailable || failure) return
-    const id = session.get().saved.showing
-    if (id && !finding[id] && needsMore(currentPool(session.get().saved, id))) void session.find(id, 'more')
+    if (ready && !unavailable) session.topUp()
   }, [entries, saved, loading, ready, unavailable, failure, finding, session])
 
   const started = useRef(false)
@@ -84,7 +82,10 @@ export function useSuggestions(entries: Entry[], services: Services, start?: 'cl
   function view(id: SetId): SetView {
     const shown = starting || !pool ? Array<null>(setSize).fill(null)
       : pool.shown.map(workId => pool.candidates.find(candidate => candidate.workId === workId) ?? null)
+    const mine = gone.filter(item => item.set === id && item.poolId === pool?.id)
     return { id, finding: !!finding[id],
+      gone: Object.fromEntries(mine.map(({ index, candidate: { workId, book } }) =>
+        [index, { title: book.title, undo: () => session.undo(id, workId), because: why => session.because(id, workId, why) } satisfies Gone])),
       books: shown.map(candidate => {
         if (!candidate) return null
         const added = adding.find(item => item.candidate.workId === candidate.workId)
@@ -104,7 +105,7 @@ export function useSuggestions(entries: Entry[], services: Services, start?: 'cl
     answer: (question, answer) => session.update(current => ({ ...current, answers: { ...current.answers, [question]: answer || undefined } })),
     search: session.search,
     more: unavailable ? undefined : session.more,
-    back: unavailable ? undefined : () => session.update(current => ({ ...current, showing: undefined })),
+    back: unavailable ? undefined : session.back,
     error: failure?.message,
     retry: session.retry,
     classify: () => void session.classify(),

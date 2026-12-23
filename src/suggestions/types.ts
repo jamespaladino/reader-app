@@ -25,8 +25,8 @@ export type Feedback = {
 }
 export const whys = { author: 'Not this author', subject: 'Not this subject', later: 'Not right now', known: 'Already know it' }
 export type Why = keyof typeof whys
-// What can follow turning a book down.
-export type Declined = { undo(): void; because(why: Why): void }
+// A book that was turned down, shown above its replacement until there's a reason or an undo.
+export type Gone = { title: string; undo(): void; because(why: Why): void }
 
 export type Answers = Partial<Record<QuestionId, string>>
 export type QuestionId = 'develop' | 'lacking' | 'energy' | 'experience' | 'type'
@@ -81,6 +81,8 @@ export type SetView = {
   id: SetId
   // `status` is the book's in the library. `canDecline` is false once it's been added from here or read.
   books: ({ candidate: Candidate; status?: Status; canDecline: boolean } | null)[]
+  // By place.
+  gone: Record<number, Gone>
   finding: boolean
 }
 
@@ -126,7 +128,6 @@ export type SuggestionsModel = {
   diagnose(): Diagnosis | undefined
   // What requests have cost so far.
   usage(): Promise<UsageSummary>
-  // Replaces the book at once. Resolves when it's in the library, or, for Not for me, with what can follow. Rejects
-  // when it couldn't be added, with the book back in its place.
-  act(set: SetId, workId: string, action: Action, reading?: Pick<Reading, 'rating' | 'finished_at' | 'finished_year'>): Promise<Declined | undefined>
+  // Resolves when it's done. Rejects when the book couldn't be added, with its status as it was.
+  act(set: SetId, workId: string, action: Action, reading?: Pick<Reading, 'rating' | 'finished_at' | 'finished_year'>): Promise<void>
 }

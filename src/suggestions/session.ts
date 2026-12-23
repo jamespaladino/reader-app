@@ -3,11 +3,11 @@
 import { blankReading, changeStatus, duplicate, localToday, type Entry, type Status } from '../library'
 import { batchSize } from '../open-library'
 import { answersMix, answersTarget, readingTarget, recentShare } from './nutrition'
-import { addPlaces, clearPlace, currentPool, diagnose, giveReason, keepGoing, needsMore, newPool, recordFeedback, refill, settle, undoDecline } from './pool'
+import { addPlaces, clearPlace, currentPool, diagnose, dropEmptyPlaces, giveReason, keepGoing, needsMore, newPool, recordFeedback, refill, settle, undoDecline, type Placed } from './pool'
 import { readerSummary } from './reader'
 import { classifyBatch } from './requests'
 import { linkedWorkId, matchKey, type Services } from './services'
-import type { Answers, Candidate, Classification, Saved, SetId, SuggestionsModel } from './types'
+import type { Answers, Candidate, Classification, Saved, SetId, SuggestionsModel, Why } from './types'
 
 export type SessionState = {
   saved: Saved
@@ -17,6 +17,8 @@ export type SessionState = {
   finding: Partial<Record<SetId, 'set' | 'more'>>
   // Books put in the library from here. `done` ones go once the library has them. Kept in memory only.
   adding: { candidate: Candidate; status: Status; done: boolean }[]
+  // Books turned down, whose places still offer a reason and an undo.
+  gone: Placed[]
   // AI requests finished since the app opened, whether or not they worked.
   requests: number
   failure?: { message: string; retry?: () => void }
@@ -27,9 +29,11 @@ export const message = (error: unknown) => error instanceof Error ? error.messag
 export function workIdOf({ book }: Entry, saved: Saved) { return linkedWorkId(book) ?? saved.matches[matchKey(book)] }
 
 export function createSession(services: Services) {
-  let state: SessionState = { saved: services.load(), classifications: {}, finding: {}, adding: [], requests: 0 }
+  let state: SessionState = { saved: services.load(), classifications: {}, finding: {}, adding: [], gone: [], requests: 0 }
   let entries: Entry[] = []
   const listeners = new Set<() => void>()
+  // Sets another tab is already finding books for. Left to it until it saves something.
+  const elsewhere = new Set<SetId>()
   const set = (change: Partial<SessionState>) => { state = { ...state, ...change }; listeners.forEach(listener => listener()) }
 
   const workId = (entry: Entry) => workIdOf(entry, state.saved)
@@ -97,6 +101,12 @@ export function createSession(services: Services) {
     }
   }
 
+  // Asks for more once the set on the page runs out.
+  function topUp() {
+    const id = state.saved.showing
+    if (id && !state.failure && !state.finding[id] && !elsewhere.has(id) && needsMore(currentPool(state.saved, id))) void find(id, 'more')
+  }
+
   async function find(id: SetId, kind: 'set' | 'more') {
     if (state.finding[id]) return
     // Stays false when another tab is already doing it.
@@ -112,10 +122,8 @@ export function createSession(services: Services) {
         const answers = id === 'answers' ? kind === 'set' ? before.answers : before.pools.answers?.answers ?? {} : undefined
         const { target, ...steps } = targetFor(answers)
         const sent = readerSummary(entries, before, target, answers)
-        const began = Date.now()
-        let aiMs = 0
-        const candidates: Candidate[] = await counted(services.suggest(sent, ms => { aiMs = ms }))
-        const took = { ms: Date.now() - began, aiMs }
+        let took = { ms: 0, aiMs: 0 }
+        const candidates: Candidate[] = await counted(services.suggest(sent, (aiMs, restMs) => { took = { ms: aiMs + restMs, aiMs } }))
         update(current => {
           const pool = current.pools[id]
           return { ...current, pools: { ...current.pools,
@@ -127,12 +135,14 @@ export function createSession(services: Services) {
     } catch (error) {
       // A set that's short asks for more by itself once the error clears. Otherwise trying again searches with the
       // answers as they are by then, which may have changed since.
+      if (kind === 'more') update(current => dropEmptyPlaces(current, id, state.gone.filter(item => item.set === id).map(item => item.index)))
       const pool = currentPool(state.saved, id)
       const wanted = kind === 'set' || (!pool && state.saved.showing === id)
-      set({ failure: { message: message(error), retry: wanted && !needsMore(pool) ? search : undefined } })
+      set({ failure: { message: message(error), retry: needsMore(pool) ? undefined : wanted ? search : more } })
     } finally {
       set({ finding: { ...state.finding, [id]: undefined } })
     }
+    if (!ran) elsewhere.add(id)
     // Different answers were submitted in the meantime.
     if (ran && !state.failure && state.saved.showing === id && !currentPool(state.saved, id)) void find(id, 'set')
   }
@@ -142,6 +152,7 @@ export function createSession(services: Services) {
 
   // Shows a kind of set, and finds one only if there isn't one already.
   function show(id: SetId) {
+    elsewhere.delete(id)
     set({ failure: undefined })
     update(current => ({ ...current, showing: id }))
     if (!currentPool(state.saved, id)) void find(id, 'set')
@@ -152,6 +163,7 @@ export function createSession(services: Services) {
     const id = state.saved.showing
     const pool = id && currentPool(state.saved, id)
     if (!pool || state.finding[id]) return
+    elsewhere.delete(id)
     set({ failure: undefined })
     if (!pool.shown.includes(null)) update(current => addPlaces(current, id))
   }
@@ -165,10 +177,12 @@ export function createSession(services: Services) {
     if (!pool || !candidate || index < 0) throw new Error('This suggestion has already been replaced.')
     if (state.adding.some(item => !item.done && item.candidate.workId === workId)) throw new Error('It’s still being added. Try again in a moment.')
     if (action === 'no') {
+      set({ gone: [...state.gone.filter(item => item.poolId === pool.id && item.index !== index), { set: id, poolId: pool.id, index, candidate }] })
       update(current => recordFeedback(clearPlace(current, id, workId), id, candidate, 'no'))
-      const placed = { set: id, poolId: pool.id, index, candidate }
-      return { undo: () => update(current => undoDecline(current, placed)), because: why => update(current => giveReason(current, placed, why)) }
+      return
     }
+    // So a book added as Read is never briefly unclassified.
+    learn({ [workId]: candidate.classification })
     const status = action === 'read' ? 'finished' : action
     const others = () => state.adding.filter(item => item.candidate.workId !== workId)
     const before = state.adding.filter(item => item.candidate.workId === workId)
@@ -183,6 +197,29 @@ export function createSession(services: Services) {
     update(current => recordFeedback(keepGoing(current, id), id, candidate, action, extra?.rating))
   }
 
+  const goneFrom = (set: SetId, workId: string) => state.gone.find(item => item.set === set && item.candidate.workId === workId)
+  function because(id: SetId, workId: string, why: Why) {
+    const placed = goneFrom(id, workId)
+    if (!placed) return
+    set({ gone: state.gone.filter(item => item !== placed) })
+    update(current => giveReason(current, placed, why))
+  }
+  function undo(id: SetId, workId: string) {
+    const placed = goneFrom(id, workId)
+    if (!placed) return
+    const places = () => state.saved.pools[id]?.shown.length ?? 0
+    const before = places()
+    update(current => undoDecline(current, placed, state.adding.map(item => item.candidate)))
+    // When its replacement stayed, the places after it have moved down one.
+    const moved = places() - before
+    set({ gone: state.gone.filter(item => item !== placed).map(item => item.set === id && item.index >= placed.index ? { ...item, index: item.index + moved } : item) })
+  }
+
+  function back() {
+    set({ gone: [] })
+    update(current => ({ ...current, showing: undefined }))
+  }
+
   return {
     diagnose: (onPage?: SetId) => diagnose(state.saved, taste(), onPage),
     get: () => state,
@@ -193,6 +230,8 @@ export function createSession(services: Services) {
     open() { if (!state.classifying) set({ classifications: {} }); update(current => current) },
     fail(error: unknown, retry: () => void) { set({ failure: { message: message(error), retry } }) },
     retry() { const failure = state.failure; set({ failure: undefined }); failure?.retry?.() },
-    update, learn, targetFor, classify, find, show, search, more, act,
+    // Another tab saved.
+    changed() { elsewhere.clear(); update(current => current) },
+    update, learn, targetFor, classify, find, topUp, show, search, more, back, act, because, undo,
   }
 }

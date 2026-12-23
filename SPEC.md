@@ -63,7 +63,7 @@ never in a published build. Errors show above the tabs.
 - **diagnostics:** the Diagnostics tab, about the set on the page or the latest one. The target's
   steps: recent or lifetime reading, reading target, answers, final target, and what the shown books add
   up to. What the AI was last sent, whether that was only to get more candidates, and
-  how long it took: the AI's part and finding the books on Open Library. Then every candidate that could still be suggested, in ranked order,
+  how long it took: the AI's part, and finding and saving the books. Then every candidate that could still be suggested, in ranked order,
   with the shown ones marked: its weights, primary nutrient, benefits, genres, rationale and
   reason, how far it is from the target, and its taste score with what earned it. Before a search,
   it says to search.
@@ -81,7 +81,8 @@ never in a published build. Errors show above the tabs.
   Going back and searching the other way shows that set again without a new request, so the
   two can be compared.
 - **Search for books** is also at the end of the list, always. It adds five more below, from
-  candidates already found when there are enough, else with a new request.
+  candidates already found when there are enough, else with a new request. If too few are
+  found, it says so and keeps the ones it has.
 - **replacing:** one book's place says it's finding another. The others stay put.
 - **error:** what went wrong, and **Try again**. Everything already loaded stays.
 - **unavailable:** no AI server, or this device needs the access code. Says what to do.
@@ -95,7 +96,7 @@ book you've read where that helps. Its weights aren't shown. Two buttons:
 | Button | What happens |
 | --- | --- |
 | Add to library | A menu of To Read, Reading and Read. To Read and Reading add it there and count as interest. Read first asks for a rating and a year or date, both optional. The book stays in the list, and the button then shows its status and can change it |
-| Not for me | Replaced straight away and never suggested again. Above the replacement, it asks why and offers Undo, until you answer or do something else. It goes once the book has been added |
+| Not for me | Replaced straight away and never suggested again. Above the replacement, it asks why and offers Undo, until you answer or go Back. Nothing else on the page moves. It goes once the book has been added |
 
 The reasons are optional:
 

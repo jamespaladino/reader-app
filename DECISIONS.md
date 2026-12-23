@@ -3,6 +3,8 @@
 One line per decision, newest first: the date, what was decided and why. Include
 reverts and anything that was rejected, since git records what changed but not why.
 
+- 2026-12-22: Setting a status never moves the page. The Why row stays until it's answered, and a
+  book added as Read brings its classification with it, so Classify doesn't flash up.
 - 2026-12-22: Not interested became Not for me, with four optional reasons, so a book turned down for
   its author no longer counts against its subject. They sit in the list, not in a message that times out.
 - 2026-12-22: Added books stay in the list with their status, replacing the swap James first asked

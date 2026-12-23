@@ -124,6 +124,16 @@ export function addPlaces(saved: Saved, set: SetId): Saved {
   return pool ? { ...saved, pools: { ...saved.pools, [set]: { ...pool, shown: [...pool.shown, ...Array<null>(setSize).fill(null)] } } } : saved
 }
 
+// Takes away places at the end that couldn't be filled, so reopening the page doesn't pay to try again. `keep` are places
+// with something else in them.
+export function dropEmptyPlaces(saved: Saved, set: SetId, keep: number[]): Saved {
+  const pool = saved.pools[set]
+  if (!pool) return saved
+  let length = pool.shown.length
+  while (length > setSize && pool.shown[length - 1] === null && !keep.includes(length - 1)) length--
+  return length === pool.shown.length ? saved : { ...saved, pools: { ...saved.pools, [set]: { ...pool, shown: pool.shown.slice(0, length) } } }
+}
+
 // The set there is for a kind, if any. One made from other answers doesn't count.
 export function currentPool(saved: Saved, id: SetId) {
   const pool = saved.pools[id]
@@ -162,12 +172,13 @@ export function recordFeedback(saved: Saved, set: SetId, { workId, book, genres,
 
 export type Placed = { set: SetId; poolId: string; index: number; candidate: Candidate }
 
-// Returns a book to its place, and its replacement to the pool. A replacement that's been added to the library stays, after it.
-export function putBack(saved: Saved, { set, poolId, index, candidate }: Placed): Saved {
+// Returns a book to its place, and its replacement to the pool. A replacement that's been added to the library, or is
+// `adding` now, stays after it.
+export function putBack(saved: Saved, { set, poolId, index, candidate }: Placed, adding: Candidate[] = []): Saved {
   const pool = saved.pools[set]
   // Another tab may have shown it again already.
   if (pool?.id !== poolId || pool.shown.includes(candidate.workId)) return saved
-  const added = saved.feedback.some(item => item.workId === pool.shown[index])
+  const added = [...saved.feedback, ...adding].some(item => item.workId === pool.shown[index])
   return { ...saved, pools: { ...saved.pools, [set]: { ...pool,
     shown: [...pool.shown.slice(0, index), candidate.workId, ...pool.shown.slice(added ? index : index + 1)],
     candidates: pool.candidates.some(item => item.workId === candidate.workId) ? pool.candidates : [...pool.candidates, candidate],
@@ -185,9 +196,9 @@ export function giveReason(saved: Saved, { set, poolId, candidate }: Placed, why
 }
 
 // Takes back a Not for me.
-export function undoDecline(saved: Saved, placed: Placed): Saved {
+export function undoDecline(saved: Saved, placed: Placed, adding?: Candidate[]): Saved {
   const feedback = saved.feedback.filter(item => !(item.workId === placed.candidate.workId && item.action === 'no'))
   const pool = saved.pools[placed.set]
   const pools = pool?.id === placed.poolId ? { ...saved.pools, [placed.set]: { ...pool, declines: Math.max(0, pool.declines - 1) } } : saved.pools
-  return putBack({ ...saved, feedback, pools }, placed)
+  return putBack({ ...saved, feedback, pools }, placed, adding)
 }

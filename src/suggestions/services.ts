@@ -23,8 +23,8 @@ export type Services = {
   // Looks up up to one batch of books on Open Library: a work ID, or null when nothing matched, by matchKey.
   match(books: Metadata[]): Promise<Record<string, string | null>>
   // Candidates that exist on Open Library.
-  // `timed` hears how long the AI took, before they're looked up.
-  suggest(request: SuggestRequest, timed?: (aiMs: number) => void): Promise<Candidate[]>
+  // `timed` hears how long the AI took, and then finding the books and saving them.
+  suggest(request: SuggestRequest, timed?: (aiMs: number, restMs: number) => void): Promise<Candidate[]>
   addBook(book: Metadata, reading: Reading): Promise<void>
   // What requests have cost.
   usage(): Promise<UsageSummary>
@@ -84,13 +84,16 @@ export function createServices(account: string, userId: string | undefined, blan
   // Made-up answers never go in the shared table, even if the server changed mode after the page opened.
   const keep = (model: string, items: Record<string, Classification>) => createClassificationStore(userId, model === 'mock').save(items)
   // Answers that have been paid for but not used yet, so trying again after a later step fails doesn't pay twice.
-  const unused = new Map<string, unknown>()
-  async function ask<Response, Result>(path: string, request: unknown, use: (response: Response) => Promise<Result>, run?: string) {
+  const unused = new Map<string, { response: unknown; aiMs: number }>()
+  async function ask<Response, Result>(path: string, request: unknown, use: (response: Response) => Promise<Result>, run?: string, timed?: (aiMs: number, restMs: number) => void) {
     const id = path + JSON.stringify(request)
-    const response = unused.get(id) as Response | undefined ?? await postCompanion<Response>(path, request, run)
-    unused.set(id, response)
-    const result = await use(response)
+    const began = Date.now()
+    const { response, aiMs } = unused.get(id) ?? { response: await postCompanion<Response>(path, request, run), aiMs: Date.now() - began }
+    unused.set(id, { response, aiMs })
+    const answered = Date.now()
+    const result = await use(response as Response)
     unused.delete(id)
+    timed?.(aiMs, Date.now() - answered)
     return result
   }
   return {
@@ -137,8 +140,7 @@ export function createServices(account: string, userId: string | undefined, blan
       const found = await findBooks(books)
       return Object.fromEntries(books.map((book, index) => [matchKey(book), found[index]?.external_id ?? null]))
     },
-    suggest(request, timed) { const began = Date.now(); return ask('/suggest', request, async ({ model, books }: SuggestResponse) => {
-      timed?.(Date.now() - began)
+    suggest: (request, timed) => ask('/suggest', request, async ({ model, books }: SuggestResponse) => {
       const found = await findBooks(books.map(item => ({ ...blank, title: item.title, authors: [item.author] })), enoughCandidates)
       const candidates = new Map<string, Candidate>()
       books.forEach(({ weights, benefits, rationale, genres, reason }, index) => {
@@ -149,7 +151,7 @@ export function createServices(account: string, userId: string | undefined, blan
       // A work that's already classified keeps its classification.
       const saved = await keep(model, Object.fromEntries([...candidates].map(([id, candidate]) => [id, candidate.classification])))
       return [...candidates.values()].map(candidate => ({ ...candidate, classification: saved[candidate.workId] ?? candidate.classification }))
-    }) },
+    }, undefined, timed),
     addBook,
     usage: companionUsage,
   }

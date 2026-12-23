@@ -10,7 +10,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { archetypes } from '@/insights/classification'
 import { cn } from '@/lib/utils'
 import { blankReading, statuses, type Reading, type Status } from '@/library'
-import { whys, type Action, type Candidate, type Declined, type SetId, type SuggestionsModel, type Weights, type Why } from '@/suggestions/types'
+import { whys, type Action, type Candidate, type Gone, type SetId, type SuggestionsModel, type Weights, type Why } from '@/suggestions/types'
 import { Completion, errorMessage } from './book-forms'
 import { Cover, FormField, Menu, Modal } from './common'
 import { statusIcons } from './status-icons'
@@ -42,14 +42,13 @@ export type ButtonAction = Exclude<Action, 'read'>
 const listActions = { want: 'want', reading: 'reading', finished: 'read' } as const satisfies Record<Status, Action>
 
 // Runs an action and says how it went. A turned-down book has been replaced by then, and an added one shows its new status.
-export async function runAction(act: SuggestionsModel['act'], set: SetId, { workId, book }: Candidate, action: Action, reading?: ReadingDetails) {
+export async function runAction(act: SuggestionsModel['act'], set: SetId, { workId, book }: Candidate, action: Action, { reading, moved }: { reading?: ReadingDetails; moved?: boolean } = {}) {
   try {
-    const declined = await act(set, workId, action, reading)
+    await act(set, workId, action, reading)
     const list = Object.entries(listActions).find(([, added]) => added === action)?.[0] as Status | undefined
-    if (list) toast.success(book.title, { description: 'Added to ' + statuses[list] })
-    return declined
+    if (list) toast.success(book.title, { description: (moved ? 'Moved to ' : 'Added to ') + statuses[list] })
   } catch (error) {
-    toast.error(action === 'no' ? book.title : 'Couldn’t add ' + book.title, { description: errorMessage(error) })
+    toast.error(action === 'no' ? book.title : (moved ? 'Couldn’t move ' : 'Couldn’t add ') + book.title, { description: errorMessage(error) })
   }
 }
 
@@ -94,19 +93,19 @@ export function SuggestedBook({ candidate, status: current, canDecline, press, r
 
 // Where a turned-down book was, above its replacement: an optional reason, or a way back. Not a message that times out, so
 // there's no rush to answer.
-export function DeclinedBook({ title, declined, close }: { title: string; declined: Declined; close: () => void }) {
+export function GoneBook({ title, undo, because }: Gone) {
   return <div role="group" aria-label="Why not this book?" className="grid gap-3 border-t py-6">
     <p role="status" className="text-sm"><span className="font-medium">{title}</span> won’t be suggested again. Why?</p>
     <div className="flex flex-wrap items-center gap-2">
-      {(Object.keys(whys) as Why[]).map(why => <Button key={why} variant="outline" onClick={() => { declined.because(why); close() }}>{whys[why]}</Button>)}
-      <Button variant="ghost" onClick={() => { declined.undo(); close() }}>Undo</Button>
+      {(Object.keys(whys) as Why[]).map(why => <Button key={why} variant="outline" onClick={() => because(why)}>{whys[why]}</Button>)}
+      <Button variant="ghost" onClick={undo}>Undo</Button>
     </div>
   </div>
 }
 
 // The rating and when it was finished, both optional.
-export function ReadDialog({ title, close, save }: {
-  title: string; close: () => void; save: (reading: ReadingDetails) => void
+export function ReadDialog({ title, moved, close, save }: {
+  title: string; moved: boolean; close: () => void; save: (reading: ReadingDetails) => void
 }) {
   const [reading, setReading] = useState<Reading>({ ...blankReading, status: 'finished' })
 
@@ -117,7 +116,7 @@ export function ReadDialog({ title, close, save }: {
     close()
   }
 
-  return <Modal title="Add as Read" description={title} close={close}>
+  return <Modal title={moved ? 'Move to Read' : 'Add as Read'} description={title} close={close}>
     <form onSubmit={submit} className="grid gap-4 pt-2">
       <FormField label="Rating">{id => <NativeSelect id={id} className="w-full" value={reading.rating ?? ''}
         onChange={e => setReading({ ...reading, rating: Number(e.target.value) || null })}>
@@ -128,7 +127,7 @@ export function ReadDialog({ title, close, save }: {
         <FieldTitle>Finished</FieldTitle>
         <Completion reading={reading} change={patch => setReading(current => ({ ...current, ...patch }))} />
       </Field>
-      <Button type="submit" className="justify-self-end">Add to library</Button>
+      <Button type="submit" className="justify-self-end">{moved ? 'Save' : 'Add to library'}</Button>
     </form>
   </Modal>
 }

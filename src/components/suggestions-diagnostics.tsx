@@ -61,7 +61,7 @@ export function SuggestionsDiagnostics({ diagnose }: { diagnose: () => Diagnosis
           <span className="text-sm font-medium">{name}</span><Mix weights={weights} />
         </div>] : [])}
       </ListCard>
-      {made && <p className="text-sm text-muted-foreground">
+      {made?.lifetime !== undefined && <p className="text-sm text-muted-foreground">
         The reading target leans away from {made.lifetime ? 'lifetime reading, as there are too few recent books' : 'the last three years’ reading'}.
         {made.wanted && ' The final target is 40% reading target, 60% answers.'}
       </p>}
@@ -70,7 +70,7 @@ export function SuggestionsDiagnostics({ diagnose }: { diagnose: () => Diagnosis
     <Part title="Sent to the AI" note={made && (made.kept ? `Latest request, for more candidates · ${when.format(new Date(made.at))}. ` : '')
       + 'With the final target. Answers are turned into these, not sent as they are.'}>
       {sent ? <Facts facts={[
-        ...made?.took ? [['Took', `${duration(made.took.ms)}: AI ${duration(made.took.aiMs)}, finding the books on Open Library ${duration(made.took.ms - made.took.aiMs)}`] as [string, string]] : [],
+        ...made?.took ? [['Took', `${duration(made.took.ms)}: AI ${duration(made.took.aiMs)}, finding and saving the books ${duration(made.took.ms - made.took.aiMs)}`] as [string, string]] : [],
         ['Benefits wanted', list(sent.benefits)],
         ['Favourite authors', list(sent.authors)],
         ['Favourite genres', list(sent.genres)],
