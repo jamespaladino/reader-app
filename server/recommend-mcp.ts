@@ -24,7 +24,10 @@ const ask = {
   develop: choices('develop'), lacking: choices('lacking'), energy: choices('energy'), experience: choices('experience'),
   type: z.enum(['Fiction', 'Nonfiction']).optional().describe('Only when they want just one of the two.'),
   already_suggested: z.array(z.string().max(500)).max(60).optional().describe('Titles already suggested in this conversation, so they aren\'t suggested again.'),
+  new_direction: z.boolean().optional().describe('True when they picked a new direction after an earlier list, so its best matches can come back. Leave out when they only want more books.'),
 }
+// How many books already suggested can come back for a new direction, where they may be the best match.
+const repeatLimit = 2
 export const briefInput = z.object(ask)
 export const rankInput = z.object({ ...ask,
   need: z.object({ artist: z.number(), warrior: z.number(), philosopher: z.number().describe('Multiples of 5 that total 100.'), benefits: z.array(z.string()).describe('3 to 6.') })
@@ -37,7 +40,7 @@ export const rankInput = z.object({ ...ask,
 type Ask = z.infer<typeof briefInput>
 
 // Where the reader stands: the same target and summary as a search on the page.
-async function readerFor(source: LibrarySource, { prompt, type, already_suggested: suggested = [], ...chosen }: Ask, need?: Need) {
+async function readerFor(source: LibrarySource, { prompt, type, already_suggested: suggested = [], new_direction: turned = false, ...chosen }: Ask, need?: Need) {
   const { entries } = await source.load()
   const finished = entries.filter(entry => entry.status === 'finished')
   const known = await source.classifications([...new Set(finished.flatMap(entry => linkedWorkId(entry.book) ?? []))])
@@ -47,15 +50,16 @@ async function readerFor(source: LibrarySource, { prompt, type, already_suggeste
   const year = Number(localToday().slice(0, 4))
   const { target, share, lifetime } = targetFor(classified, year, answers, need)
   const summary = readerSummary(entries, blankSaved, target, answers, prompt, { need, shift: readingShift(classified, year) })
-  return { entries, classify, answers, target, share, lifetime, suggested, finished: finished.length, classified: classified.length,
-    summary: { ...summary, avoid: [...summary.avoid, ...suggested] } }
+  return { entries, classify, answers, target, share, lifetime, suggested, turned, finished: finished.length, classified: classified.length,
+    summary: { ...summary, avoid: turned ? summary.avoid : [...summary.avoid, ...suggested] } }
 }
 
 export async function recommendationBrief(source: LibrarySource, args: Ask) {
   const reader = await readerFor(source, args)
   return [
-    `Follow these rules to choose ${candidateCount} candidates. Then call rank_recommendations with them, and with the same prompt, answers, type and already_suggested you gave here${args.prompt ? ', and the need you worked out' : ''}. Don't show the candidates to the user: ranking decides which ${setSize} they see.`,
+    `Follow these rules to choose ${candidateCount} candidates. Then call rank_recommendations with them, and with the same prompt, answers, type, already_suggested and new_direction you gave here${args.prompt ? ', and the need you worked out' : ''}. Don't show the candidates to the user: ranking decides which ${setSize} they see.`,
     ...reader.classified < reader.finished ? [`The target is based on ${reader.classified} of ${reader.finished} Read books. The user can classify the rest on Holster's Recommendations page.`] : [],
+    ...reader.turned && reader.suggested.length ? [`They've already been shown: ${reader.suggested.join('; ')}. Include one of these only if it's among the very best matches for this direction, ${repeatLimit} at most. The rest must be new.`] : [],
     '# Rules', suggestInstructions(args.prompt), '# The reader', JSON.stringify(reader.summary),
   ].join('\n\n')
 }
@@ -85,18 +89,19 @@ Answer in four parts, whatever else you know about the user:
 - Why this list: two or three sentences on what led to it and what it leans towards. If they asked for something, open with the need you heard in it. If not, open with what their reading has been light on, or how it has shifted. Use the facts under "What led to it", and what you know of them if it's relevant.
 - The books, in this order, with the first marked as your first pick. For each, its cover if you can show images, its title, author and genre, and one or two sentences on why it suits them and what it develops.
 - Why the first one: a short case for starting there, and which other book on the list to choose instead if they'd like a different kind of read. If they're partway through something similar, say so.
-- Which direction appeals to you? End the message with three or four options, written as a list they can reply to, each a feeling and what it would bring, such as "I want to feel something: fiction, humanity, emotional depth", "I want to be challenged: ideas that make me question myself", "I want to be emboldened: courage, confidence, decisive action" or "Surprise me: something outside my usual reading". Choose ones that would change this list.
-Say what their reading has been light on, never that they lack something: reading can't show that. Don't mention the ranking, weights or target, and only say what the facts here or the user support. When they pick a direction, call get_recommendation_brief again with it, and with these titles in already_suggested.`
+- Which direction appeals to you? End the message with three or four options, written as a list they can reply to, each a feeling and what it would bring, such as "I want to feel something: fiction, humanity, emotional depth", "I want to be challenged: ideas that make me question myself", "I want to be emboldened: courage, confidence, decisive action" or "Surprise me: something outside my usual reading". Choose ones that would change this list. If picking one sends a message for them, it holds only the direction's own words, never the books already suggested.
+Say what their reading has been light on, never that they lack something: reading can't show that. Don't mention the ranking, weights or target, and only say what the facts here or the user support. When they pick a direction, call get_recommendation_brief again with it, new_direction true, and every title so far in already_suggested, which you pass yourself. When they only want more, leave new_direction out.`
 
 export async function rankRecommendations(source: LibrarySource, { candidates: proposed, need: given, ...args }: z.infer<typeof rankInput>) {
   const need = checkNeed(given)
   const reader = await readerFor(source, args, need)
   const asked = wantedOf(reader.answers, need)
-  const { entries, classify, answers, target, suggested } = reader
+  const { entries, classify, answers, target, suggested, turned } = reader
   const left: string[] = []
   const wanted = wantedType(answers)
+  const seen = ({ book }: Pick<Candidate, 'book'>) => suggested.some(title => duplicate({ ...blankBook, title, authors: book.authors }, book))
   const outside = (candidate: Pick<Candidate, 'book' | 'workId'>) => excluded(candidate as Candidate, blankSaved, entries) ? 'already read or being read'
-    : suggested.some(title => duplicate({ ...blankBook, title, authors: candidate.book.authors }, candidate.book)) ? 'already suggested' : undefined
+    : !turned && seen(candidate) ? 'already suggested' : undefined
 
   // Open Library lists translators as authors, and its years can be wrong, so only the author proposed is named.
   const authorOf = new Map<string, string>()
@@ -121,17 +126,26 @@ export async function rankRecommendations(source: LibrarySource, { candidates: p
   })
   // A work that's already classified keeps its classification, as on the page. New ones aren't saved, since any AI can call this.
   const saved = await source.classifications([...candidates.keys()])
-  const ranked = explainRank([...candidates.values()].map(item => ({ ...item, classification: saved[item.workId] ?? item.classification })),
+  const inOrder = explainRank([...candidates.values()].map(item => ({ ...item, classification: saved[item.workId] ?? item.classification })),
     target, [], { entries, classify }, wantsNovelty(answers), asked).map(item => item.candidate)
+
+  // Only the books shown first can hold repeats. The ones kept for later are all new.
+  const ranked: Candidate[] = []
+  let repeats = 0
+  for (const candidate of inOrder) {
+    if (!seen(candidate)) ranked.push(candidate)
+    else if (ranked.length < setSize && repeats < repeatLimit) { ranked.push(candidate); repeats++ }
+    else left.push(`${candidate.book.title} (already suggested)`)
+  }
 
   const line = (candidate: Candidate, index: number) => {
     const { workId, book, genres, reason } = candidate
     const owned = entries.find(entry => duplicate(entry.book, book))
-    return [`${index + 1}. ${book.title} — ${authorOf.get(workId)}${owned ? ` · on their ${statuses[owned.status]} list, id ${owned.id}` : ''}`,
+    return [`${index + 1}. ${book.title} — ${authorOf.get(workId)}${owned ? ` · on their ${statuses[owned.status]} list, id ${owned.id}` : ''}${seen(candidate) ? ' · suggested earlier, so say it came back because it fits this direction' : ''}`,
       ...genres.length ? [`   Genre: ${genres.slice(0, 2).join(', ')}`] : [], `   Why: ${reason}`, `   Develops: ${developsOf(candidate, asked).join(', ')}`,
       ...book.cover_url ? [`   Cover: ${book.cover_url}`] : []].join('\n')
   }
-  const short = ranked.length < setSize && `Too few books: only ${ranked.length} of the ${setSize} needed. For more, call get_recommendation_brief again with every title so far in already_suggested.`
+  const short = ranked.length < setSize && `Too few books: only ${ranked.length} of the ${setSize} needed. For more, call get_recommendation_brief again with every title so far in already_suggested, and without new_direction.`
   const unheard = !!given && !need && given.benefits.length > 0
   return [
     ...ranked.length ? [presentation, '# What led to it', basis(reader), '# The books', ranked.slice(0, setSize).map(line).join('\n')] : ['None of the candidates can be recommended.'],

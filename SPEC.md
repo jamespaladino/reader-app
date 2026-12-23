@@ -241,6 +241,8 @@ Holster's MCP server gives the reader's own AI, such as Claude, the same method.
 
 - **get_recommendation_brief** returns the rules, the target and the reader summary the page would send. It takes a
   prompt, any of the page's answers, Fiction or Nonfiction, and titles already suggested, all optional.
+  After a new direction, up to two books already suggested can come back if they're among the best matches,
+  marked as seen before. Asking for more never repeats one.
 - **rank_recommendations** takes about 15 candidates from the AI, already classified, and the need it heard in the prompt. It applies the page's checks,
   matching, exclusions and ranking, and returns five in order, then the rest for when more are asked for.
   It also says how to answer, with the facts to do it: why this list, the five books, then ways to refine it.

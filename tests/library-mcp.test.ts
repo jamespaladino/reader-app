@@ -122,6 +122,21 @@ describe('recommendations', () => {
     expect(await rankRecommendations(source, { ...args, need: { ...need, artist: 5 } })).toContain('The need was ignored')
   })
 
+  it('lets the two best earlier books come back for a new direction, but none when more are asked for', async () => {
+    const titles = ['One', 'Two', 'Three', 'Fresh', 'Other']
+    openLibrary(titles)
+    const args = { already_suggested: ['One', 'Two', 'Three'], candidates: titles.map(title => candidate(title, 35, 35)) }
+    const turned = await rankRecommendations(source, { ...args, new_direction: true })
+    expect(turned).toMatch(/1\. One — Ann Writer · suggested earlier[\s\S]*2\. Two[\s\S]*3\. Fresh — Ann Writer\n[\s\S]*4\. Other/)
+    expect(turned).toContain('Left out: Three (already suggested)')
+    const more = await rankRecommendations(source, args)
+    expect(more).toMatch(/1\. Fresh[\s\S]*2\. Other/)
+    expect(more).not.toContain('3. ')
+    const brief = await recommendationBrief(source, { already_suggested: ['One'], new_direction: true })
+    expect(brief).toContain('already been shown: One.')
+    expect(JSON.parse(brief.split('# The reader\n\n')[1]).avoid).not.toContain('One')
+  })
+
   it('trusts a saved classification over the one it’s given', async () => {
     openLibrary(['Brave', 'Calm'])
     const saved = { weights: { Artist: 5, Warrior: 90, Philosopher: 5 }, benefits: ['resolve', 'grit', 'nerve'], rationale: 'Saved.', model: 'test' }

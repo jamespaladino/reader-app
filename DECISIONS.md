@@ -73,6 +73,8 @@ reverts and anything that was rejected, since git records what changed but not w
 - 2026-12-23: Explanations say what reading has been light on, never that the reader lacks something.
 - 2026-12-23: Over MCP, directions to refine are written in the message, not offered through a tool for questions.
   In James's test Claude showed only the question box, and the books stayed in the tool call.
+- 2026-12-23: Over MCP, a new direction can bring back up to two earlier books. James questioned leaving them all
+  out: The Will to Change was excluded from a direction about masculinity, which it fits best.
 - 2026-12-23: The two ways are Guide me and Create your own prompt, both chosen by James.
 - 2026-12-23: James's structure review. Questions come first, with Submit or Skip, then one
   set of five in their place. This drops the side-by-side comparison and phone tabs; Change
