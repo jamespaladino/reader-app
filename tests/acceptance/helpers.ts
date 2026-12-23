@@ -6,6 +6,8 @@ export type State = 'empty' | 'unclassified' | 'classifying' | 'nutrition' | 'su
 export const open = (page: Page, state: State) => page.goto('/preview.html?screen=suggestions&state=' + state)
 
 export const nutrition = (page: Page) => page.getByRole('region', { name: 'Reading nutrition' })
+export const suggestionsTab = (page: Page) => page.getByRole('tab', { name: 'Suggestions' })
+export const insightsTab = (page: Page) => page.getByRole('tab', { name: 'Insights' })
 export const readingSet = (page: Page) => page.getByRole('region', { name: 'From your reading' })
 export const answersSet = (page: Page) => page.getByRole('region', { name: 'With your answers' })
 export const books = (set: Locator) => set.getByRole('article')

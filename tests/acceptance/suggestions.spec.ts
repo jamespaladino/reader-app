@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { act, answersSet, books, expectReplaced, expectWeights, nutrition, open, questions, readingSet, titles } from './helpers'
+import { act, answersSet, books, expectReplaced, expectWeights, insightsTab, nutrition, open, questions, readingSet, suggestionsTab, titles } from './helpers'
 
 test.describe('opening it', () => {
   test('the page opens at /suggestions and is not in the sidebar', async ({ page }) => {
@@ -15,6 +15,16 @@ test.describe('opening it', () => {
     await expect(page.getByText(/^[^%]*Artist[^%]*Warrior[^%]*Philosopher[^%]*$/)).toBeVisible()
   })
 
+  test('it opens on Suggestions, with reading nutrition in the Insights tab', async ({ page }) => {
+    await open(page, 'nutrition')
+    await expect(suggestionsTab(page)).toHaveAttribute('aria-selected', 'true')
+    await expect(questions(page)).toBeVisible()
+    await expect(nutrition(page)).toHaveCount(0)
+    await insightsTab(page).click()
+    await expect(nutrition(page)).toBeVisible()
+    await expect(questions(page)).toHaveCount(0)
+  })
+
   test('with no Read books, it says to mark some and links to the Library', async ({ page }) => {
     await open(page, 'empty')
     await expect(page.getByText(/mark .*read/i)).toBeVisible()
@@ -27,7 +37,9 @@ test.describe('reading nutrition', () => {
   test('unclassified books show how many will be classified, and no percentages', async ({ page }) => {
     await open(page, 'unclassified')
     await expect(page.getByRole('button', { name: /^Classify \d+ books?$/ })).toBeVisible()
-    await expect(nutrition(page).getByText(/\d+%/)).toHaveCount(0)
+    await insightsTab(page).click()
+    await expect(page.getByText(/no books classified/i)).toBeVisible()
+    await expect(page.getByText(/\d+%/)).toHaveCount(0)
   })
 
   test('classifying shows progress', async ({ page }) => {
@@ -38,6 +50,7 @@ test.describe('reading nutrition', () => {
 
   test('lifetime comes first, then years newest first, each totalling 100%', async ({ page }) => {
     await open(page, 'nutrition')
+    await insightsTab(page).click()
     const rows = nutrition(page).getByRole('button', { name: /^(Lifetime|\d{4})/ })
     await expect(rows).toHaveCount(5)
     const labels = (await rows.allInnerTexts()).map(text => text.match(/Lifetime|\d{4}/)?.[0])
@@ -47,6 +60,7 @@ test.describe('reading nutrition', () => {
 
   test('lifetime counts the book with no year, and the years do not', async ({ page }) => {
     await open(page, 'nutrition')
+    await insightsTab(page).click()
     const row = (label: string) => nutrition(page).getByRole('button', { name: new RegExp('^' + label) })
     await expect(row('Lifetime')).toContainText('8 books')
     await expect(row('2026')).toContainText('3 books')
@@ -57,11 +71,13 @@ test.describe('reading nutrition', () => {
 
   test('it says one book was left out for having no match', async ({ page }) => {
     await open(page, 'nutrition')
+    await insightsTab(page).click()
     await expect(nutrition(page).getByText(/1 book.*Open Library/)).toBeVisible()
   })
 
   test('a year lists its books, and a book shows its weights, benefits and rationale', async ({ page }) => {
     await open(page, 'nutrition')
+    await insightsTab(page).click()
     await nutrition(page).getByRole('button', { name: /^2026/ }).click()
     const dialog = page.getByRole('dialog')
     const list = dialog.getByRole('list', { name: 'Books' })
@@ -87,10 +103,13 @@ test.describe('reading nutrition', () => {
     await page.route('https://covers.openlibrary.org/**', route => route.fulfill({ status: 404 }))
     await page.goto('/#suggestions')
     await page.getByRole('button', { name: 'Classify 3 books' }).click()
+    await expect(questions(page)).toBeVisible()
+    await insightsTab(page).click()
     const lifetime = nutrition(page).getByRole('button', { name: /^Lifetime/ })
     await expect(lifetime).toContainText('3 books')
     await expectWeights(lifetime)
     await page.reload()
+    await insightsTab(page).click()
     await expect(lifetime).toContainText('3 books')
   })
 })
@@ -99,6 +118,7 @@ test.describe('suggestions', () => {
   test('while finding books, it says so and the percentages stay', async ({ page }) => {
     await open(page, 'suggesting')
     await expect(page.getByRole('status').filter({ hasText: /finding/i })).toBeVisible()
+    await insightsTab(page).click()
     await expect(nutrition(page).getByRole('button', { name: /^Lifetime/ })).toBeVisible()
   })
 
@@ -210,13 +230,17 @@ test.describe("when something's wrong", () => {
     await open(page, 'error')
     await expect(page.getByRole('alert')).not.toBeEmpty()
     await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
+    await insightsTab(page).click()
     await expect(nutrition(page).getByRole('button', { name: /^Lifetime/ })).toBeVisible()
   })
 
   test('with no AI server, it says so, offers no AI buttons and keeps the percentages', async ({ page }) => {
     await open(page, 'unavailable')
     await expect(page.getByText(/npm run dev/)).toBeVisible()
-    await expect(page.getByRole('button', { name: /^(Classify|Suggest|Submit|Skip)/ })).toHaveCount(0)
+    const aiButtons = page.getByRole('button', { name: /^(Classify|Suggest|Submit|Skip)/ })
+    await expect(aiButtons).toHaveCount(0)
+    await insightsTab(page).click()
     await expect(nutrition(page).getByRole('button', { name: /^Lifetime/ })).toBeVisible()
+    await expect(aiButtons).toHaveCount(0)
   })
 })

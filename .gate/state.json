@@ -50,8 +50,18 @@
       "stage": "structure",
       "event": "no",
       "reason": "Reading nutrition may eventually go into Insights and doesn't help the experiment. Minimize it: put it in an Insights tab on this page."
+    },
+    {
+      "date": "2026-12-23T02:59:02.434Z",
+      "stage": "structure",
+      "event": "tests-locked",
+      "note": "Reading nutrition is in an Insights tab",
+      "files": [
+        "tests/acceptance/helpers.ts",
+        "tests/acceptance/suggestions.spec.ts"
+      ]
     }
   ],
   "review": "/Users/jamespaladino/dev/lifestyle-app/.gate/shots/structure-2/index.html",
-  "acceptanceHash": "ff72abf49e9ac1b52955a13f52fe54948d85a8e49d37f1a3e4dd4f84ae3708bc"
+  "acceptanceHash": "51999be271917e6b9a9287248f352e6e4bd243103648872dfa612c04c24dc2ac"
 }

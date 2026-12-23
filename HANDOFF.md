@@ -6,8 +6,8 @@ Rewritten at the end of every session, so the next one starts where this one sto
 
 - Branch: `suggestions`. James rejected the first structure submission, asking for
   Reading nutrition in an Insights tab. That's built and reviewed.
-- Waiting on James to install and approve 26 new acceptance tests. Then submit the
-  structure pass again.
+- James approved the 26 acceptance tests, and the structure pass is submitted again. The
+  fixes from the last review have tests but weren't reviewed again.
 
 ## Next, once the structure pass is approved
 
