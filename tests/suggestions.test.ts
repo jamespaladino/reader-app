@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { archetypes } from '../src/insights/classification.ts'
 import { blankBook, blankReading, type Entry, type Status } from '../src/library.ts'
 import { answersTarget, averageWeights, nutritionRows, readingTarget, recentShare, toHundred } from '../src/suggestions/nutrition.ts'
-import { addPlaces, clearPlace, diagnose, explainRank, keepGoing, needsMore, newPool, rank, recordFeedback, refill, settle, undoDecline } from '../src/suggestions/pool.ts'
+import { addPlaces, clearPlace, diagnose, explainRank, giveReason, keepGoing, needsMore, newPool, rank, recordFeedback, refill, settle, undoDecline } from '../src/suggestions/pool.ts'
 import { questions } from '../src/suggestions/questions.ts'
 import { readerSummary } from '../src/suggestions/reader.ts'
 import { tidyNames } from '../src/suggestions/services.ts'
@@ -183,7 +183,36 @@ describe('pools', () => {
     expect(own.score).toBe(0)
   })
 
-  it('undoes Not interested without losing a replacement that has been added', () => {
+  it('only holds the reason given against other books', () => {
+    const before = start(range(1, 15))
+    const book = { ...candidate(1), genres: ['History'] }
+    const other = { ...candidate(2), genres: ['History'], book: { ...candidate(2).book, authors: ['Author 1'] } }
+    const placed = { set: 'reading' as const, poolId: before.pools.reading!.id, index: 0, candidate: book }
+    const declined = recordFeedback(clearPlace(before, 'reading', 'OL1W'), 'reading', book, 'no')
+    const score = (saved: Saved) => explainRank([other], mix(30, 40, 30), saved.feedback, taste())[0].score
+    expect(score(declined)).toBe(-4.5)
+    expect(score(giveReason(declined, placed, 'author'))).toBe(-2)
+    expect(score(giveReason(declined, placed, 'subject'))).toBe(-1)
+    for (const why of ['later', 'known'] as const) {
+      const saved = giveReason(declined, placed, why)
+      expect(score(saved)).toBe(0)
+      expect(saved.pools.reading!.declines).toBe(0)
+      expect(shown(settle({ ...saved, pools: { reading: newPool(mix(30, 40, 30), range(1, 15)) } }, taste()))).not.toContain('OL1W')
+    }
+    expect(giveReason(declined, placed, 'author').pools.reading!.declines).toBe(1)
+  })
+
+  it('lets a book that was not right now come back after 30 days', () => {
+    const saved = recordFeedback(blankSaved, 'reading', candidate(1), 'no')
+    const again = (why: 'later' | 'known', days: number) => shown(settle({ ...blankSaved,
+      feedback: [{ ...saved.feedback[0], why, at: new Date(Date.now() - days * 86_400_000).toISOString() }],
+      pools: { reading: newPool(mix(30, 40, 30), range(1, 6)) } }, taste()))
+    expect(again('later', 29)).not.toContain('OL1W')
+    expect(again('later', 31)).toContain('OL1W')
+    expect(again('known', 31)).not.toContain('OL1W')
+  })
+
+  it('undoes Not for me without losing a replacement that has been added', () => {
     const before = start(range(1, 15))
     const [first] = shown(before)
     const placed = { set: 'reading' as const, poolId: before.pools.reading!.id, index: 0, candidate: before.pools.reading!.candidates.find(item => item.workId === first)! }
@@ -193,7 +222,7 @@ describe('pools', () => {
     expect(shown(after)).toEqual([first, replacement, ...shown(before).slice(1)])
   })
 
-  it('undoes Not interested, and leaves later actions alone', () => {
+  it('undoes Not for me, and leaves later actions alone', () => {
     const before = start(range(1, 15))
     const workId = shown(before)[1]!
     const declined = { set: 'reading' as const, poolId: before.pools.reading!.id, index: 1, candidate: before.pools.reading!.candidates.find(item => item.workId === workId)! }
@@ -237,6 +266,10 @@ describe('the reader summary', () => {
     expect(summary.read[0].rating).toBe(5)
     expect(summary.toRead).toHaveLength(30)
     expect(summary.avoid).toContain('Reading now')
+    const why = (id: number, why?: 'author' | 'later' | 'known') => ({ ...recordFeedback(blankSaved, 'reading', candidate(id), 'no').feedback[0], why })
+    const told = readerSummary(entries, { ...blankSaved, feedback: [why(1), why(2, 'author'), why(3, 'later'), why(4, 'known')] }, mix(30, 40, 30))
+    expect(told.declined).toEqual([{ title: 'Candidate 2', dislikes: 'author' }, { title: 'Candidate 1' }])
+    expect(told.avoid).toEqual(expect.arrayContaining(['Candidate 1', 'Candidate 2', 'Candidate 3', 'Candidate 4']))
     expect(JSON.stringify(summary)).not.toContain('e1"')
   })
 })

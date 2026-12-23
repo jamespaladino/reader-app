@@ -2,6 +2,7 @@
 import type { Entry } from '../library.ts'
 import { completionYear } from './nutrition.ts'
 import { wantedBenefits, wantedType, wantsNovelty } from './questions.ts'
+import { counts } from './pool.ts'
 import type { SuggestRequest } from './requests.ts'
 import type { Answers, Saved, Weights } from './types.ts'
 
@@ -34,11 +35,12 @@ export function readerSummary(entries: Entry[], saved: Saved, target: Weights, a
     read: read.slice(0, readLimit).map(title),
     toRead: entries.filter(entry => entry.status === 'want').slice(0, toReadLimit).map(title),
     interested: recent.filter(item => item.action === 'want' || item.action === 'reading').slice(0, feedbackLimit).map(item => item.title),
-    declined: recent.filter(item => item.action === 'no').slice(0, feedbackLimit).map(item => item.title),
+    declined: recent.filter(item => item.action === 'no' && item.why !== 'later' && item.why !== 'known').slice(0, feedbackLimit)
+      .map(({ title, why }) => ({ title, ...((why === 'author' || why === 'subject') && { dislikes: why }) })),
     avoid: [...new Set([
       ...entries.filter(entry => entry.status === 'reading').map(entry => entry.book.title),
       ...candidates.map(candidate => candidate.book.title),
-      ...recent.map(item => item.title),
+      ...recent.filter(counts).map(item => item.title),
     ])].slice(0, 60),
   }
 }

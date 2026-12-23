@@ -95,7 +95,20 @@ book you've read where that helps. Its weights aren't shown. Two buttons:
 | Button | What happens |
 | --- | --- |
 | Add to library | A menu of To Read, Reading and Read. To Read and Reading add it there and count as interest. Read first asks for a rating and a year or date, both optional. The book stays in the list, and the button then shows its status and can change it |
-| Not interested | Replaced straight away, never suggested again, and similar books rank lower. The message offers Undo. It goes once the book has been added |
+| Not for me | Replaced straight away and never suggested again. Above the replacement, it asks why and offers Undo, until you answer or do something else. It goes once the book has been added |
+
+The reasons are optional:
+
+| Reason | What it changes |
+| --- | --- |
+| None given | Books sharing its author, genres or benefits rank lower |
+| Not this author | Only its author ranks lower |
+| Not this subject | Only its genres rank lower |
+| Not right now | Nothing ranks lower, and it can be suggested again after 30 days |
+| Already know it | Nothing ranks lower |
+
+The AI is told which books were turned down and whether it was the author or the subject. Books
+that are not right now or already known are only sent as ones to leave out.
 
 Neither moves the other books. The new status shows at once while the book is added to the
 library behind the scenes. If that fails, the status goes back and a message says so. Doing
@@ -180,7 +193,7 @@ Read or Reading, and books you turned down are dropped. A To Read book can be su
 button says To Read. A work that already
 has a classification keeps it.
 
-Another 15 are requested only when a pool runs out, including by asking for more, after three Not interested in a row in
+Another 15 are requested only when a pool runs out, including by asking for more, after three Not for me in a row in
 that set, or when you search with different answers.
 
 ## Stack
@@ -233,10 +246,10 @@ Suggestions
 
 Actions
 - To Read and Reading keep the book in the list and show its new status, which can be changed.
-- Not interested replaces that book only.
+- Not for me replaces that book only, and asks why. Giving a reason is optional.
 - Read asks for a rating and completion year, and saves with both left blank.
 - Search for books at the end of the list adds five more, as often as you like.
-- Undo after Not interested brings the book back.
+- Undo after Not for me brings the book back.
 - While a replacement is being found, the other four stay.
 
 When something's wrong

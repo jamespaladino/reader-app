@@ -3,7 +3,7 @@
 import { blankReading, changeStatus, duplicate, localToday, type Entry, type Status } from '../library'
 import { batchSize } from '../open-library'
 import { answersMix, answersTarget, readingTarget, recentShare } from './nutrition'
-import { addPlaces, clearPlace, currentPool, diagnose, keepGoing, needsMore, newPool, recordFeedback, refill, settle, undoDecline } from './pool'
+import { addPlaces, clearPlace, currentPool, diagnose, giveReason, keepGoing, needsMore, newPool, recordFeedback, refill, settle, undoDecline } from './pool'
 import { readerSummary } from './reader'
 import { classifyBatch } from './requests'
 import { linkedWorkId, matchKey, type Services } from './services'
@@ -166,7 +166,8 @@ export function createSession(services: Services) {
     if (state.adding.some(item => !item.done && item.candidate.workId === workId)) throw new Error('It’s still being added. Try again in a moment.')
     if (action === 'no') {
       update(current => recordFeedback(clearPlace(current, id, workId), id, candidate, 'no'))
-      return () => update(current => undoDecline(current, { set: id, poolId: pool.id, index, candidate }))
+      const placed = { set: id, poolId: pool.id, index, candidate }
+      return { undo: () => update(current => undoDecline(current, placed)), because: why => update(current => giveReason(current, placed, why)) }
     }
     const status = action === 'read' ? 'finished' : action
     const others = () => state.adding.filter(item => item.candidate.workId !== workId)

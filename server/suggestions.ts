@@ -19,7 +19,8 @@ const classifyInput = z.object({
 const suggestInput = z.object({
   target: weightsSchema, benefits: z.array(text(60)).max(20), novelty: z.boolean(), type: z.enum(['fiction', 'nonfiction']).optional(),
   authors: z.array(text(200)).max(8), genres: z.array(text(100)).max(8), read: titles(60), toRead: titles(30),
-  interested: z.array(text(500)).max(20), declined: z.array(text(500)).max(20), avoid: z.array(text(500)).max(60),
+  interested: z.array(text(500)).max(20), avoid: z.array(text(500)).max(60),
+  declined: z.array(z.object({ title: text(500), dislikes: z.enum(['author', 'subject']).optional() })).max(20),
 })
 
 const definitions = `Books are nourishment for three capacities in a reader:
@@ -50,7 +51,7 @@ The message describes the reader:
 - target is the mix their next five books should add up to. Most of your recommendations should lean the way it does, but a book that truly suits the reader matters more than an exact match.
 - read holds books they've finished, with ratings out of 5. authors and genres are their favourites. Respect that taste.
 - toRead is their own list. Include a book from it when it fits well, at most three.
-- interested and declined are earlier recommendations they liked or turned down. Learn from both.
+- interested and declined are earlier recommendations they liked or turned down. Learn from both. A declined book's dislikes says what put them off: only its author, or only its subject. Without it the reason isn't known, so read little into any one book.
 - benefits, when given, are what they want to develop now.
 - novelty true means they want surprises: prefer authors and genres that aren't in their lists.
 - type, when given, is the only kind of book to recommend, whatever they usually read.
@@ -144,7 +145,7 @@ const suggestedShape = z.object({
 
 export function suggestJob(body: unknown): Job {
   const input = suggestInput.parse(body)
-  const known = new Set([...input.read.map(book => book.title), ...input.declined, ...input.avoid].map(title => title.toLowerCase()))
+  const known = new Set([...input.read.map(book => book.title), ...input.declined.map(book => book.title), ...input.avoid].map(title => title.toLowerCase()))
   // Closest to the target first, so the mock's two sets differ too.
   const allowed = (fiction: boolean) => !input.type || fiction === (input.type === 'fiction')
   const mock = mockCandidates.map(book => ({ ...book, fiction: book.genres.some(genre => /fiction/i.test(genre)) }))

@@ -10,7 +10,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { archetypes } from '@/insights/classification'
 import { cn } from '@/lib/utils'
 import { blankReading, statuses, type Reading, type Status } from '@/library'
-import type { Action, Candidate, SetId, SuggestionsModel, Weights } from '@/suggestions/types'
+import { whys, type Action, type Candidate, type Declined, type SetId, type SuggestionsModel, type Weights, type Why } from '@/suggestions/types'
 import { Completion, errorMessage } from './book-forms'
 import { Cover, FormField, Menu, Modal } from './common'
 import { statusIcons } from './status-icons'
@@ -44,10 +44,10 @@ const listActions = { want: 'want', reading: 'reading', finished: 'read' } as co
 // Runs an action and says how it went. A turned-down book has been replaced by then, and an added one shows its new status.
 export async function runAction(act: SuggestionsModel['act'], set: SetId, { workId, book }: Candidate, action: Action, reading?: ReadingDetails) {
   try {
-    const undo = await act(set, workId, action, reading)
-    if (undo) toast(book.title, { description: 'Won’t be suggested again', action: { label: 'Undo', onClick: undo } })
+    const declined = await act(set, workId, action, reading)
     const list = Object.entries(listActions).find(([, added]) => added === action)?.[0] as Status | undefined
     if (list) toast.success(book.title, { description: 'Added to ' + statuses[list] })
+    return declined
   } catch (error) {
     toast.error(action === 'no' ? book.title : 'Couldn’t add ' + book.title, { description: errorMessage(error) })
   }
@@ -85,11 +85,23 @@ export function SuggestedBook({ candidate, status: current, canDecline, press, r
           </Menu>
           {/* Keyed to the book, so focus doesn't stay on it for the next one, where another Enter would turn that down
               too. The second click of a double-click is ignored for the same reason. */}
-          {canDecline && <Button key={workId} variant="ghost" onClick={event => { if (event.detail < 2) press('no') }}>Not interested</Button>}
+          {canDecline && <Button key={workId} variant="ghost" onClick={event => { if (event.detail < 2) press('no') }}>Not for me</Button>}
         </div>
       </div>
     </div>
   </article>
+}
+
+// Where a turned-down book was, above its replacement: an optional reason, or a way back. Not a message that times out, so
+// there's no rush to answer.
+export function DeclinedBook({ title, declined, close }: { title: string; declined: Declined; close: () => void }) {
+  return <div role="group" aria-label="Why not this book?" className="grid gap-3 border-t py-6">
+    <p role="status" className="text-sm"><span className="font-medium">{title}</span> won’t be suggested again. Why?</p>
+    <div className="flex flex-wrap items-center gap-2">
+      {(Object.keys(whys) as Why[]).map(why => <Button key={why} variant="outline" onClick={() => { declined.because(why); close() }}>{whys[why]}</Button>)}
+      <Button variant="ghost" onClick={() => { declined.undo(); close() }}>Undo</Button>
+    </div>
+  </div>
 }
 
 // The rating and when it was finished, both optional.

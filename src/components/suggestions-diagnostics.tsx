@@ -3,7 +3,7 @@ import { useId, type ReactNode } from 'react'
 import { archetypes } from '@/insights/classification'
 import { averageWeights, toHundred } from '@/suggestions/nutrition'
 import { questions } from '@/suggestions/questions'
-import { setNames, type Diagnosis, type Weights } from '@/suggestions/types'
+import { setNames, whys, type Diagnosis, type Weights } from '@/suggestions/types'
 import { ListCard } from './common'
 import { Mix } from './suggested-book'
 import { duration } from './suggestions-usage'
@@ -77,7 +77,9 @@ export function SuggestionsDiagnostics({ diagnose }: { diagnose: () => Diagnosis
         ['Type', sent.type ?? 'Either'],
         ['New to you', sent.novelty ? 'Preferred' : 'No preference'],
         ['Liked here', list(sent.interested)],
-        ['Turned down', list(sent.declined)],
+        // Sets saved before reasons hold just the titles.
+        ['Turned down', list(sent.declined.map(item => typeof item === 'string' ? item
+          : item.title + (item.dislikes ? ` (${whys[item.dislikes].toLowerCase()})` : '')))],
         ['Titles', `${sent.read.length} Read, ${sent.toRead.length} To Read, ${sent.avoid.length} to avoid`],
       ]} /> : <p className="text-sm text-muted-foreground">Not saved for this set.</p>}
     </Part>

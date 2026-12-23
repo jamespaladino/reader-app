@@ -220,13 +220,15 @@ describe('a session', () => {
     expect(storage.saved.pools.reading!.shown).not.toContain('OL99W')
   })
 
-  it('undoes Not interested after the page has been left and opened again', async () => {
+  it('undoes Not for me after the page has been left and opened again', async () => {
     const { session, storage } = setup()
     await session.find('reading', 'set')
     const id = storage.saved.pools.reading!.shown[1]!
-    const undo = await session.act('reading', id, 'no')
+    const gone = await session.act('reading', id, 'no')
     session.open()
-    undo!()
+    gone!.because('author')
+    expect(storage.saved.feedback).toMatchObject([{ workId: id, why: 'author' }])
+    gone!.undo()
     expect(session.get().saved.pools.reading!.shown[1]).toBe(id)
     expect(declined(storage.saved)).toEqual([])
   })

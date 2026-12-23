@@ -2,10 +2,12 @@
 import { archetypes } from '../insights/classification.ts'
 import { blankBook, duplicate, normalize, type Entry } from '../library.ts'
 import { sameAnswers, wantsNovelty } from './questions.ts'
-import type { Action, Candidate, Classification, Diagnosis, Feedback, Pool, Ranked, Saved, SetId, Weights } from './types.ts'
+import type { Action, Candidate, Classification, Diagnosis, Feedback, Pool, Ranked, Saved, SetId, Weights, Why } from './types.ts'
 
 export const setSize = 5
 export const declineLimit = 3
+// How long a book that's not right now stays away.
+const laterDays = 30
 
 // `adding`: books on their way to the library, which are no longer suggested.
 export type Taste = { entries: Entry[]; classify(entry: Entry): Classification | undefined; adding?: Candidate[] }
@@ -35,7 +37,9 @@ export function explainRank(candidates: Candidate[], target: Weights, feedback: 
     ...feedback.filter(item => (item.action === 'want' || item.action === 'reading' || (item.rating ?? 0) >= 4) && !(without && about(without)(item))),
   ])
   const liked = likes()
-  const disliked = traits(feedback.filter(item => item.action === 'no'))
+  // Only what put the reader off counts against other books, or everything about the book when they didn't say.
+  const disliked = traits(feedback.filter(item => item.action === 'no').map(({ why, authors, genres, benefits }) => ({
+    authors: !why || why === 'author' ? authors : [], genres: !why || why === 'subject' ? genres : [], benefits: why ? [] : benefits })))
   const known = traits(taste.entries.map(described))
   const shared = (values: string[], set: Set<string>) => values.filter(value => set.has(normalize(value)))
   const overlap = ({ book, genres, classification }: Candidate, with_: typeof liked, whose: string, sign: 1 | -1) => [
@@ -80,12 +84,14 @@ export function diagnose(saved: Saved, taste: Taste, onPage?: SetId): Diagnosis 
 // Open Library can hold the same book under several work IDs.
 const about = (candidate: Candidate) => ({ workId, title, authors }: Feedback) =>
   workId === candidate.workId || duplicate({ ...blankBook, title, authors }, candidate.book)
-export const turnedDown = (candidate: Candidate, saved: Saved) => saved.feedback.filter(about(candidate)).some(item => item.action === 'no')
+// Not right now wears off, and the book can be suggested again.
+export const counts = ({ why, at }: Feedback) => why !== 'later' || Date.now() - Date.parse(at) < laterDays * 86_400_000
+export const turnedDown = (candidate: Candidate, saved: Saved) => saved.feedback.filter(about(candidate)).some(item => item.action === 'no' && counts(item))
 
 // Not to be suggested anew: read, reading, turned down, or added to To Read from here.
 export function excluded(candidate: Candidate, saved: Saved, entries: Entry[]) {
   return entries.some(entry => entry.status !== 'want' && duplicate(entry.book, candidate.book))
-    || saved.feedback.some(about(candidate))
+    || saved.feedback.filter(counts).some(about(candidate))
 }
 
 // Clears places whose book was turned down and fills every empty place from the pool, leaving the others alone. A book
@@ -168,7 +174,17 @@ export function putBack(saved: Saved, { set, poolId, index, candidate }: Placed)
   } } }
 }
 
-// Takes back a Not interested.
+// Says why a book was turned down. One that's only not right now, or already known, says nothing about the suggestions,
+// so it doesn't count towards asking for more.
+export function giveReason(saved: Saved, { set, poolId, candidate }: Placed, why: Why): Saved {
+  const pool = saved.pools[set]
+  const fair = why === 'later' || why === 'known'
+  return { ...saved,
+    feedback: saved.feedback.map(item => item.workId === candidate.workId && item.action === 'no' ? { ...item, why } : item),
+    pools: fair && pool?.id === poolId ? { ...saved.pools, [set]: { ...pool, declines: Math.max(0, pool.declines - 1) } } : saved.pools }
+}
+
+// Takes back a Not for me.
 export function undoDecline(saved: Saved, placed: Placed): Saved {
   const feedback = saved.feedback.filter(item => !(item.workId === placed.candidate.workId && item.action === 'no'))
   const pool = saved.pools[placed.set]

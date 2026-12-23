@@ -23,7 +23,8 @@ export type SuggestRequest = {
   read: Title[]
   toRead: Title[]
   interested: string[]
-  declined: string[]
+  // `dislikes` is what put them off, when they said.
+  declined: { title: string; dislikes?: 'author' | 'subject' }[]
   // Titles not to suggest: reading now, already showing, or already acted on.
   avoid: string[]
 }

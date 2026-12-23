@@ -15,12 +15,18 @@ export const setNames: Record<SetId, string> = { reading: 'From your reading', a
 // `genres` are the AI's, used only for ranking. A book added to the library gets Open Library's.
 export type Candidate = { workId: string; book: Metadata; genres: string[]; classification: Classification; reason: string }
 
-// want, reading, read: added to the library there. no: Not interested.
+// want, reading, read: added to the library there. no: Not for me.
 export type Action = 'want' | 'reading' | 'read' | 'no'
 export type Feedback = {
   workId: string; title: string; authors: string[]; genres: string[]; benefits: string[]
   action: Action; set: SetId; at: string; rating?: number | null
+  // Why it was turned down, if the reader said.
+  why?: Why
 }
+export const whys = { author: 'Not this author', subject: 'Not this subject', later: 'Not right now', known: 'Already know it' }
+export type Why = keyof typeof whys
+// What can follow turning a book down.
+export type Declined = { undo(): void; because(why: Why): void }
 
 export type Answers = Partial<Record<QuestionId, string>>
 export type QuestionId = 'develop' | 'lacking' | 'energy' | 'experience' | 'type'
@@ -48,7 +54,7 @@ export type Pool = {
   // The places on the page, in order: five, and five more for each search from the end of the list. Null while a book is being found for it.
   shown: (string | null)[]
   candidates: Candidate[]
-  // Not interested in a row. Three asks for new candidates.
+  // Not for me in a row. Three asks for new candidates.
   declines: number
   // The answers this set was made from.
   answers?: Answers
@@ -120,7 +126,7 @@ export type SuggestionsModel = {
   diagnose(): Diagnosis | undefined
   // What requests have cost so far.
   usage(): Promise<UsageSummary>
-  // Replaces the book at once. Resolves when it's in the library, or with a way to take back a Not interested. Rejects
+  // Replaces the book at once. Resolves when it's in the library, or, for Not for me, with what can follow. Rejects
   // when it couldn't be added, with the book back in its place.
-  act(set: SetId, workId: string, action: Action, reading?: Pick<Reading, 'rating' | 'finished_at' | 'finished_year'>): Promise<(() => void) | undefined>
+  act(set: SetId, workId: string, action: Action, reading?: Pick<Reading, 'rating' | 'finished_at' | 'finished_year'>): Promise<Declined | undefined>
 }
