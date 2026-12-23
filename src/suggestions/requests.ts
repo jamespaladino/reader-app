@@ -11,12 +11,17 @@ export type ClassifyRequest = {
 export type Classified = { weights: Weights; benefits: string[]; rationale: string }
 export type ClassifyResponse = { model: string; books: (Classified & { id: string })[] }
 
+// What the AI understood a prompt to need: a mix, and the specific capacities. Missing when it's only about a topic or a kind of book.
+export type Need = { weights: Weights; benefits: string[] }
+
 type Title = { title: string; author?: string; rating?: number }
 export type SuggestRequest = {
   target: Weights
   // What the reader asked for in their own words, in place of the questions.
   prompt?: string
   benefits: string[]
+  // How their latest reading differs from what came before, in everyday words.
+  shift?: { more: string; less: string }
   // Prefer authors and genres that are new to the reader.
   novelty: boolean
   // Only this type of book. Missing for either.
@@ -33,4 +38,4 @@ export type SuggestRequest = {
 }
 // Why these books, asked for with the same request.
 export type SummaryResponse = { summary: string }
-export type SuggestResponse = { model: string; books: (Classified & { title: string; author: string; genres: string[]; reason: string })[] }
+export type SuggestResponse = { model: string; need?: Need; books: (Classified & { title: string; author: string; genres: string[]; reason: string })[] }

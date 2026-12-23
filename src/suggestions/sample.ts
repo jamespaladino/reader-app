@@ -2,8 +2,8 @@
 // as in the app; only what it's connected to is made up, and nothing is saved.
 import { blankBook, blankReading, type Entry } from '../library'
 import type { UsageSummary } from '../ai/types'
-import { answersMix, answersTarget, readingTarget, recentShare } from './nutrition'
-import { explainRank, newPool } from './pool'
+import { answersMix, readingTarget, recentShare, towards } from './nutrition'
+import { explainRank, newPool, wantedOf } from './pool'
 import { readerSummary } from './reader'
 import { matchKey } from './match'
 import { keepRun, type Services } from './services'
@@ -93,9 +93,12 @@ const summaries = {
 }
 const one: Saved = { ...base, showing: 'reading', pools: { reading: { ...newPool(target, readingIdeas), summary: summaries.reading } } }
 const answers = { develop: ['Courage'], experience: ['Action'] }
-const answered: Saved = { ...base, showing: 'answers', answers, pools: { ...one.pools, answers: { ...newPool(answersTarget(target, answers), answersIdeas, answers), summary: summaries.answers } } }
+const answersTarget = towards(target, answersMix(answers))
+const answered: Saved = { ...base, showing: 'answers', answers, pools: { ...one.pools, answers: { ...newPool(answersTarget, answersIdeas, answers), summary: summaries.answers } } }
 const prompt = 'Something funny about getting older, not too heavy'
-const prompted: Saved = { ...answered, way: 'prompt', aside: 'answers', showing: 'prompt', prompt, pools: { ...answered.pools, prompt: { ...newPool(target, [...moreIdeas, ...readingIdeas], undefined, prompt), summary: summaries.prompt } } }
+const need = { weights: { Artist: 60, Warrior: 10, Philosopher: 30 }, benefits: ['humour', 'acceptance', 'perspective'] }
+const promptTarget = towards(target, need.weights)
+const prompted: Saved = { ...answered, way: 'prompt', aside: 'answers', showing: 'prompt', prompt, pools: { ...answered.pools, prompt: { ...newPool(promptTarget, [...moreIdeas, ...readingIdeas], undefined, prompt, need), summary: summaries.prompt } } }
 const short: Saved = { ...base, showing: 'reading', pools: { reading: newPool(target, readingIdeas.slice(0, 4)) } }
 
 const run = (id: string, at: string, feature: string, requests: number, costUsd: number, inputTokens: number, outputTokens: number, durationMs: number, stopped = false) =>
@@ -108,17 +111,17 @@ const usage: UsageSummary = { limitUsd: 5, todayUsd: 0.0291, monthUsd: 0.0291, t
     run('1', '2026-12-22T18:12:00', 'classify-books', 9, 0.0186, 21400, 32900, 94000),
   ] }
 
-const ranked = (candidates: Candidate[], target: Weights) => explainRank(candidates, target, [], { entries, classify: entry => classified[entry.book.external_id ?? ''] })
+const ranked = (candidates: Candidate[], target: Weights, wanted: string[]) => explainRank(candidates, target, [], { entries, classify: entry => classified[entry.book.external_id ?? ''] }, false, wanted)
 const found = (run: string, at: string, set: SetId, target: Weights, candidates: Candidate[], made: Pick<Made, 'sent' | 'took'> & Partial<Made>, summary: string, answers?: Answers): SearchOutput => {
-  const inOrder = ranked(candidates, target)
+  const inOrder = ranked(candidates, target, wantedOf(answers, made.need))
   return { kind: 'search', run, at, set, pool: run, more: false, target, answers, summary, candidates: inOrder, shown: inOrder.slice(0, 5).map(item => item.candidate.workId),
     made: { ...recentShare(read, 2026), reading: target, ...made } }
 }
 const outputs: RunOutput[] = [
-  found('3', '2026-12-22T18:40:00', 'answers', answersTarget(target, answers), answersIdeas,
-    { took: { ms: 31400, aiMs: 24300 }, wanted: answersMix(answers), sent: readerSummary(entries, base, answersTarget(target, answers), answers) }, summaries.answers, answers),
-  found('2', '2026-12-22T18:31:00', 'prompt', target, [...moreIdeas, ...readingIdeas],
-    { took: { ms: 33900, aiMs: 26800 }, sent: readerSummary(entries, base, target, undefined, prompt) }, summaries.prompt),
+  found('3', '2026-12-22T18:40:00', 'answers', answersTarget, answersIdeas,
+    { took: { ms: 31400, aiMs: 24300 }, wanted: answersMix(answers), sent: readerSummary(entries, base, answersTarget, answers) }, summaries.answers, answers),
+  found('2', '2026-12-22T18:31:00', 'prompt', promptTarget, [...moreIdeas, ...readingIdeas],
+    { took: { ms: 33900, aiMs: 26800 }, wanted: need.weights, need, sent: readerSummary(entries, base, target, undefined, prompt) }, summaries.prompt),
   { kind: 'classify', run: '1', at: '2026-12-22T18:12:00', books: read.map(({ entry, classification }) => ({ workId: entry.book.external_id!, title: entry.book.title, authors: entry.book.authors, classification })) },
 ]
 

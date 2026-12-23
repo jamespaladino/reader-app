@@ -2,11 +2,11 @@
 // page doesn't lose a request that's been paid for, start it twice, or leave an old copy of the feedback behind.
 import { blankReading, changeStatus, duplicate, localToday, type Entry, type Status } from '../library'
 import { batchSize } from '../open-library'
-import { targetFor as targetFrom } from './nutrition'
-import { addPlaces, countDecline, currentPool, dropEmptyPlaces, excluded, explainRank, giveReason, keepGoing, needsMore, newPool, placeOf, promptOf, recordFeedback, refill, setShort, settle, takeWay, undoDecline } from './pool'
+import { readingShift, targetFor as targetFrom } from './nutrition'
+import { addPlaces, countDecline, currentPool, dropEmptyPlaces, excluded, explainRank, giveReason, keepGoing, needsMore, newPool, placeOf, promptOf, recordFeedback, refill, setShort, settle, takeWay, undoDecline, wantedOf } from './pool'
 import { answered, wantsNovelty } from './questions'
 import { readerSummary } from './reader'
-import { classifyBatch, type SuggestRequest } from './requests'
+import { classifyBatch, type Need, type SuggestRequest } from './requests'
 import { linkedWorkId, matchKey } from './match'
 import type { Services } from './services'
 import { wayOf, type Answers, type Candidate, type Classification, type ClassifyOutput, type RunOutput, type Saved, type SearchOutput, type SetId, type SuggestionsModel, type Way, type Why } from './types'
@@ -62,12 +62,13 @@ export function createSession(services: Services) {
     if (adding.length < state.adding.length) set({ adding })
   }
 
-  function targetFor(answers?: Answers) {
+  function targetFor(answers?: Answers, need?: Need) {
     const classified = entries.flatMap(entry => {
       const classification = entry.status === 'finished' && classificationOf(entry)
       return classification ? [{ entry, classification }] : []
     })
-    return targetFrom(classified, Number(localToday().slice(0, 4)), answers)
+    const year = Number(localToday().slice(0, 4))
+    return { ...targetFrom(classified, year, answers, need), shift: readingShift(classified, year) }
   }
 
   async function classify() {
@@ -151,21 +152,28 @@ export function createSession(services: Services) {
         if (kind === 'more' && !needsMore(currentPool(before, id))) return
         const answers = id === 'answers' ? kind === 'set' ? before.answers : before.pools.answers?.answers ?? {} : undefined
         const prompt = id === 'prompt' ? kind === 'set' ? promptOf(before) : before.pools.prompt?.prompt : undefined
-        const { target, ...steps } = targetFor(answers)
-        const sent = readerSummary(entries, before, target, answers, prompt)
+        // More books for a prompt go by what it was first understood to need.
+        let need = kind === 'more' ? before.pools[id]?.need : undefined
+        const { target: asking, shift } = targetFor(answers, need)
+        const sent = readerSummary(entries, before, asking, answers, prompt, { need, shift })
         const run = newRun()
         const summary = kind === 'set' ? summarize(id, sent, run) : undefined
         let took = { ms: 0, aiMs: 0 }, paid = run
-        const candidates: Candidate[] = await counted(services.suggest(sent, (aiMs, restMs, by = run) => { took = { ms: aiMs + restMs, aiMs }; paid = by }, run))
+        const candidates: Candidate[] = await counted(services.suggest(sent, answer => {
+          took = { ms: answer.aiMs + answer.restMs, aiMs: answer.aiMs }
+          paid = answer.run ?? run
+          need ??= answer.need
+        }, run))
+        const { target, share, lifetime, reading, wanted } = targetFor(answers, need)
         update(current => {
           const pool = current.pools[id]
           return { ...current, pools: { ...current.pools,
-            [id]: kind === 'more' && pool ? refill(pool, target, candidates) : newPool(target, candidates, answers, prompt) } }
+            [id]: kind === 'more' && pool ? refill(pool, target, candidates, need) : newPool(target, candidates, answers, prompt, need) } }
         })
         const { id: made = '', shown = [] } = state.saved.pools[id] ?? {}
         const output: SearchOutput = { kind: 'search', run: paid, at: new Date().toISOString(), set: id, pool: made, more: kind === 'more', target, answers,
-          made: { ...steps, sent, took },
-          candidates: explainRank(candidates, target, state.saved.feedback, taste(), wantsNovelty(answers ?? {})).map(item =>
+          made: { share, lifetime, reading, wanted, need, sent, took },
+          candidates: explainRank(candidates, target, state.saved.feedback, taste(), wantsNovelty(answers ?? {}), wantedOf(answers, need)).map(item =>
             excluded(item.candidate, state.saved, entries) ? { ...item, out: true } : item),
           shown: candidates.map(item => item.workId).filter(workId => shown.includes(workId)) }
         keepOutput(output)

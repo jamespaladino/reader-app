@@ -1,7 +1,7 @@
 // The Rules tab of the Admin page: how recommendations are made. For whoever runs the experiment, not readers.
 import type { ReactNode } from 'react'
 import { archetypes } from '@/insights/classification'
-import { answersPart, recentMinimum, recentYears, targetMinimum } from '@/suggestions/nutrition'
+import { answersPart, recentMinimum, recentWeights, recentYears, shiftMinimum, shiftYears, targetMinimum } from '@/suggestions/nutrition'
 import { declineLimit, laterDays, likedRating, setSize, tastePoints } from '@/suggestions/pool'
 import { classifySystem, promptRule, suggestSystem, summarySystem } from '@/suggestions/prompts'
 import { questions, surprise } from '@/suggestions/questions'
@@ -25,11 +25,12 @@ export const answersPercent = Math.round(answersPart * 100)
 // A function, so a published build can leave it out.
 const rules = (): { title: string; content: ReactNode }[] => [
   { title: 'Target', content: <Facts facts={[
-    ['Recent reading', `The average of classified books finished in the last ${recentYears} calendar years, counting this one, or of all classified Read books when that’s fewer than ${recentMinimum}. Every book counts equally.`],
+    ['Recent reading', `The average of classified books finished in the last ${recentYears} calendar years, counting this one, or of all classified Read books when that’s fewer than ${recentMinimum}. A book from this year counts ${recentWeights[0]} times, from last year ${recentWeights[1]} and from the year before ${recentWeights[2]}. Lifetime reading counts every book equally.`],
     ['Reading target', `For each archetype, 66.7 minus its share of recent reading, and at least ${targetMinimum}. Then scaled to total 100 and rounded to 5s. With no classified books, an equal split.`],
     ['Answers', 'Each question’s chosen answers are averaged, then the questions, so every question counts the same. Answers without weights are skipped.'],
-    ['Prompt', 'Takes the place of the answers, so the final target is the reading target.'],
-    ['Final target', `${100 - answersPercent}% reading target, ${answersPercent}% answers, rounded to 5s. With no weighted answers, the reading target.`],
+    ['Prompt', 'The AI works out the need behind it: a mix, and 3 to 6 benefits. The mix takes the place of the answers. A prompt that only names a topic or a kind of book has none.'],
+    ['Final target', `${100 - answersPercent}% reading target, ${answersPercent}% answers or prompt, rounded to 5s. With neither, the reading target.`],
+    ['Shift', `Said in the summary, and not part of the target: when the last ${shiftYears} calendar years differ from the years before by ${shiftMinimum.points} points or more, with at least ${shiftMinimum.books} books in each.`],
   ]} /> },
   { title: 'Answers', content: <div className="grid gap-5">
     <p>Artist / Warrior / Philosopher, then the benefits asked for.</p>
@@ -50,7 +51,8 @@ const rules = (): { title: string; content: ReactNode }[] => [
   ]} /> },
   { title: 'Ranking', content: <Facts facts={[
     ['First', 'Closest to the target. 5 and 10 points away count the same, as do 15 and 20.'],
-    ['Then', 'The highest taste score, then the AI’s order.'],
+    ['Then', 'The highest score, then the AI’s order.'],
+    ['Asked for', `+${tastePoints.wanted} per benefit the answers or the prompt asked for, up to ${tastePoints.wantedAtMost}.`],
     ['Liked', `Books rated ${likedRating} or 5, and recommendations added to To Read or Reading.`],
     ['Shared with liked', `+${tastePoints.author} per author, +${tastePoints.genre} per genre up to ${tastePoints.genresAtMost}, +${tastePoints.benefit} per benefit.`],
     ['Shared with turned down', 'The same points, taken away. Not this author counts only authors, Not this subject only genres, and no reason counts everything. Not right now and Already know it count nothing.'],

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { archetypes } from '../src/insights/classification.ts'
 import { blankBook, blankReading, type Entry, type Status } from '../src/library.ts'
-import { answersMix, answersTarget, averageWeights, nutritionRows, readingTarget, recentShare, toHundred } from '../src/suggestions/nutrition.ts'
+import { answersMix, averageWeights, nutritionRows, readingShift, readingTarget, recentShare, targetFor, toHundred, towards } from '../src/suggestions/nutrition.ts'
 import { addPlaces, countDecline, declineOf, explainRank, giveReason, keepGoing, needsMore, newPool, rank, recordFeedback, refill, settle, undoDecline, upgrade } from '../src/suggestions/pool.ts'
 import { answered, questions, sameAnswers } from '../src/suggestions/questions.ts'
 import { readerSummary } from '../src/suggestions/reader.ts'
@@ -85,13 +85,38 @@ describe('nutrition', () => {
     expect(readingTarget([...books(2025, 4, mix(50, 10, 40)), ...books(2010, 20, mix(0, 100, 0))], 2026).Warrior).toBeLessThan(20)
   })
 
+  const books = (year: number, count: number, weights: Weights) => Array.from({ length: count }, (_, index) =>
+    ({ entry: entry(year + index, { finished_year: year }), classification: classified(weights) }))
+
+  it('counts this year’s books three times and last year’s twice', () => {
+    const { share } = recentShare([...books(2026, 2, mix(100, 0, 0)), ...books(2025, 2, mix(0, 100, 0)), ...books(2024, 2, mix(0, 0, 100))], 2026)
+    expect(toHundred(share!)).toEqual(mix(50, 33, 17))
+  })
+
+  it('notices when reading has shifted, but not from a few books or a small change', () => {
+    const before = books(2022, 3, mix(20, 60, 20))
+    expect(readingShift([...books(2026, 3, mix(60, 20, 20)), ...before], 2026)).toEqual({ more: 'Artist', less: 'Warrior' })
+    expect(readingShift([...books(2026, 2, mix(60, 20, 20)), ...before], 2026)).toBeUndefined()
+    expect(readingShift([...books(2026, 3, mix(25, 55, 20)), ...before], 2026)).toBeUndefined()
+  })
+
+  it('moves the target towards what a prompt needs, as far as answers would', () => {
+    const history = books(2026, 5, mix(60, 5, 35))
+    const need = { weights: mix(60, 5, 35), benefits: ['intimacy'] }
+    const plain = targetFor(history, 2026), asked = targetFor(history, 2026, {}, need)
+    expect(plain).toMatchObject({ wanted: undefined, target: plain.reading })
+    expect(plain.target.Warrior).toBeGreaterThan(plain.target.Artist)
+    expect(asked.target).toEqual(towards(plain.reading, need.weights))
+    expect(asked.target.Artist).toBeGreaterThan(asked.target.Warrior)
+  })
+
   it('blends 40% reading with 60% answers, and ignores answers that say nothing about the mix', () => {
     const reading = mix(20, 50, 30)
-    expect(answersTarget(reading, { develop: ['Courage'] })).toEqual(toHundred(mix(14, 68, 18), 5))
-    expect(answersTarget(reading, { type: ['Fiction'] })).toEqual(reading)
+    expect(towards(reading, answersMix({ develop: ['Courage'] }))).toEqual(toHundred(mix(14, 68, 18), 5))
+    expect(towards(reading, answersMix({ type: ['Fiction'] }))).toEqual(reading)
     // Two answers to one question count as much together as one answer to another.
     expect(answersMix({ develop: ['Courage', 'Discipline'], experience: ['Emotion'] })).toEqual(mix(43.75, 43.75, 12.5))
-    expect(answersTarget(reading, { experience: ['Surprise'] })).toEqual(reading)
+    expect(towards(reading, answersMix({ experience: ['Surprise'] }))).toEqual(reading)
   })
 
   it('gives every answer weights that total 100, or none', () => {
@@ -255,6 +280,15 @@ describe('pools', () => {
     expect(Object.keys(upgrade(old).pools)).toEqual(['reading'])
     const now = { ...blankSaved, answers: { develop: ['Courage'] } }
     expect(upgrade(now)).toBe(now)
+  })
+
+  it('puts books that develop what was asked for first among those that fit equally well', () => {
+    const painting = candidate(1, mix(70, 5, 25), { classification: classified(mix(70, 5, 25), ['beauty', 'attention', 'imagination']) })
+    // Its saved classification words it differently, so what the AI said this time counts too.
+    const close = candidate(2, mix(70, 5, 25), { benefits: ['Intimacy', 'presence', 'candour'] })
+    const [first, second] = explainRank([painting, close], mix(65, 10, 25), [], taste(), false, ['intimacy', 'presence'])
+    expect(first).toMatchObject({ candidate: { workId: 'OL2W' }, score: 4, reasons: [{ label: 'Asked for: Intimacy, presence', points: 4 }] })
+    expect(second.score).toBe(0)
   })
 
   it('ranks closeness to the target first, then taste', () => {

@@ -23,7 +23,10 @@ Rewritten at the end of every session, so the next one starts where this one sto
 - Not tried yet with the real AI: the separate summary request, and how soon it starts.
 - The MCP server has the recommendation method: `server/recommend-mcp.ts`. Deployed to the hosted
   server on 2026-12-23 from this branch, ahead of `main`. James tried it in Claude and ChatGPT and
-  it worked. Since then its answers explain why, argue for a first pick and offer directions to refine, modelled on ChatGPT's answer: also deployed on 2026-12-23, not yet tried in a real AI. Not reviewed. Next step, if he wants it: move feedback to a
+  it worked. Since then its answers explain why, argue for a first pick and offer directions to refine, modelled on ChatGPT's answer: also deployed on 2026-12-23. James calls it a massive improvement.
+- Then a prompt's need, and the benefits asked for, began to shape the target and the ranking, on the page and
+  over MCP, and recent years count 3, 2 and 1. Built and tested, but not deployed to MCP, not tried with a real AI and not reviewed.
+  About MCP in general: Not reviewed. Next step, if he wants it: move feedback to a
   Supabase table so MCP and other devices know about Not for me.
 - `.review/new-tests.patch` holds the updated acceptance tests. They wait for James to install
   and approve them. Most locked tests fail until then, because they describe the old page.

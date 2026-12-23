@@ -1,9 +1,10 @@
 // The compact summary of a reader that a suggestion request sends, in place of the whole library.
 import type { Entry } from '../library.ts'
-import { completionYear } from './nutrition.ts'
-import { wantedBenefits, wantedType, wantsNovelty } from './questions.ts'
-import { counts, likedRating } from './pool.ts'
-import type { SuggestRequest } from './requests.ts'
+import { completionYear, type readingShift } from './nutrition.ts'
+import { wantedType, wantsNovelty } from './questions.ts'
+import { counts, likedRating, wantedOf } from './pool.ts'
+import { inWords } from './prompts.ts'
+import type { Need, SuggestRequest } from './requests.ts'
 import type { Answers, Saved, Weights } from './types.ts'
 
 export const summaryLimits = { read: 60, toRead: 30, feedback: 20, avoid: 60, favourites: 8 }
@@ -16,7 +17,8 @@ function mostCommon(values: string[], count: number) {
   return [...totals].sort((a, b) => b[1] - a[1]).slice(0, count).map(([value]) => value)
 }
 
-export function readerSummary(entries: Entry[], saved: Saved, target: Weights, answers?: Answers, prompt?: string): SuggestRequest {
+export function readerSummary(entries: Entry[], saved: Saved, target: Weights, answers?: Answers, prompt?: string,
+  { need, shift }: { need?: Need; shift?: ReturnType<typeof readingShift> } = {}): SuggestRequest {
   const title = ({ book, rating }: Entry) => ({ title: book.title, author: book.authors[0], ...(rating && { rating }) })
   const read = entries.filter(entry => entry.status === 'finished')
     .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || (completionYear(b) ?? 0) - (completionYear(a) ?? 0))
@@ -29,7 +31,8 @@ export function readerSummary(entries: Entry[], saved: Saved, target: Weights, a
   return {
     target,
     ...(prompt && { prompt }),
-    benefits: wantedBenefits(answers ?? {}),
+    benefits: wantedOf(answers, need),
+    ...(shift && { shift: { more: inWords[shift.more], less: inWords[shift.less] } }),
     novelty: wantsNovelty(answers ?? {}),
     type: wantedType(answers ?? {}),
     authors: mostCommon(basis.flatMap(entry => entry.book.authors), summaryLimits.favourites),

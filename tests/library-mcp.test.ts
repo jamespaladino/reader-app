@@ -84,7 +84,7 @@ describe('recommendations', () => {
     expect(asked).toMatchObject({ prompt: 'Something brave', type: 'fiction', benefits: ['courage', 'confidence', 'assertiveness'] })
     expect(asked.avoid).toContain('Wild')
     expect(asked.target.Warrior).toBeGreaterThan(plain.target.Warrior)
-    expect(await recommendationBrief(source, { prompt: 'Something brave' })).toContain('Every book must fit it')
+    expect(await recommendationBrief(source, { prompt: 'Something brave' })).toContain('Every book must fit prompt')
   })
 
   it('ranks by the target, and says which candidates it left out', async () => {
@@ -105,6 +105,18 @@ describe('recommendations', () => {
     expect(answer).not.toContain('has mostly fed')
     for (const left of ['Wild (already suggested)', 'Made Up (not found on Open Library)', 'A Novel (not nonfiction)', 'Bad Sums (its weights', 'The Art of Learning (already read'])
       expect(answer).toContain(left)
+  })
+
+  it('ranks by the need behind a prompt, and says when it can’t use it', async () => {
+    openLibrary(['Brave', 'Close'])
+    const args = { prompt: 'More intimacy', candidates: [candidate('Brave', 10, 80), candidate('Close', 65, 5, { benefits: ['wisdom', 'empathy', 'intimacy'] })] }
+    const need = { artist: 65, warrior: 5, philosopher: 30, benefits: ['intimacy', 'presence'] }
+    const answer = await rankRecommendations(source, { ...args, need })
+    expect(answer).toMatch(/1\. Close[\s\S]*Develops: intimacy, wisdom, empathy[\s\S]*2\. Brave/)
+    expect(answer).toContain('They want: intimacy, presence')
+    expect(answer).toContain('never that they lack something')
+    expect(answer).not.toContain('The need was ignored')
+    expect(await rankRecommendations(source, { ...args, need: { ...need, artist: 5 } })).toContain('The need was ignored')
   })
 
   it('trusts a saved classification over the one it’s given', async () => {

@@ -2,7 +2,7 @@
 import type { Entry, Metadata, Reading, Status } from '../library.ts'
 import type { UsageSummary } from '../ai/types.ts'
 import type { Weights } from '../insights/classification.ts'
-import type { SuggestRequest } from './requests.ts'
+import type { Need, SuggestRequest } from './requests.ts'
 
 export type { Weights }
 export type Classification = { weights: Weights; benefits: string[]; rationale: string; model: string }
@@ -18,7 +18,8 @@ export const wayOf = (id: SetId): Way => id === 'prompt' ? 'prompt' : 'questions
 export const setNames: Record<SetId, string> = { reading: 'From your reading', answers: 'With your answers', prompt: 'From your prompt' }
 
 // `genres` are the AI's, used only for ranking. A book added to the library gets Open Library's.
-export type Candidate = { workId: string; book: Metadata; genres: string[]; classification: Classification; reason: string }
+// `benefits` are what the AI said it develops this time, in the words of the request. A saved classification may word them differently.
+export type Candidate = { workId: string; book: Metadata; genres: string[]; classification: Classification; reason: string; benefits?: string[] }
 
 // want, reading, read: added to the library there. no: Not for me.
 export type Action = 'want' | 'reading' | 'read' | 'no'
@@ -41,8 +42,11 @@ export type Made = {
   // Too few recent books, so that's lifetime reading.
   lifetime: boolean
   reading: Weights
+  // What the answers or the prompt asked for by themselves.
   wanted?: Weights
-  // What the AI was sent, with the final target.
+  // What the prompt was understood to need.
+  need?: Need
+  // What the AI was sent. With a new prompt, its target is from reading alone, since the need comes back with the books.
   sent: SuggestRequest
   // How long it took: in all, and the AI's part. The rest is finding the books on Open Library and saving.
   took: { ms: number; aiMs: number }
@@ -60,6 +64,8 @@ export type Pool = {
   answers?: Answers
   // Or the prompt it was made from.
   prompt?: string
+  // And what that prompt was understood to need.
+  need?: Need
   // Why these books, in the AI's words. Missing on sets saved before there was one.
   summary?: string
   // The last request failed or found too few, so only a button asks again, not reopening the page.

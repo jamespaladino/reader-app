@@ -5,7 +5,7 @@ import type { Metadata, Reading } from '../library'
 import { createClassificationStore } from './classification-store'
 import { enoughCandidates, findBooks, matchKey, tidyNames } from './match'
 import { upgrade } from './pool'
-import type { ClassifyResponse, SuggestRequest, SuggestResponse, SummaryResponse } from './requests'
+import type { ClassifyResponse, Need, SuggestRequest, SuggestResponse, SummaryResponse } from './requests'
 import { blankSaved, type Candidate, type Classification, type RunOutput, type Saved } from './types'
 
 export type Services = {
@@ -24,9 +24,9 @@ export type Services = {
   // Looks up up to one batch of books on Open Library: a work ID, or null when nothing matched, by matchKey.
   match(books: Metadata[]): Promise<Record<string, string | null>>
   // Candidates that exist on Open Library.
-  // `timed` hears how long the AI took, then finding the books and saving them, and which run paid for the answer: an
-  // earlier one when a step after it failed.
-  suggest(request: SuggestRequest, timed?: (aiMs: number, restMs: number, run?: string) => void, run?: string): Promise<Candidate[]>
+  // `heard` is told how long the AI took, then finding the books and saving them, which run paid for the answer (an earlier
+  // one when a step after it failed), and what it understood the prompt to need.
+  suggest(request: SuggestRequest, heard?: (answer: { aiMs: number; restMs: number; run?: string; need?: Need }) => void, run?: string): Promise<Candidate[]>
   // Why the books for a request suit the reader. `write` hears it as far as it's written.
   summarize(request: SuggestRequest, write: (text: string) => void, run?: string): Promise<string>
   addBook(book: Metadata, reading: Reading): Promise<void>
@@ -54,7 +54,7 @@ export function createServices(account: string, userId: string | undefined, blan
   const keep = (model: string, items: Record<string, Classification>) => createClassificationStore(userId, model === 'mock').save(items)
   // Answers that have been paid for but not used yet, so trying again after a later step fails doesn't pay twice.
   const unused = new Map<string, { response: unknown; aiMs: number; run?: string }>()
-  async function ask<Response, Result>(path: string, request: unknown, use: (response: Response) => Promise<Result>, run?: string, timed?: (aiMs: number, restMs: number, run?: string) => void) {
+  async function ask<Response, Result>(path: string, request: unknown, use: (response: Response) => Promise<Result>, run?: string, heard?: (answer: { aiMs: number; restMs: number; run?: string; response: Response }) => void) {
     const id = path + JSON.stringify(request)
     const began = Date.now()
     const answer = unused.get(id) ?? { response: await postCompanion<Response>(path, request, run), aiMs: Date.now() - began, run }
@@ -62,7 +62,7 @@ export function createServices(account: string, userId: string | undefined, blan
     const answered = Date.now()
     const result = await use(answer.response as Response)
     unused.delete(id)
-    timed?.(answer.aiMs, Date.now() - answered, answer.run)
+    heard?.({ aiMs: answer.aiMs, restMs: Date.now() - answered, run: answer.run, response: answer.response as Response })
     return result
   }
   // The latest summary, so trying the same search again doesn't pay for it twice.
@@ -111,18 +111,18 @@ export function createServices(account: string, userId: string | undefined, blan
       const found = await findBooks(books)
       return Object.fromEntries(books.map((book, index) => [matchKey(book), found[index]?.external_id ?? null]))
     },
-    suggest: (request, timed, run) => ask('/suggest', request, async ({ model, books }: SuggestResponse) => {
+    suggest: (request, heard, run) => ask('/suggest', request, async ({ model, books }: SuggestResponse) => {
       const found = await findBooks(books.map(item => ({ ...blank, title: item.title, authors: [item.author] })), enoughCandidates)
       const candidates = new Map<string, Candidate>()
       books.forEach(({ weights, benefits, rationale, genres, reason }, index) => {
         const book = found[index]
         if (book?.external_id && !candidates.has(book.external_id))
-          candidates.set(book.external_id, { workId: book.external_id, book: tidyNames(book, books[index]), genres, reason, classification: { weights, benefits, rationale, model } })
+          candidates.set(book.external_id, { workId: book.external_id, book: tidyNames(book, books[index]), genres, reason, benefits, classification: { weights, benefits, rationale, model } })
       })
       // A work that's already classified keeps its classification.
       const saved = await keep(model, Object.fromEntries([...candidates].map(([id, candidate]) => [id, candidate.classification])))
       return [...candidates.values()].map(candidate => ({ ...candidate, classification: saved[candidate.workId] ?? candidate.classification }))
-    }, run, timed),
+    }, run, ({ response, ...took }) => heard?.({ ...took, need: response.need })),
     async summarize(request, write, run) {
       const id = JSON.stringify(request)
       if (summarized?.id !== id) {

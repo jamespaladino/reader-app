@@ -79,10 +79,10 @@ never in a published build.
   up to 50: what it did, what was asked, when, its tokens, how long the AI took and its cost. A run is one press of a
   button, however many requests it takes. A run that stopped early shows the most it could have cost.
   Opening a run shows what it came back with, as it was then. For a search: the summary, the target's
-  steps (recent or lifetime reading, reading target, answers, final target, and what the shown books add up to),
+  steps (recent or lifetime reading, reading target, answers or prompt, final target, the needs heard in a prompt, and what the shown books add up to),
   what the AI was sent, how long each part took, and every book found, in ranked order. Shown and turned-down books are
   marked. Each has its weights, primary nutrient, benefits, genres, rationale and reason, how far it is
-  from the target, and its taste score with what earned it. For Classify: each book's classification. Several can be open
+  from the target, and its score with what earned it. For Classify: each book's classification. Several can be open
   at once, to compare them. The browser that made a run keeps its output, for the latest 30; other runs say there's
   none. If the costs fail to load, it says so with **Try again**, and keeps what's showing.
 - **rules:** the Rules tab. The whole recipe, closed until opened: the target, each answer's weights,
@@ -157,7 +157,11 @@ Everything here is plain code, with no AI.
 - **Percentages:** every book counts equally. Books with no completion year count only
   towards Lifetime. Shown as whole numbers that total 100.
 - **Recent reading:** the last three calendar years, or Lifetime if they hold fewer than
-  five classified books.
+  five classified books. A book from this year counts three times, last year's twice and the year
+  before's once, so the target follows where reading is heading. Lifetime counts every book equally.
+- **Shift:** what the reader has lately read more and less of, when the last two calendar years differ from
+  the years before by at least 10 points, with at least three books in each. It's only for explaining
+  the list, and isn't part of the target.
 - **Reading target:** for each archetype, twice an equal third minus its recent share, at
   least 10%, scaled to total 100 and rounded to 5s. Recent reading of 50 / 10 / 40 gives
   a target of about 15 / 55 / 30. An equal split is a starting point, not a verdict.
@@ -166,7 +170,12 @@ Everything here is plain code, with no AI.
   every question counts the same.
 - **Target with answers:** 40% reading target and 60% answers target. If every answer given
   is –, it's the reading target.
-- **Ranking a pool:** closeness to the target first, then shared benefits, authors and
+- **Target with a prompt:** the AI works out the need behind the prompt: a mix, and 3 to 6 specific benefits.
+  40% reading target and 60% that mix, as with answers. A prompt that only names a topic or a kind of
+  book has no need, so the reading target stands. Principle: when the reader says what they need, listen;
+  when they don't, offer what their reading has been light on.
+- **Ranking a pool:** closeness to the target first, in steps of 10 points. Within a step, 2 points for each
+  benefit the answers or the prompt asked for, up to 6, then shared benefits, authors and
   genres with books you rated 4 or 5 or added to To Read or Reading, less those shared with books you
   turned down.
 
@@ -199,9 +208,9 @@ Three jobs on the companion server, both within the monthly budget and listed by
 Usage in Settings. Classify and Suggest return JSON, which the server checks before using.
 
 - **Classify:** up to 20 books at a time.
-- **Suggest with a prompt:** the same request and ranking, with the reading target and the prompt
-  in place of answers. Every book must fit the prompt; the target and taste choose among those
-  that do. Only what kind of books it asks for is followed. The prompt and the questions can find
+- **Suggest with a prompt:** the same request and ranking, with the prompt in place of answers. The same
+  answer says what the prompt needs, before the books, so there's no extra request. Every book must fit the
+  prompt, and meets the need from different directions, not only as books about it. Show more keeps the need first heard. Only what kind of books it asks for is followed. The prompt and the questions can find
   the same books, so neither is held back by the other having searched first.
 - **Suggest:** 15 candidates per set, already classified. Sends the target, wanted benefits,
   the type if one is chosen,
@@ -232,7 +241,7 @@ Holster's MCP server gives the reader's own AI, such as Claude, the same method.
 
 - **get_recommendation_brief** returns the rules, the target and the reader summary the page would send. It takes a
   prompt, any of the page's answers, Fiction or Nonfiction, and titles already suggested, all optional.
-- **rank_recommendations** takes about 15 candidates from the AI, already classified. It applies the page's checks,
+- **rank_recommendations** takes about 15 candidates from the AI, already classified, and the need it heard in the prompt. It applies the page's checks,
   matching, exclusions and ranking, and returns five in order, then the rest for when more are asked for.
   It also says how to answer, with the facts to do it: why this list, the five books, then ways to refine it.
 - Holster makes no AI request and saves nothing. New classifications aren't added to the shared table, because any AI

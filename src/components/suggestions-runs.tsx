@@ -67,7 +67,7 @@ function Search({ output, placeOf }: { output: SearchOutput; placeOf: Suggestion
   const mixes: [string, Weights | undefined][] = [
     [made.lifetime ? 'Lifetime reading' : 'Recent reading', made.share && toHundred(made.share)],
     ['Reading target', made.reading],
-    ['Answers', made.wanted && toHundred(made.wanted)],
+    [made.need ? 'Prompt' : 'Answers', made.wanted && toHundred(made.wanted)],
     ['Final target', target],
     ['Books shown', shown.length ? averageWeights(shown.map(item => item.candidate.classification.weights)) : undefined],
   ]
@@ -81,13 +81,15 @@ function Search({ output, placeOf }: { output: SearchOutput; placeOf: Suggestion
           <span className="text-sm font-medium">{name}</span><Mix weights={weights} />
         </div>] : [])}
       </ListCard>
-      {made.wanted && <p className="text-muted-foreground">The final target is {100 - answersPercent}% reading target, {answersPercent}% answers.</p>}
+      {made.wanted && <p className="text-muted-foreground">The final target is {100 - answersPercent}% reading target, {answersPercent}% {made.need ? 'prompt' : 'answers'}.</p>}
+      {sent.prompt && <Facts facts={[['Needs heard', list(made.need?.benefits ?? [])]]} />}
     </Part>
 
     <Part title="Sent to the AI">
       <Facts facts={[
         ...sent.prompt ? [['Prompt', <span className="whitespace-pre-wrap">{sent.prompt}</span>] as [string, ReactNode]] : [],
         ['Benefits wanted', list(sent.benefits)],
+        ...sent.shift ? [['Lately', `More ${sent.shift.more}, less ${sent.shift.less}`] as [string, ReactNode]] : [],
         ['Favourite authors', list(sent.authors)],
         ['Favourite genres', list(sent.genres)],
         ['Type', sent.type ?? 'Either'],
@@ -110,7 +112,7 @@ function Search({ output, placeOf }: { output: SearchOutput; placeOf: Suggestion
             facts={about => [
               ['Why this book', reason],
               ['From target', gap + ' points'],
-              ['Taste', [signed(score), ...reasons.map(({ label, points }) => `${label} (${signed(points)})`)].join(' · ')],
+              ['Score', [signed(score), ...reasons.map(({ label, points }) => `${label} (${signed(points)})`)].join(' · ')],
               ...about,
               ['Genres', list(genres)],
             ]} />

@@ -65,6 +65,12 @@ reverts and anything that was rejected, since git records what changed but not w
   In James's first test ChatGPT did this unprompted and Claude, with no history of the user, didn't explain why.
 - 2026-12-23: Matched that layout to ChatGPT's answer, from James's screenshots: covers and genres, a first
   pick with a case for it and an alternative, and directions to refine worded as feelings.
+- 2026-12-23: A prompt now shapes the target and the ranking, not only which books are proposed. James approved
+  this from ChatGPT's critique of the MCP tools. The AI works out the need in the same answer as the books.
+  Benefits asked for, in answers or a prompt, now earn points; before, the ranking ignored them.
+- 2026-12-23: Recent years count 3, 2 and 1. Left out 30- and 90-day trends (too few books, and some have only a
+  year), percentages in answers, and gaps in specific benefits over time (saved ones have no shared vocabulary).
+- 2026-12-23: Explanations say what reading has been light on, never that the reader lacks something.
 - 2026-12-23: The two ways are Guide me and Create your own prompt, both chosen by James.
 - 2026-12-23: James's structure review. Questions come first, with Submit or Skip, then one
   set of five in their place. This drops the side-by-side comparison and phone tabs; Change

@@ -2,11 +2,17 @@
 import { archetypes } from '../insights/classification.ts'
 import type { Entry } from '../library.ts'
 import { chosenOptions } from './questions.ts'
+import type { Need } from './requests.ts'
 import type { Answers, Classification, NutritionRow, Weights } from './types.ts'
 
-export const recentYears = 3
+// How much a book from each recent year counts: this year, last year, the year before.
+export const recentWeights = [3, 2, 1]
+export const recentYears = recentWeights.length
 export const recentMinimum = 5
-// The least a reading target gives any archetype, and how much of a target with answers comes from them.
+// Reading has shifted when the last two calendar years differ from the years before by this many points, with enough books in each.
+export const shiftYears = 2
+export const shiftMinimum = { books: 3, points: 10 }
+// The least a reading target gives any archetype, and how much of a target comes from the answers or the prompt.
 export const targetMinimum = 10
 export const answersPart = 0.6
 
@@ -42,16 +48,32 @@ export function nutritionRows(books: NutritionRow['books']): NutritionRow[] {
   return [row('Lifetime', books), ...years.map(year => row(String(year), books.filter(book => completionYear(book.entry) === year)))]
 }
 
-// The average of the last few years' books, or of all of them when those are too few. Not rounded.
-export function recentShare(books: { entry: Entry; classification: Classification }[], thisYear: number): { share?: Weights; lifetime: boolean } {
+type Classified = { entry: Entry; classification: Classification }[]
+
+// The average of the last few years' books, the latest counting most, or of all of them equally when those are too few. Not rounded.
+export function recentShare(books: Classified, thisYear: number): { share?: Weights; lifetime: boolean } {
   const recent = books.filter(({ entry }) => (completionYear(entry) ?? 0) > thisYear - recentYears)
   const lifetime = recent.length < recentMinimum
-  const basis = lifetime ? books : recent
+  const basis = lifetime ? books : recent.flatMap(book => Array<typeof book>(recentWeights[Math.max(0, thisYear - completionYear(book.entry)!)]).fill(book))
   return { lifetime, share: basis.length ? mean(basis.map(book => book.classification.weights)) : undefined }
 }
 
+// What the reader has lately read more and less of than before. Undefined when it's much the same, or there's too little to tell.
+export function readingShift(books: Classified, thisYear: number) {
+  const part = (wanted: (year: number) => boolean) => books.flatMap(({ entry, classification }) => {
+    const year = completionYear(entry)
+    return year && wanted(year) ? [classification.weights] : []
+  })
+  const lately = part(year => year > thisYear - shiftYears), before = part(year => year <= thisYear - shiftYears)
+  if (Math.min(lately.length, before.length) < shiftMinimum.books) return
+  const [now, then] = [mean(lately), mean(before)]
+  const change = (name: typeof archetypes[number]) => now[name] - then[name]
+  const order = [...archetypes].sort((a, b) => change(b) - change(a))
+  return change(order[0]) >= shiftMinimum.points ? { more: order[0], less: order[order.length - 1] } : undefined
+}
+
 // Leans away from what was read most lately: twice an equal third minus the recent share.
-export function readingTarget(books: { entry: Entry; classification: Classification }[], thisYear: number): Weights {
+export function readingTarget(books: Classified, thisYear: number): Weights {
   const { share } = recentShare(books, thisYear)
   if (!share) return toHundred(combine(() => 1), 5)
   return toHundred(combine(name => Math.max(targetMinimum, 200 / 3 - share[name])), 5)
@@ -67,14 +89,14 @@ export function answersMix(answers: Answers): Weights | undefined {
   return weighted.length ? mean(weighted) : undefined
 }
 
-export function answersTarget(reading: Weights, answers: Answers): Weights {
-  const wanted = answersMix(answers)
-  if (!wanted) return reading
-  return toHundred(combine(name => (1 - answersPart) * reading[name] + answersPart * wanted[name]), 5)
-}
+// A reading target moved towards what's asked for now.
+export const towards = (reading: Weights, wanted?: Weights): Weights =>
+  wanted ? toHundred(combine(name => (1 - answersPart) * reading[name] + answersPart * wanted[name]), 5) : reading
 
-// The target a search uses, with the steps that led to it.
-export function targetFor(books: { entry: Entry; classification: Classification }[], thisYear: number, answers?: Answers) {
+// The target a search uses, with the steps that led to it. Answers and a prompt's need count equally when there are both.
+export function targetFor(books: Classified, thisYear: number, answers: Answers = {}, need?: Need) {
   const reading = readingTarget(books, thisYear)
-  return { ...recentShare(books, thisYear), reading, wanted: answers && answersMix(answers), target: answers ? answersTarget(reading, answers) : reading }
+  const asked = [answersMix(answers), need?.weights].flatMap(weights => weights ?? [])
+  const wanted = asked.length ? mean(asked) : undefined
+  return { ...recentShare(books, thisYear), reading, wanted, target: towards(reading, wanted) }
 }

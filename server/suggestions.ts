@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { archetypes } from '../src/insights/classification.ts'
 import { toHundred } from '../src/suggestions/nutrition.ts'
 import { classifySystem, suggestInstructions, summarySystem } from '../src/suggestions/prompts.ts'
-import { candidateCount, classifyBatch, promptLimit, type Classified, type ClassifyResponse, type SuggestResponse, type SummaryResponse } from '../src/suggestions/requests.ts'
+import { candidateCount, classifyBatch, promptLimit, type Classified, type ClassifyResponse, type Need, type SuggestResponse, type SummaryResponse } from '../src/suggestions/requests.ts'
 import { mockCandidates } from './suggestions-mock.ts'
 
 const text = (max: number) => z.string().max(max)
@@ -18,7 +18,7 @@ const classifyInput = z.object({
   })).min(1).max(classifyBatch),
 })
 const suggestInput = z.object({
-  target: weightsSchema, prompt: z.string().trim().min(1).max(promptLimit).optional(), benefits: z.array(text(60)).max(50), novelty: z.boolean(), type: z.enum(['fiction', 'nonfiction']).optional(),
+  target: weightsSchema, prompt: z.string().trim().min(1).max(promptLimit).optional(), benefits: z.array(text(60)).max(56), shift: z.object({ more: text(100), less: text(100) }).optional(), novelty: z.boolean(), type: z.enum(['fiction', 'nonfiction']).optional(),
   authors: z.array(text(200)).max(8), genres: z.array(text(100)).max(8), read: titles(60), toRead: titles(30),
   interested: z.array(text(500)).max(20), avoid: z.array(text(500)).max(60),
   declined: z.array(z.object({ title: text(500), dislikes: z.enum(['author', 'subject']).optional() })).max(20),
@@ -26,11 +26,11 @@ const suggestInput = z.object({
 
 const string = { type: 'string' }
 const strings = { type: 'array', items: string }
-const listOf = (fields: Record<string, unknown>) => {
-  const properties = { ...fields, artist: { type: 'integer' }, warrior: { type: 'integer' }, philosopher: { type: 'integer' }, benefits: strings, rationale: string }
-  return { type: 'object', additionalProperties: false, required: ['books'], properties: {
-    books: { type: 'array', items: { type: 'object', additionalProperties: false, required: Object.keys(properties), properties } } } }
-}
+const object = (properties: Record<string, unknown>) => ({ type: 'object', additionalProperties: false, required: Object.keys(properties), properties })
+const mixed = { artist: { type: 'integer' }, warrior: { type: 'integer' }, philosopher: { type: 'integer' }, benefits: strings }
+// `first` comes before the books, so it's settled before they're chosen.
+const listOf = (fields: Record<string, unknown>, first: Record<string, unknown> = {}) =>
+  object({ ...first, books: { type: 'array', items: object({ ...fields, ...mixed, rationale: string }) } })
 
 const answerShape = z.object({ books: z.array(z.unknown()) })
 const classifiedShape = z.object({
@@ -48,6 +48,16 @@ export function checkClassified(item: unknown): Classified | null {
   const benefits = [...new Set(parsed.data.benefits)].slice(0, 6)
   if (Math.abs(total - 100) > 10 || benefits.length < 3) return null
   return { weights: toHundred({ Artist: artist, Warrior: warrior, Philosopher: philosopher }, 5), benefits, rationale }
+}
+
+// What a prompt was understood to need. Undefined when it says nothing about that, or breaks the rules.
+export function checkNeed(item: unknown): Need | undefined {
+  const parsed = classifiedShape.omit({ rationale: true }).safeParse(item)
+  if (!parsed.success) return
+  const { artist, warrior, philosopher } = parsed.data
+  const benefits = [...new Set(parsed.data.benefits)].slice(0, 6)
+  if (Math.abs(artist + warrior + philosopher - 100) > 10 || !benefits.length) return
+  return { weights: toHundred({ Artist: artist, Warrior: warrior, Philosopher: philosopher }, 5), benefits }
 }
 
 function parseBooks<T>(answer: string, read: (item: unknown, classified: Classified) => T | null): T[] {
@@ -108,6 +118,8 @@ export const suggestedShape = z.object({
   genres: z.array(z.string().trim().min(1).max(60)).transform(genres => genres.slice(0, 3)), reason: z.string().trim().min(1).max(600),
 })
 
+const mockNeed = { artist: 50, warrior: 15, philosopher: 35, benefits: ['empathy', 'presence', 'perspective'] }
+
 export function suggestJob(body: unknown): Job {
   const input = suggestInput.parse(body)
   const known = new Set([...input.read.map(book => book.title), ...input.declined.map(book => book.title), ...input.avoid].map(title => title.toLowerCase()))
@@ -122,8 +134,8 @@ export function suggestJob(body: unknown): Job {
     .map(({ book }) => ({ ...book, rationale: 'A mock classification. No AI was called.', reason: 'A mock reason. No AI was called.' }))
   return {
     feature: 'suggest-books', tier: 'batch', system: suggestInstructions(input.prompt), message: JSON.stringify(input),
-    schema: listOf({ title: string, author: string, fiction: { type: 'boolean' }, genres: strings, reason: string }),
-    mock: JSON.stringify({ books: mock }),
+    schema: listOf({ title: string, author: string, fiction: { type: 'boolean' }, genres: strings, reason: string }, input.prompt ? { need: object(mixed) } : {}),
+    mock: JSON.stringify({ ...(input.prompt && { need: mockNeed }), books: mock }),
     parse(answer, model): SuggestResponse | undefined {
       const books = parseBooks(answer, (item, classified) => {
         const parsed = suggestedShape.safeParse(item)
@@ -131,7 +143,9 @@ export function suggestJob(body: unknown): Job {
         const { fiction, ...book } = parsed.data
         return allowed(fiction) ? { ...book, ...classified } : null
       })
-      return books.length ? { model, books } : undefined
+      // The answer holds JSON whenever it holds books.
+      const need = input.prompt && books.length ? checkNeed((JSON.parse(answer) as { need?: unknown }).need) : undefined
+      return books.length ? { model, ...(need && { need }), books } : undefined
     },
   }
 }

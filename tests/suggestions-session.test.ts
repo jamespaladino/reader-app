@@ -60,6 +60,28 @@ describe('a session', () => {
     expect(services.suggest).toHaveBeenCalledTimes(1)
   })
 
+  it('ranks a prompt’s books by what it was understood to need, and asks for more with the same need', async () => {
+    const need = { weights: { Artist: 80, Warrior: 5, Philosopher: 15 }, benefits: ['intimacy'] }
+    let times = 0
+    const suggest = vi.fn<Services['suggest']>(async (_request, heard) => {
+      heard?.({ aiMs: 1, restMs: 1, need: times++ ? { ...need, benefits: ['courage'] } : need })
+      return range(times * 20, 5)
+    })
+    const { session, storage } = setup({ saved: { ...blankSaved, way: 'prompt', prompt: 'More intimacy' } }, { suggest })
+    await session.find('prompt', 'set')
+    const sent = suggest.mock.calls[0][0], pool = storage.saved.pools.prompt!
+    expect(sent.benefits).toEqual([])
+    expect(pool.need).toEqual(need)
+    expect(pool.target.Artist).toBeGreaterThan(sent.target.Artist)
+    expect(session.outputs()[0]).toMatchObject({ target: pool.target, made: { need, wanted: need.weights } })
+    session.show('prompt')
+    session.more()
+    await vi.waitFor(() => expect(suggest).toHaveBeenCalledTimes(2))
+    expect(suggest.mock.calls[1][0]).toMatchObject({ target: pool.target, benefits: ['intimacy'] })
+    await vi.waitFor(() => expect(session.get().finding.prompt).toBeUndefined())
+    expect(storage.saved.pools.prompt!.need).toEqual(need)
+  })
+
   it('keeps a set for the questions and one for the prompt, and asks again only when the prompt changes', async () => {
     const { session, services, storage } = setup()
     const settled = () => vi.waitFor(() => expect(Object.values(session.get().finding).some(Boolean)).toBe(false))
@@ -479,7 +501,7 @@ describe('a session', () => {
   })
 
   it('files a search under the run that paid for its answer', async () => {
-    const { session } = setup(undefined, { suggest: async (_request, timed) => { timed?.(1, 1, 'earlier'); return range(1, 15) } })
+    const { session } = setup(undefined, { suggest: async (_request, heard) => { heard?.({ aiMs: 1, restMs: 1, run: 'earlier' }); return range(1, 15) } })
     await session.find('reading', 'set')
     expect(session.outputs()[0].run).toBe('earlier')
   })

@@ -135,6 +135,25 @@ describe('the classify and suggest routes', () => {
     for (const prompt of [' ', 'a'.repeat(501)]) expect((await post(url + '/suggest', { ...reader, prompt })).status).toBe(400)
   })
 
+  it('says what a prompt was understood to need, unless it’s only a topic', async () => {
+    const seen: ProviderRequest[] = []
+    const book = { title: 'A novel', author: 'Someone', fiction: true, genres: [], reason: 'Because.', ...good }
+    const need = async (need: unknown, prompt?: string) => {
+      const url = await serve(createCompanion({ env: { HOLSTER_DATA_DIR: dir }, provider: answering({ need, books: [book] }, seen) }))
+      const answer = await (await post(url + '/suggest', { ...reader, prompt })).json()
+      await new Promise(resolve => server!.close(resolve))
+      server = undefined
+      return answer.need
+    }
+    const given = { artist: 60, warrior: 5, philosopher: 35, benefits: ['Intimacy', 'presence'] }
+    expect(await need(given, 'More intimacy')).toEqual({ weights: { Artist: 60, Warrior: 5, Philosopher: 35 }, benefits: ['intimacy', 'presence'] })
+    expect(await need({ artist: 0, warrior: 0, philosopher: 0, benefits: [] }, 'Set in Japan')).toBeUndefined()
+    expect(await need({ ...given, artist: 5 }, 'More intimacy')).toBeUndefined()
+    expect(await need(given)).toBeUndefined()
+    expect(Object.keys((seen[0].schema as { properties: object }).properties)).toEqual(['need', 'books'])
+    expect(Object.keys((seen[3].schema as { properties: object }).properties)).toEqual(['books'])
+  })
+
   it('streams the summary without thinking first, and lists it with its search', async () => {
     const seen: ProviderRequest[] = []
     const novel = { title: 'A novel', author: 'Someone', fiction: true, genres: [], reason: 'Because.', ...good }

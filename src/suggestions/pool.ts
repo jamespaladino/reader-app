@@ -1,7 +1,8 @@
 // Choosing which candidates show, and what each action changes. Everything here is a plain function of what's saved.
 import { archetypes } from '../insights/classification.ts'
 import { blankBook, duplicate, normalize, type Entry } from '../library.ts'
-import { sameAnswers, wantsNovelty } from './questions.ts'
+import { sameAnswers, wantedBenefits, wantsNovelty } from './questions.ts'
+import type { Need } from './requests.ts'
 import type { Action, Answers, Candidate, Classification, Feedback, Pool, Ranked, Saved, SearchOutput, SetId, Way, Weights, Why } from './types.ts'
 
 export const setSize = 5
@@ -11,8 +12,9 @@ const otherShown = (pools: Saved['pools'], id: SetId) => id === 'prompt' ? [] : 
 export const declineLimit = 3
 // How long a book that's not right now stays away.
 export const laterDays = 30
-// What a candidate earns for each thing it shares with books the reader liked, and loses for books they turned down.
-export const tastePoints = { author: 2, genre: 1, genresAtMost: 2, benefit: 0.5, newAuthor: 2, newGenre: 1 }
+// What a candidate earns for each thing it develops that was asked for, and for each thing it shares with books the reader
+// liked, and loses for books they turned down.
+export const tastePoints = { wanted: 2, wantedAtMost: 6, author: 2, genre: 1, genresAtMost: 2, benefit: 0.5, newAuthor: 2, newGenre: 1 }
 export const likedRating = 4
 
 // `adding`: books on their way to the library, which are no longer suggested.
@@ -33,9 +35,19 @@ function traits(items: { authors: string[]; genres: string[]; benefits: string[]
   }
 }
 
-// Closest to the target first, in steps of 10 points. Within a step, books that share more with what the reader liked
+// What was asked for: by the answers, and by the prompt as it was understood.
+export const wantedOf = (answers: Answers = {}, need?: Need) => [...new Set([...wantedBenefits(answers), ...need?.benefits ?? []])]
+// What a book develops, starting with what was asked for.
+export function developsOf({ benefits = [], classification }: Candidate, wanted: string[]) {
+  const asked = new Set(keys(wanted))
+  const all = [...new Set([...benefits.filter(benefit => asked.has(normalize(benefit))), ...classification.benefits])]
+  return [...all.filter(benefit => asked.has(normalize(benefit))), ...all.filter(benefit => !asked.has(normalize(benefit)))]
+}
+
+// Closest to the target first, in steps of 10 points. Within a step, books that develop more of what was asked for, share more with what the reader liked
 // and less with what they turned down. With "Surprise", new authors and genres count in place of familiar ones.
-export function explainRank(candidates: Candidate[], target: Weights, feedback: Feedback[], taste: Taste, novelty = false): Ranked[] {
+export function explainRank(candidates: Candidate[], target: Weights, feedback: Feedback[], taste: Taste, novelty = false, wanted: string[] = []): Ranked[] {
+  const asked = new Set(keys(wanted))
   const described = (entry: Entry) => ({ authors: entry.book.authors, genres: entry.book.genres, benefits: taste.classify(entry)?.benefits ?? [] })
   // A book added or turned down here doesn't count towards its own score.
   const likes = (without?: Candidate) => traits([
@@ -54,7 +66,12 @@ export function explainRank(candidates: Candidate[], target: Weights, feedback: 
     { kind: 'genre', values: shared(genres, with_.genres), worth: (count: number) => Math.min(tastePoints.genresAtMost, tastePoints.genre * count) },
     { kind: 'benefit', values: shared(classification.benefits, with_.benefits), worth: (count: number) => tastePoints.benefit * count },
   ].flatMap(({ kind, values, worth }) => values.length ? [{ label: `${whose} ${kind}: ${values.join(', ')}${kind === 'genre' && tastePoints.genre * values.length > tastePoints.genresAtMost ? `, at most ${tastePoints.genresAtMost} points` : ''}`, points: sign * worth(values.length) }] : [])
+  const meets = (candidate: Candidate) => {
+    const values = asked.size ? shared(developsOf(candidate, wanted), asked) : []
+    return values.length ? [{ label: 'Asked for: ' + values.join(', '), points: Math.min(tastePoints.wantedAtMost, tastePoints.wanted * values.length) }] : []
+  }
   const reasons = (candidate: Candidate) => [
+    ...meets(candidate),
     ...novelty ? [
       ...shared(candidate.book.authors, known.authors).length ? [] : [{ label: 'New author', points: tastePoints.newAuthor }],
       ...shared(candidate.genres, known.genres).length ? [] : [{ label: 'New genre', points: tastePoints.newGenre }],
@@ -108,7 +125,7 @@ export function settle(saved: Saved, taste: Taste): Saved {
     const next = !kept.includes(null) ? [] : rank(
       pool.candidates.filter(candidate => !other.has(candidate.workId) && !isAdding(taste.adding, candidate) && !excluded(candidate, saved, taste.entries)
         && !showing.some(item => item.workId === candidate.workId || duplicate(item.book, candidate.book))),
-      pool.target, saved.feedback, taste, wantsNovelty(pool.answers ?? {}))
+      pool.target, saved.feedback, taste, wantsNovelty(pool.answers ?? {}), wantedOf(pool.answers, pool.need))
     const shown = kept.map(workId => workId ?? next.shift()?.workId ?? null)
     if (shown.some((workId, index) => workId !== pool.shown[index])) {
       pools[id] = { ...pool, shown }
@@ -165,14 +182,14 @@ export function currentPool(saved: Saved, id: SetId) {
 
 export const needsMore = (pool: Pool | undefined) => !!pool && pool.shown.includes(null)
 
-export function newPool(target: Weights, candidates: Candidate[], answers?: Pool['answers'], prompt?: string): Pool {
-  return { id: new Date().toISOString(), target, candidates, answers, ...(prompt && { prompt }), shown: Array(setSize).fill(null), declines: 0 }
+export function newPool(target: Weights, candidates: Candidate[], answers?: Pool['answers'], prompt?: string, need?: Need): Pool {
+  return { id: new Date().toISOString(), target, candidates, answers, ...(prompt && { prompt }), ...(need && { need }), shown: Array(setSize).fill(null), declines: 0 }
 }
 
 // New candidates for a pool that ran out: what's showing stays, and the unused rest makes way.
-export function refill(pool: Pool, target: Weights, candidates: Candidate[]): Pool {
+export function refill(pool: Pool, target: Weights, candidates: Candidate[], need = pool.need): Pool {
   const showing = pool.candidates.filter(candidate => pool.shown.includes(candidate.workId))
-  return { ...pool, target, declines: 0, short: false,
+  return { ...pool, target, ...(need && { need }), declines: 0, short: false,
     candidates: [...showing, ...candidates.filter(candidate => !showing.some(({ workId }) => workId === candidate.workId))] }
 }
 
