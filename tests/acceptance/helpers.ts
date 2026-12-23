@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 
-export type State = 'empty' | 'unclassified' | 'classifying' | 'nutrition' | 'suggesting' | 'suggestions' | 'compared'
+export type State = 'empty' | 'unclassified' | 'classifying' | 'nutrition' | 'suggesting' | 'suggestions' | 'answered'
   | 'replacing' | 'error' | 'unavailable'
 
 export const open = (page: Page, state: State) => page.goto('/preview.html?screen=suggestions&state=' + state)
@@ -20,11 +20,12 @@ export async function expectWeights(within: Locator) {
   expect(weights.reduce((sum, weight) => sum + weight, 0)).toBe(100)
 }
 
-// An action may be a button on the book or an item in its menu; the spec leaves that to the structure pass.
+export const questions = (page: Page) => page.getByRole('region', { name: 'Questions' })
+
+// Not interested is a button. To Read, Reading and Read are in the Add to library menu.
 export async function act(page: Page, book: Locator, name: string) {
-  const button = book.getByRole('button', { name, exact: true })
-  if (await button.count()) return button.click()
-  await book.getByRole('button', { name: /more|actions/i }).click()
+  if (name === 'Not interested') return book.getByRole('button', { name }).click()
+  await book.getByRole('button', { name: 'Add to library' }).click()
   await page.getByRole('menuitem', { name, exact: true }).click()
 }
 

@@ -26,8 +26,18 @@
         "tests/acceptance/helpers.ts",
         "tests/acceptance/suggestions.spec.ts"
       ]
+    },
+    {
+      "date": "2026-12-23T02:25:48.500Z",
+      "stage": "structure",
+      "event": "tests-locked",
+      "note": "One set after Submit or Skip, and two buttons on each book",
+      "files": [
+        "tests/acceptance/helpers.ts",
+        "tests/acceptance/suggestions.spec.ts"
+      ]
     }
   ],
   "review": null,
-  "acceptanceHash": "57d039b4c4d8bf1ed810faa175d5362d84eecb6f99182e7bd8cb209e0d6bc126"
+  "acceptanceHash": "ff72abf49e9ac1b52955a13f52fe54948d85a8e49d37f1a3e4dd4f84ae3708bc"
 }

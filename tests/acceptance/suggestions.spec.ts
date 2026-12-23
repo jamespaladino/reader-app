@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { act, answersSet, books, expectReplaced, expectWeights, nutrition, open, readingSet, titles } from './helpers'
+import { act, answersSet, books, expectReplaced, expectWeights, nutrition, open, questions, readingSet, titles } from './helpers'
 
 test.describe('opening it', () => {
   test('the page opens at /suggestions and is not in the sidebar', async ({ page }) => {
@@ -7,6 +7,12 @@ test.describe('opening it', () => {
     await expect(page.getByRole('heading', { name: 'Suggestions', level: 1 })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Insights' }).first()).toBeVisible()
     await expect(page.getByRole('link', { name: 'Suggestions' })).toHaveCount(0)
+  })
+
+  test('it says what the Artist, Warrior and Philosopher are', async ({ page }) => {
+    await open(page, 'nutrition')
+    // The percentage rows name them too, so this skips anything with a number.
+    await expect(page.getByText(/^[^%]*Artist[^%]*Warrior[^%]*Philosopher[^%]*$/)).toBeVisible()
   })
 
   test('with no Read books, it says to mark some and links to the Library', async ({ page }) => {
@@ -115,52 +121,51 @@ test.describe('suggestions', () => {
     await expectWeights(readingSet(page).getByRole('group', { name: 'These five' }))
   })
 
-  test('there is no second set until a question is answered, and one answer is enough', async ({ page }) => {
-    await open(page, 'suggestions')
-    await expect(answersSet(page)).toHaveCount(0)
-    const suggest = page.getByRole('button', { name: 'Suggest with my answers' })
-    await expect(suggest).toBeDisabled()
+  test('suggestions show only once the questions are submitted or skipped', async ({ page }) => {
+    await open(page, 'nutrition')
+    await expect(questions(page)).toBeVisible()
+    await expect(page.getByRole('article')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Skip' }).click()
+    await expect(books(readingSet(page))).toHaveCount(5)
+    await expect(questions(page)).toHaveCount(0)
+  })
+
+  test('one answer is enough to submit, and shows one set in place of the questions', async ({ page }) => {
+    await open(page, 'nutrition')
+    const submit = page.getByRole('button', { name: 'Submit' })
+    await expect(submit).toBeDisabled()
     await page.getByRole('radio', { name: 'Courage and confidence' }).click()
-    await suggest.click()
+    await submit.click()
     await expect(books(answersSet(page))).toHaveCount(5)
+    await expect(readingSet(page)).toHaveCount(0)
+    await expect(questions(page)).toHaveCount(0)
   })
 
   test('all four questions can be left blank or cleared', async ({ page }) => {
-    await open(page, 'suggestions')
-    const questions = page.getByRole('region', { name: 'Questions' })
-    await expect(questions.getByRole('radio')).toHaveCount(19)
-    await expect(questions.getByRole('radio', { checked: true })).toHaveCount(0)
-    await questions.getByRole('radio', { name: 'To be moved' }).click()
-    await expect(questions.getByRole('radio', { checked: true })).toHaveCount(1)
-    await questions.getByRole('button', { name: 'Clear answers' }).click()
-    await expect(questions.getByRole('radio', { checked: true })).toHaveCount(0)
+    await open(page, 'nutrition')
+    await expect(questions(page).getByRole('radio')).toHaveCount(19)
+    await expect(questions(page).getByRole('radio', { checked: true })).toHaveCount(0)
+    await questions(page).getByRole('radio', { name: 'To be moved' }).click()
+    await expect(questions(page).getByRole('radio', { checked: true })).toHaveCount(1)
+    await questions(page).getByRole('button', { name: 'Clear answers' }).click()
+    await expect(questions(page).getByRole('radio', { checked: true })).toHaveCount(0)
   })
 
-  test('two sets show side by side with how they differ, and share no book', async ({ page }) => {
-    await open(page, 'compared')
-    await expect(books(readingSet(page))).toHaveCount(5)
+  test('Change answers goes back to the questions with the answers kept', async ({ page }) => {
+    await open(page, 'answered')
     await expect(books(answersSet(page))).toHaveCount(5)
-    const [left, right] = [await readingSet(page).boundingBox(), await answersSet(page).boundingBox()]
-    expect(right!.x).toBeGreaterThanOrEqual(left!.x + left!.width)
-    await expect(page.getByRole('note', { name: 'How they differ' })).not.toBeEmpty()
-    const all = [...await titles(readingSet(page)), ...await titles(answersSet(page))]
-    expect(new Set(all).size).toBe(10)
-  })
-
-  test('on a phone, the two sets are in tabs', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 })
-    await open(page, 'compared')
-    await page.getByRole('tab', { name: 'From your reading' }).click()
-    await expect(books(page.getByRole('tabpanel'))).toHaveCount(5)
-    const first = await titles(page.getByRole('tabpanel'))
-    await page.getByRole('tab', { name: 'With your answers' }).click()
-    await expect(books(page.getByRole('tabpanel'))).toHaveCount(5)
-    expect(await titles(page.getByRole('tabpanel'))).not.toEqual(first)
+    const before = await titles(answersSet(page))
+    await page.getByRole('button', { name: 'Change answers' }).click()
+    await expect(page.getByRole('radio', { name: 'Courage and confidence' })).toBeChecked()
+    await expect(page.getByRole('article')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Submit' }).click()
+    await expect(books(answersSet(page))).toHaveCount(5)
+    expect(await titles(answersSet(page))).toEqual(before)
   })
 })
 
 test.describe('actions', () => {
-  for (const action of ['Add to To Read', 'Not interested', 'Suggest another']) {
+  for (const action of ['To Read', 'Reading', 'Not interested']) {
     test(action + ' replaces that book only', async ({ page }) => {
       await open(page, 'suggestions')
       await expect(books(readingSet(page))).toHaveCount(5)
@@ -170,11 +175,11 @@ test.describe('actions', () => {
     })
   }
 
-  test('Already read asks for a rating and year, and saves with both left blank', async ({ page }) => {
+  test('Read asks for a rating and year, and saves with both left blank', async ({ page }) => {
     await open(page, 'suggestions')
     await expect(books(readingSet(page))).toHaveCount(5)
     const before = await titles(readingSet(page))
-    await act(page, books(readingSet(page)).nth(1), 'Already read')
+    await act(page, books(readingSet(page)).nth(1), 'Read')
     const dialog = page.getByRole('dialog')
     await expect(dialog.getByText('Rating', { exact: true })).toBeVisible()
     await expect(dialog.getByRole('spinbutton', { name: 'Completion year' })).toHaveValue('')
@@ -211,7 +216,7 @@ test.describe("when something's wrong", () => {
   test('with no AI server, it says so, offers no AI buttons and keeps the percentages', async ({ page }) => {
     await open(page, 'unavailable')
     await expect(page.getByText(/npm run dev/)).toBeVisible()
-    await expect(page.getByRole('button', { name: /^(Classify|Suggest)/ })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^(Classify|Suggest|Submit|Skip)/ })).toHaveCount(0)
     await expect(nutrition(page).getByRole('button', { name: /^Lifetime/ })).toBeVisible()
   })
 })
