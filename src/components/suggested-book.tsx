@@ -68,8 +68,8 @@ export function SuggestedBook({ candidate, status: current, canDecline, press, r
         <p className="text-sm text-muted-foreground">{book.authors.join(', ') || 'Unknown author'}</p>
       </div>
       <div className="col-span-full grid content-start gap-3 @md:col-span-1 @md:col-start-2">
-        <p role="note" aria-label="Why this book" className="max-w-prose text-sm">{reason}</p>
         <Benefits benefits={classification.benefits} />
+        <p role="note" aria-label="Why this book" className="max-w-prose text-sm">{reason}</p>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           {/* Once it's in the library, the button says where, and can move it. */}
           <Menu label={current ? statuses[current] + ', change status' : 'Add to library'} textTrigger align="start"
@@ -95,7 +95,7 @@ export function SuggestedBook({ candidate, status: current, canDecline, press, r
 // there's no rush to answer.
 export function GoneBook({ title, undo, because }: Gone) {
   return <div role="group" aria-label="Why not this book?" className="grid gap-3 border-t py-6">
-    <p role="status" className="text-sm"><span className="font-medium">{title}</span> won’t be suggested again. Why?</p>
+    <p role="status" className="text-sm">Turned down <span className="font-medium">{title}</span>. Why?</p>
     <div className="flex flex-wrap items-center gap-2">
       {(Object.keys(whys) as Why[]).map(why => <Button key={why} variant="outline" onClick={() => because(why)}>{whys[why]}</Button>)}
       <Button variant="ghost" onClick={undo}>Undo</Button>

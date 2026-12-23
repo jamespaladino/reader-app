@@ -8,8 +8,11 @@ Rewritten at the end of every session, so the next one starts where this one sto
   wanted: an Insights tab, tappable questions, then a Usage tab showing what each run costs.
   A Diagnostics tab was added at his request, to tune the archetypes and decide what readers see.
 - Usage and Diagnostics only appear on the dev server. Remove them, or keep them, once he's done.
-- Added books now stay in the list with their status, and Search for books at its end adds five
-  more. The acceptance tests for this and the two tabs wait for James to install and approve them.
+- Since then: added books stay in the list with their status, Search for books at its end adds
+  five more, searches show how long they took, and Not interested became Not for me with four
+  optional reasons. Reviewed twice. The last review's fixes are tested but not reviewed again.
+- `.review/new-tests.patch` holds the updated acceptance tests. They wait for James to install
+  and approve them. Five locked tests fail until then, because they describe the old behaviour.
 
 ## Next, once the structure pass is approved
 
@@ -31,6 +34,8 @@ Rewritten at the end of every session, so the next one starts where this one sto
   disagree about it.
 - On a phone, a message can cover Search for books for about 3 seconds after going straight
   Back. The position of messages is shared across Holster.
+- A late reason can lower the three-in-a-row count for a different book, so new candidates are
+  sometimes asked for later than they should be.
 - Fiction or Nonfiction relies on the AI labelling each book correctly.
 - Holster's shared tabs show a double outline on keyboard focus.
 - Classify stays at 0 while unlinked books are being matched, because none are done yet.

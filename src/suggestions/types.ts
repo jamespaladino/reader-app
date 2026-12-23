@@ -58,6 +58,8 @@ export type Pool = {
   declines: number
   // The answers this set was made from.
   answers?: Answers
+  // The last request failed or found too few, so only a button asks again, not reopening the page.
+  short?: boolean
   // Missing on sets saved before Diagnostics.
   made?: Made
 }

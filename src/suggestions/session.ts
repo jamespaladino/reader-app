@@ -3,7 +3,7 @@
 import { blankReading, changeStatus, duplicate, localToday, type Entry, type Status } from '../library'
 import { batchSize } from '../open-library'
 import { answersMix, answersTarget, readingTarget, recentShare } from './nutrition'
-import { addPlaces, clearPlace, currentPool, diagnose, dropEmptyPlaces, giveReason, keepGoing, needsMore, newPool, recordFeedback, refill, settle, undoDecline, type Placed } from './pool'
+import { addPlaces, clearPlace, currentPool, diagnose, dropEmptyPlaces, giveReason, keepGoing, needsMore, newPool, recordFeedback, refill, setShort, settle, undoDecline, type Placed } from './pool'
 import { readerSummary } from './reader'
 import { classifyBatch } from './requests'
 import { linkedWorkId, matchKey, type Services } from './services'
@@ -104,7 +104,17 @@ export function createSession(services: Services) {
   // Asks for more once the set on the page runs out.
   function topUp() {
     const id = state.saved.showing
-    if (id && !state.failure && !state.finding[id] && !elsewhere.has(id) && needsMore(currentPool(state.saved, id))) void find(id, 'more')
+    const pool = id && currentPool(state.saved, id)
+    if (pool && !pool.short && !state.failure && !state.finding[id] && !elsewhere.has(id) && needsMore(pool)) void find(id, 'more')
+  }
+  // The same, when a button asks.
+  function askAgain() {
+    const id = state.saved.showing
+    if (!id) return
+    elsewhere.delete(id)
+    set({ failure: undefined })
+    update(current => setShort(current, id, false))
+    topUp()
   }
 
   async function find(id: SetId, kind: 'set' | 'more') {
@@ -133,12 +143,13 @@ export function createSession(services: Services) {
         if (needsMore(state.saved.pools[id])) throw new Error("Couldn't find enough new books. Try again.")
       })
     } catch (error) {
-      // A set that's short asks for more by itself once the error clears. Otherwise trying again searches with the
-      // answers as they are by then, which may have changed since.
+      // Trying again fills a set that's short. Otherwise it searches with the answers as they are by then, which may have
+      // changed since.
       if (kind === 'more') update(current => dropEmptyPlaces(current, id, state.gone.filter(item => item.set === id).map(item => item.index)))
+      update(current => setShort(current, id, needsMore(currentPool(current, id))))
       const pool = currentPool(state.saved, id)
       const wanted = kind === 'set' || (!pool && state.saved.showing === id)
-      set({ failure: { message: message(error), retry: needsMore(pool) ? undefined : wanted ? search : more } })
+      set({ failure: { message: message(error), retry: needsMore(pool) ? askAgain : wanted ? search : more } })
     } finally {
       set({ finding: { ...state.finding, [id]: undefined } })
     }
@@ -158,14 +169,13 @@ export function createSession(services: Services) {
     if (!currentPool(state.saved, id)) void find(id, 'set')
   }
 
-  // Five more at the end of the list, or another try at the ones still missing. The page asks the AI once the pool runs out.
+  // Five more at the end of the list, or another try at the ones still missing. Asks the AI once the pool runs out.
   function more() {
     const id = state.saved.showing
     const pool = id && currentPool(state.saved, id)
     if (!pool || state.finding[id]) return
-    elsewhere.delete(id)
-    set({ failure: undefined })
     if (!pool.shown.includes(null)) update(current => addPlaces(current, id))
+    askAgain()
   }
 
   // Turning a book down fills its place straight away. Adding one can take several seconds, so its new status shows at
@@ -181,8 +191,12 @@ export function createSession(services: Services) {
       update(current => recordFeedback(clearPlace(current, id, workId), id, candidate, 'no'))
       return
     }
-    // So a book added as Read is never briefly unclassified.
-    learn({ [workId]: candidate.classification })
+    // So a book marked Read is never briefly unclassified, even one that was already in the library under another work ID
+    // or with none.
+    const existing = entries.find(entry => duplicate(entry.book, candidate.book))
+    const own = existing && workIdOf(existing, state.saved)
+    if (existing && !own) update(current => ({ ...current, matches: { ...current.matches, [matchKey(existing.book)]: workId } }))
+    learn({ [workId]: candidate.classification, ...(own && !state.classifications[own] ? { [own]: candidate.classification } : {}) })
     const status = action === 'read' ? 'finished' : action
     const others = () => state.adding.filter(item => item.candidate.workId !== workId)
     const before = state.adding.filter(item => item.candidate.workId === workId)

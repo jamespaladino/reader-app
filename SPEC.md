@@ -90,13 +90,13 @@ never in a published build. Errors show above the tabs.
 
 ### A suggested book
 
-Cover, title, author, 3 to 6 benefits, and one or two sentences on why it suits you, naming a
+Cover, title, author, 3 to 6 benefits, then one or two sentences on why it suits you, naming a
 book you've read where that helps. Its weights aren't shown. Two buttons:
 
 | Button | What happens |
 | --- | --- |
 | Add to library | A menu of To Read, Reading and Read. To Read and Reading add it there and count as interest. Read first asks for a rating and a year or date, both optional. The book stays in the list, and the button then shows its status and can change it |
-| Not for me | Replaced straight away and never suggested again. Above the replacement, it asks why and offers Undo, until you answer or go Back. Nothing else on the page moves. It goes once the book has been added |
+| Not for me | Replaced straight away and never suggested again. Above the replacement, it asks why and offers Undo, until you answer, go Back or turn down the replacement too. The row takes some space, so the books below move to make room. It goes once the book has been added |
 
 The reasons are optional:
 
@@ -111,7 +111,7 @@ The reasons are optional:
 The AI is told which books were turned down and whether it was the author or the subject. Books
 that are not right now or already known are only sent as ones to leave out.
 
-Neither moves the other books. The new status shows at once while the book is added to the
+Adding a book or changing its status moves nothing on the page. The new status shows at once while the book is added to the
 library behind the scenes. If that fails, the status goes back and a message says so. Doing
 nothing is never treated as feedback.
 
@@ -194,7 +194,7 @@ Read or Reading, and books you turned down are dropped. A To Read book can be su
 button says To Read. A work that already
 has a classification keeps it.
 
-Another 15 are requested only when a pool runs out, including by asking for more, after three Not for me in a row in
+Another 15 are requested only when a pool runs out, including by asking for more, after three Not for me in a row (not counting any answered Not right now or Already know it) in
 that set, or when you search with different answers.
 
 ## Stack

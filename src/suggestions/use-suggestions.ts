@@ -92,7 +92,7 @@ export function useSuggestions(entries: Entry[], services: Services, start?: 'cl
         const inLibrary = entries.find(entry => duplicate(entry.book, candidate.book))?.status
         const status = added && !added.done ? added.status : inLibrary ?? added?.status
         return { candidate, status,
-          canDecline: !status || (status === 'want' && !added && !saved.feedback.some(item => item.workId === candidate.workId)) }
+          canDecline: !status || (status === 'want' && !added && !saved.feedback.some(item => item.workId === candidate.workId && item.action !== 'no')) }
       }) }
   }
   // Without a set to show, such as when the first request failed, the questions come back.

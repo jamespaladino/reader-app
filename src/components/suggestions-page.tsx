@@ -94,7 +94,6 @@ export function SuggestionsPage({ model, tab = 'suggestions' }: { model: Suggest
           {model.asking && <Questions model={model} swap={() => { swapped.current = true }} />}
           {set && <SuggestionSet set={set} more={model.more}
             back={model.back && (() => { swapped.current = true; model.back?.() })}
-            stuck={!!model.error || !!model.unavailable}
             press={(candidate, action, moved) => void runAction(model.act, set.id, candidate, action, { moved })}
             read={(index, candidate, moved) => { askedAt.current = index; setAsking({ set: set.id, index, candidate, moved }) }} />}
           {/* With nothing else to show, say why rather than leave the tab blank. */}
@@ -278,8 +277,8 @@ function Finding({ label, className }: { label: string; className?: string }) {
   </div>
 }
 
-function SuggestionSet({ set, stuck, back, more, press, read }: {
-  set: SetView; stuck: boolean; back?: () => void; more?: () => void
+function SuggestionSet({ set, back, more, press, read }: {
+  set: SetView; back?: () => void; more?: () => void
   // `moved`: it's already in the library, so its status changes.
   press: (candidate: Candidate, action: ButtonAction, moved: boolean) => void; read: (index: number, candidate: Candidate, moved: boolean) => void
 }) {
@@ -308,7 +307,7 @@ function SuggestionSet({ set, stuck, back, more, press, read }: {
         : index !== firstMissing ? null
         : starting ? <Finding label="Finding books…" className="border-t py-6" />
         : set.finding ? <Finding label={firstMissing >= setSize ? 'Finding more books…' : 'Finding another book…'} className="border-t py-6" />
-        : stuck && <p className="border-t py-6 text-sm text-muted-foreground">No replacement yet.</p>}
+        : <p className="border-t py-6 text-sm text-muted-foreground">No replacement yet.</p>}
     </Place>)}
     {more && !starting && <div className="border-t pt-6">
       <Button className="w-full md:w-auto" disabled={set.finding} onClick={() => {

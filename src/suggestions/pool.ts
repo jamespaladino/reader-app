@@ -124,8 +124,12 @@ export function addPlaces(saved: Saved, set: SetId): Saved {
   return pool ? { ...saved, pools: { ...saved.pools, [set]: { ...pool, shown: [...pool.shown, ...Array<null>(setSize).fill(null)] } } } : saved
 }
 
-// Takes away places at the end that couldn't be filled, so reopening the page doesn't pay to try again. `keep` are places
-// with something else in them.
+export function setShort(saved: Saved, set: SetId, short: boolean): Saved {
+  const pool = saved.pools[set]
+  return !pool || !!pool.short === short ? saved : { ...saved, pools: { ...saved.pools, [set]: { ...pool, short } } }
+}
+
+// Takes away places at the end that couldn't be filled. `keep` are places with something else in them.
 export function dropEmptyPlaces(saved: Saved, set: SetId, keep: number[]): Saved {
   const pool = saved.pools[set]
   if (!pool) return saved
@@ -149,7 +153,7 @@ export function newPool(target: Weights, candidates: Candidate[], answers?: Pool
 // New candidates for a pool that ran out: what's showing stays, and the unused rest makes way.
 export function refill(pool: Pool, target: Weights, candidates: Candidate[]): Pool {
   const showing = pool.candidates.filter(candidate => pool.shown.includes(candidate.workId))
-  return { ...pool, target, declines: 0,
+  return { ...pool, target, declines: 0, short: false,
     candidates: [...showing, ...candidates.filter(candidate => !showing.some(({ workId }) => workId === candidate.workId))] }
 }
 
@@ -157,7 +161,7 @@ export function refill(pool: Pool, target: Weights, candidates: Candidate[]): Po
 export function clearPlace(saved: Saved, set: SetId, workId: string): Saved {
   const pool = saved.pools[set]
   return pool ? { ...saved, pools: { ...saved.pools, [set]: { ...pool,
-    shown: pool.shown.map(id => id === workId ? null : id), declines: pool.declines + 1 } } } : saved
+    shown: pool.shown.map(id => id === workId ? null : id), declines: pool.declines + 1, short: false } } } : saved
 }
 export function keepGoing(saved: Saved, set: SetId): Saved {
   const pool = saved.pools[set]

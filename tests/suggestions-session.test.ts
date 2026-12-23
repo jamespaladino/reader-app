@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { blankBook, blankReading, type Entry, type Metadata } from '../src/library.ts'
 import { currentPool, newPool } from '../src/suggestions/pool.ts'
 import { createServices, matchKey, type Services } from '../src/suggestions/services.ts'
-import { createSession } from '../src/suggestions/session.ts'
+import { createSession, workIdOf } from '../src/suggestions/session.ts'
 import { blankSaved, type Candidate, type Saved } from '../src/suggestions/types.ts'
 
 const candidate = (id: number): Candidate => ({ workId: `OL${id}W`, genres: [], reason: 'Because.',
@@ -125,12 +125,12 @@ describe('a session', () => {
     expect(storage.saved.pools.reading!.shown).toHaveLength(15)
     expect(storage.saved.pools.reading!.shown).not.toContain(null)
     expect(services.suggest).toHaveBeenCalledTimes(1)
-    session.more()
     vi.mocked(services.suggest).mockResolvedValue(range(30, 15))
+    session.more()
     // Waits for the places it already added rather than adding more.
     session.more()
     expect(storage.saved.pools.reading!.shown).toHaveLength(20)
-    await session.find('reading', 'more')
+    await settled(session)
     expect(services.suggest).toHaveBeenCalledTimes(2)
     expect(new Set(storage.saved.pools.reading!.shown).size).toBe(20)
     expect(storage.saved.pools.reading!.shown).not.toContain(null)
@@ -273,6 +273,45 @@ describe('a session', () => {
     vi.mocked(services.suggest).mockResolvedValue(range(20, 15))
     session.retry(); session.topUp(); await settled(session)
     expect(storage.saved.pools.reading!.shown).toHaveLength(12)
+  })
+
+  it('doesn’t ask again for a place it couldn’t fill until a button does', async () => {
+    const { session, storage, services } = setup(undefined, { suggest: vi.fn(async () => range(1, 5)) })
+    session.show('reading'); await settled(session)
+    await session.act('reading', storage.saved.pools.reading!.shown[1]!, 'no')
+    session.topUp(); await settled(session)
+    expect(services.suggest).toHaveBeenCalledTimes(2)
+    const again = createSession(services)
+    again.topUp(); await settled(again)
+    expect(services.suggest).toHaveBeenCalledTimes(2)
+    vi.mocked(services.suggest).mockResolvedValue(range(20, 15))
+    again.more(); await settled(again)
+    expect(services.suggest).toHaveBeenCalledTimes(3)
+    expect(storage.saved.pools.reading!.shown).toHaveLength(5)
+    expect(storage.saved.pools.reading!.shown).not.toContain(null)
+  })
+
+  it('lets Search for books take over when the other tab’s request came to nothing', async () => {
+    const alone = vi.fn<Services['alone']>(async () => {})
+    const { session, storage, services } = setup(undefined, { alone })
+    storage.saved = { ...blankSaved, showing: 'reading', pools: { reading: newPool({ Artist: 30, Warrior: 40, Philosopher: 30 }, range(1, 4)) } }
+    session.changed(); session.topUp(); await settled(session)
+    expect(services.suggest).not.toHaveBeenCalled()
+    alone.mockImplementation((_, work) => work())
+    session.more(); await settled(session)
+    expect(services.suggest).toHaveBeenCalledTimes(1)
+  })
+
+  it('links a To Read book that had no work ID, so marking it Read leaves nothing to classify', async () => {
+    const { session, storage } = setup()
+    await session.find('reading', 'set')
+    const id = storage.saved.pools.reading!.shown[0]!
+    const { book } = storage.saved.pools.reading!.candidates.find(item => item.workId === id)!
+    const unlinked = { ...entry({ ...book, external_source: null, external_id: null }), status: 'want' as const }
+    session.setEntries([unlinked])
+    await session.act('reading', id, 'read')
+    expect(workIdOf(unlinked, storage.saved)).toBe(id)
+    expect(session.get().classifications[id]).toBeDefined()
   })
 
   it('knows the classification of a book as soon as it’s added', async () => {
