@@ -98,8 +98,18 @@
       "stage": "structure",
       "event": "no",
       "reason": "Add a Usage tab beside Insights that shows what each run costs, so I can test the real API."
+    },
+    {
+      "date": "2026-12-23T22:39:53.244Z",
+      "stage": "structure",
+      "event": "tests-locked",
+      "note": "changed tests approved",
+      "files": [
+        "tests/acceptance/helpers.ts",
+        "tests/acceptance/suggestions.spec.ts"
+      ]
     }
   ],
   "review": "/Users/jamespaladino/dev/lifestyle-app/.gate/shots/structure-4/index.html",
-  "acceptanceHash": "2ddb93e55d8f204836d0a4d6839c62b2d8ec4d585d31cc9c8bd009b514058204"
+  "acceptanceHash": "82dfd35fb85908ef6ee56630538f0cd907ed41a6141f8775e8b40823975f9faa"
 }
