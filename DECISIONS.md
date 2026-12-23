@@ -3,5 +3,13 @@
 One line per decision, newest first: the date, what was decided and why. Include
 reverts and anything that was rejected, since git records what changed but not why.
 
-- 2026-12-23: Started from the app kit. Brief and spec come first; the framework is
-  chosen in the spec. Type and colour are chosen in the style pass.
+- 2026-12-22: Weights saved earlier in the browser aren't reused, because they measured a
+  book's themes and have no benefits.
+- 2026-12-22: Not interested offers Undo, because otherwise one wrong tap hides a book for
+  good.
+- 2026-12-22: Suggestions and feedback stay in the browser. Only classifications are shared,
+  in Supabase. James approved this with the brief.
+- 2026-12-22: Fixed two existing colours that failed the UI check rather than exempting
+  them. James approved it, including the one in Insights, which is otherwise out of scope.
+- 2026-12-22: Used the app kit on an existing app, on the `suggestions` branch. The spec
+  covers the Suggestions page only.
