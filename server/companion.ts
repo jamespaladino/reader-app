@@ -5,7 +5,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { resolve } from 'node:path'
 import { z } from 'zod'
 import { contextBlock, fitContext, recentTurns, systemPrompt } from '../src/ai/prompt.ts'
-import type { ChatEvent, ChatRequest, CompanionStatus, UsageSummary } from '../src/ai/types.ts'
+import type { ChatEvent, JobEvent, ChatRequest, CompanionStatus, UsageSummary } from '../src/ai/types.ts'
 import { BudgetExceeded, createBudget, type Budget } from './budget.ts'
 import { costOf, ratesFor, tiers, worstCaseCost } from './pricing.ts'
 import { classifyJob, suggestJob, type Job } from './suggestions.ts'
@@ -149,7 +149,8 @@ export function createCompanion({ env, provider = providerFor(env), budget }: { 
     }
   }
 
-  // Runs one of the Suggestions page's jobs within the same budget, and answers once with checked JSON.
+  // Runs one of the Suggestions page's jobs within the same budget, and answers once with checked JSON. A page that accepts
+  // a stream gets the answer's summary as it's written first.
   async function runJob(req: IncomingMessage, res: ServerResponse, create: (body: unknown) => Job) {
     if (!provider) return json(res, 503, { error: (await status(req)).message })
     const job = create(JSON.parse(await readBody(req)))
@@ -169,21 +170,41 @@ export function createCompanion({ env, provider = providerFor(env), budget }: { 
     const controller = new AbortController()
     res.on('close', () => { if (!res.writableFinished) controller.abort() })
     const started = Date.now()
-    let answer = ''
+    let answer = '', sent = 0
+    const streams = !!job.summary && !!req.headers.accept?.includes('application/x-ndjson')
+    const emit = (event: JobEvent<unknown>) => {
+      if (!res.headersSent) res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' })
+      if (!res.writableEnded) res.write(JSON.stringify(event) + '\n')
+    }
+    // Once text has been sent, an error can only follow it.
+    const fail = (status: number, error: string) => {
+      if (!res.headersSent) return json(res, status, { error })
+      emit({ type: 'error', message: error })
+      res.end()
+    }
     try {
       const result = await provider.stream({ ...tier, model, system: job.system, messages: [{ role: 'user', content: job.message }],
-        signal: controller.signal, schema: job.schema, mock: job.mock }, text => { answer += text })
+        signal: controller.signal, schema: job.schema, mock: job.mock }, text => {
+        answer += text
+        const summary = streams ? job.summary!(answer) : ''
+        if (summary.length > sent) emit({ type: 'text', text: summary.slice(sent) })
+        sent = Math.max(sent, summary.length)
+      })
       await settle?.({ model: result.model, feature: job.feature, run, costUsd: costOf(hasRates(result.model) ? result.model : model, result),
         inputTokens: result.inputTokens + result.cacheReadTokens + result.cacheWriteTokens, outputTokens: result.outputTokens, durationMs: Date.now() - started })
       const parsed = job.parse(answer, result.model)
-      if (!parsed.books.length) return json(res, 502, { error: 'The AI’s answer couldn’t be used. Try again.' })
-      return json(res, 200, parsed)
+      if (!parsed.books.length) return fail(502, 'The AI’s answer couldn’t be used. Try again.')
+      if (!streams) return json(res, 200, parsed)
+      emit({ type: 'done', result: parsed })
+      res.end()
     } catch (error) {
       // As in chat, a request stopped or broken after it began may still be billed.
       await settle?.(answer || controller.signal.aborted ? { model, feature: job.feature, run, costUsd: worstCase() } : undefined)
       if (controller.signal.aborted) return
-      if (error instanceof ProviderError) return json(res, error.status, { error: error.message })
-      throw error
+      if (error instanceof ProviderError) return fail(error.status, error.message)
+      if (!res.headersSent) throw error
+      console.error('[companion] request failed:', error instanceof Error ? error.message : error)
+      fail(500, 'The AI request failed.')
     }
   }
 

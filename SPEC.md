@@ -83,9 +83,10 @@ never in a published build. Errors show above the tabs.
   how long the AI took and its cost. A run is one press of a button, however many requests it takes. A run that stopped early shows the most it
   could have cost. Says so when there are none yet. If loading fails, it says so with **Try
   again**, and keeps the costs already showing.
-- **suggesting:** says it's finding books. The rest of the page stays usable.
+- **suggesting:** says it's finding books. Above that, a sentence or two on why these books
+  appears word by word as the AI writes it, and stays above the books when they arrive. The rest of the page stays usable.
 - **suggestions:** after searching with nothing chosen. Five books in place of the
-  questions. **Back** returns to the questions with the answers kept. The target and what the
+  questions, under the summary of why they were chosen. **Back** returns to the questions with the answers kept. The target and what the
   five add up to aren't shown: they're how the suggestions work, not something to read.
 - **answered:** after searching with something chosen. The same, shaped by the answers.
   Going back and searching the other way shows that set again without a new request, so the
@@ -203,6 +204,10 @@ Usage in Settings. Both return JSON, which the server checks before using.
   top authors and genres, up to 60 titles with ratings (highest rated and most recent
   first), up to 30 To Read titles, and recent feedback.
 
+The same answer starts with the summary, so it can be read while the books are being found. It says
+what in the reader's reading, answers or prompt led to the list, in plain words, and names none of
+the books, because only five of the 15 show. Show more keeps the first summary.
+
 The server drops any book that isn't the chosen type. Every candidate is matched on Open
 Library first. Unmatched books, books in your library as
 Read or Reading, and books you turned down are dropped. A To Read book can be suggested; its
@@ -251,6 +256,7 @@ Reading nutrition
 Suggestions
 - While finding books, it says so and the percentages stay.
 - A set has five books, each with 3 to 6 benefits and a reason.
+- Why these books were chosen is said above them, and appears while they're still being found.
 - A set shows no percentages: not its target, what the five add up to, or each book's weights.
 - No suggestions show until you search. With nothing chosen, Search for books shows five from
   your reading in place of the questions.

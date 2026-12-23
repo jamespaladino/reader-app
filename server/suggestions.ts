@@ -26,10 +26,11 @@ const suggestInput = z.object({
 
 const string = { type: 'string' }
 const strings = { type: 'array', items: string }
-const listOf = (fields: Record<string, unknown>) => {
+// `first` goes before the books, and the answer keeps that order.
+const listOf = (fields: Record<string, unknown>, first: Record<string, unknown> = {}) => {
   const properties = { ...fields, artist: { type: 'integer' }, warrior: { type: 'integer' }, philosopher: { type: 'integer' }, benefits: strings, rationale: string }
-  return { type: 'object', additionalProperties: false, required: ['books'], properties: {
-    books: { type: 'array', items: { type: 'object', additionalProperties: false, required: Object.keys(properties), properties } } } }
+  return { type: 'object', additionalProperties: false, required: [...Object.keys(first), 'books'], properties: {
+    ...first, books: { type: 'array', items: { type: 'object', additionalProperties: false, required: Object.keys(properties), properties } } } }
 }
 
 const answerShape = z.object({ books: z.array(z.unknown()) })
@@ -69,6 +70,8 @@ export type Job = {
   schema: Record<string, unknown>
   // What the mock provider answers.
   mock: string
+  // The summary so far, from an answer that may be unfinished. Only for jobs that have one.
+  summary?(answer: string): string
   parse(answer: string, model: string): { model: string; books: unknown[] }
 }
 
@@ -99,6 +102,12 @@ export function classifyJob(body: unknown): Job {
   }
 }
 
+// The summary comes first in the answer, so it can be read while the books are still being written.
+export function summarySoFar(answer: string) {
+  const written = answer.match(/^\s*\{\s*"summary"\s*:\s*"((?:[^"\\]|\\(?:["\\/bfnrt]|u[\da-fA-F]{4}))*)/)?.[1]
+  try { return written ? JSON.parse(`"${written}"`) as string : '' } catch { return '' }
+}
+
 const suggestedShape = z.object({
   fiction: z.boolean(), title: z.string().trim().min(1).max(500), author: z.string().trim().min(1).max(200),
   genres: z.array(z.string().trim().min(1).max(60)).transform(genres => genres.slice(0, 3)), reason: z.string().trim().min(1).max(600),
@@ -118,10 +127,11 @@ export function suggestJob(body: unknown): Job {
     .map(({ book }) => ({ ...book, rationale: 'A mock classification. No AI was called.', reason: 'A mock reason. No AI was called.' }))
   return {
     feature: 'suggest-books', system: suggestInstructions(input.prompt), message: JSON.stringify(input),
-    schema: listOf({ title: string, author: string, fiction: { type: 'boolean' }, genres: strings, reason: string }),
-    mock: JSON.stringify({ books: mock }),
+    schema: listOf({ title: string, author: string, fiction: { type: 'boolean' }, genres: strings, reason: string }, { summary: string }),
+    mock: JSON.stringify({ summary: 'A mock summary of why these books suit you. No AI was called.', books: mock }),
+    summary: summarySoFar,
     parse(answer, model): SuggestResponse {
-      return { model, books: parseBooks(answer, (item, classified) => {
+      return { model, summary: summarySoFar(answer).trim(), books: parseBooks(answer, (item, classified) => {
         const parsed = suggestedShape.safeParse(item)
         if (!parsed.success) return null
         const { fiction, ...book } = parsed.data

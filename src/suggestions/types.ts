@@ -63,6 +63,8 @@ export type Pool = {
   answers?: Answers
   // Or the prompt it was made from.
   prompt?: string
+  // Why these books, in the AI's words. Missing on sets saved before there was one.
+  summary?: string
   // The last request failed or found too few, so only a button asks again, not reopening the page.
   short?: boolean
   // Missing on sets saved before Diagnostics.
@@ -95,6 +97,8 @@ export type SetView = {
   // `declined` is there once it's been turned down, with the reason if one was given.
   books: ({ candidate: Candidate; status?: Status; canDecline: boolean; declined?: { why?: Why } } | null)[]
   finding: boolean
+  // Why these books. Grows while a new set is being found.
+  summary?: string
 }
 
 // One candidate as the ranking sees it. `gap` is how many points would have to move to match the target.

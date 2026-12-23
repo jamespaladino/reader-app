@@ -16,6 +16,8 @@ export type SessionState = {
   classifying?: { done: number; total: number }
   // A whole new set, or more candidates for one that's showing.
   finding: Partial<Record<SetId, 'set' | 'more'>>
+  // What's been written so far of why these books, for sets being found.
+  summaries: Partial<Record<SetId, string>>
   // Books put in the library from here. `done` ones go once the library has them. Kept in memory only.
   adding: { candidate: Candidate; status: Status; done: boolean }[]
   // AI requests finished since the app opened, whether or not they worked.
@@ -29,7 +31,7 @@ export const message = (error: unknown) => error instanceof Error ? error.messag
 export function workIdOf({ book }: Entry, saved: Saved) { return linkedWorkId(book) ?? saved.matches[matchKey(book)] }
 
 export function createSession(services: Services) {
-  let state: SessionState = { saved: services.load(), classifications: {}, finding: {}, adding: [], requests: 0 }
+  let state: SessionState = { saved: services.load(), classifications: {}, finding: {}, summaries: {}, adding: [], requests: 0 }
   let entries: Entry[] = []
   const listeners = new Set<() => void>()
   // Sets another tab is already finding books for. Left to it until it saves something.
@@ -126,6 +128,8 @@ export function createSession(services: Services) {
     if (state.finding[id]) return
     // Stays false when another tab is already doing it.
     let ran = false
+    const write = (summary?: string) => set({ summaries: { ...state.summaries, [id]: summary } })
+    write()
     set({ finding: { ...state.finding, [id]: kind } })
     try {
       await services.alone(id, async () => {
@@ -139,11 +143,11 @@ export function createSession(services: Services) {
         const { target, ...steps } = targetFor(answers)
         const sent = readerSummary(entries, before, target, answers, prompt)
         let took = { ms: 0, aiMs: 0 }
-        const candidates: Candidate[] = await counted(services.suggest(sent, (aiMs, restMs) => { took = { ms: aiMs + restMs, aiMs } }))
+        const candidates: Candidate[] = await counted(services.suggest(sent, (aiMs, restMs) => { took = { ms: aiMs + restMs, aiMs } }, write))
         update(current => {
           const pool = current.pools[id]
           return { ...current, pools: { ...current.pools,
-            [id]: { ...kind === 'more' && pool ? refill(pool, target, candidates) : newPool(target, candidates, answers, prompt),
+            [id]: { ...kind === 'more' && pool ? refill(pool, target, candidates) : { ...newPool(target, candidates, answers, prompt), summary: state.summaries[id] },
               made: { ...steps, sent, took, at: new Date().toISOString(), kept: kind === 'more' ? pool?.shown.filter(id => id !== null) : undefined } } } }
         })
         if (needsMore(state.saved.pools[id])) throw new Error("Couldn't find enough new books. Try again.")

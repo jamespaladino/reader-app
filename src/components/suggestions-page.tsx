@@ -14,6 +14,7 @@ import { setSize } from '@/suggestions/pool'
 import { questions } from '@/suggestions/questions'
 import { promptLimit } from '@/suggestions/requests'
 import { setNames, type NutritionRow, type Candidate, type SetId, type SetView, type SuggestionsModel, type Way, type Why } from '@/suggestions/types'
+import { MessageResponse } from './ai-elements/message'
 import { ArchetypeWeightRows } from './archetype-weights'
 import { BlankState, Cover, FormField, ListCard, Modal, Page, PageLoader } from './common'
 import { SuggestionsDiagnostics } from './suggestions-diagnostics'
@@ -334,6 +335,10 @@ function SuggestionSet({ set, back, more, press, read, because, undo }: {
 
   return <section ref={list} {...section(setNames[set.id])} className={cn(sectionStyle, 'grid min-w-0 grid-cols-1')}>
     {back && <Button variant="ghost" className="-ml-2.5 mb-3 justify-self-start" onClick={back}><ChevronLeft />Back</Button>}
+    {/* Each word fades in as it's written, while the books are still being found. */}
+    {set.summary && <div role="note" aria-label="Why these books" className="mb-6 max-w-xl">
+      <MessageResponse skipHtml mode={starting ? 'streaming' : 'static'} animated isAnimating={starting}>{set.summary}</MessageResponse>
+    </div>}
     {set.books.map((item, index) => <Place key={index} index={index} content={[item?.candidate.workId, item?.status, !!item?.declined].join()}>
       {item ? <SuggestedBook candidate={item.candidate} status={item.status} canDecline={item.canDecline} declined={item.declined}
           because={why => because(item.candidate, why)} undo={() => undo(item.candidate)}

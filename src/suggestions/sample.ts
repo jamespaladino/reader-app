@@ -85,12 +85,17 @@ const matches = Object.fromEntries(entries.filter(entry => entry.id === 'sample-
 const base: Saved = { ...blankSaved, matches }
 const read = entries.flatMap(entry => { const found = classified[entry.book.external_id ?? '']; return found ? [{ entry, classification: found }] : [] })
 const target = readingTarget(read, 2026)
-const one: Saved = { ...base, showing: 'reading', pools: { reading: newPool(target, readingIdeas) } }
+const summaries = {
+  reading: 'You’ve spent the last few years with quiet, reflective books like Stoner. These lean the other way, towards people who act, risk something and keep going.',
+  answers: 'You asked for courage and a push into action. These follow people who find their nerve, with enough of the inward writing you rate highly.',
+  prompt: 'You asked for something funny about getting older. These keep a light touch, with the honesty you liked in Stoner.',
+}
+const one: Saved = { ...base, showing: 'reading', pools: { reading: { ...newPool(target, readingIdeas), summary: summaries.reading } } }
 const answers = { develop: ['Courage'], experience: ['Action'] }
-const answered: Saved = { ...base, showing: 'answers', answers, pools: { ...one.pools, answers: { ...newPool(answersTarget(target, answers), answersIdeas, answers),
+const answered: Saved = { ...base, showing: 'answers', answers, pools: { ...one.pools, answers: { ...newPool(answersTarget(target, answers), answersIdeas, answers), summary: summaries.answers,
   made: { ...recentShare(read, 2026), took: { ms: 31400, aiMs: 24300 }, at: new Date().toISOString(), reading: target, wanted: answersMix(answers), sent: readerSummary(entries, base, answersTarget(target, answers), answers) } } } }
 const prompt = 'Something funny about getting older, not too heavy'
-const prompted: Saved = { ...answered, way: 'prompt', aside: 'answers', showing: 'prompt', prompt, pools: { ...answered.pools, prompt: { ...newPool(target, [...moreIdeas, ...readingIdeas], undefined, prompt),
+const prompted: Saved = { ...answered, way: 'prompt', aside: 'answers', showing: 'prompt', prompt, pools: { ...answered.pools, prompt: { ...newPool(target, [...moreIdeas, ...readingIdeas], undefined, prompt), summary: summaries.prompt,
   made: { ...recentShare(read, 2026), took: { ms: 29800, aiMs: 23100 }, at: new Date().toISOString(), reading: target, sent: readerSummary(entries, base, target, undefined, prompt) } } } }
 const short: Saved = { ...base, showing: 'reading', pools: { reading: newPool(target, readingIdeas.slice(0, 4)) } }
 
@@ -111,7 +116,12 @@ const setups: Record<string, Setup> = {
   unclassified: { saved: blankSaved, services: { classifications: async () => ({}) } },
   classifying: { services: { classifications: async () => ({}), classify: never }, start: 'classify' },
   nutrition: {},
-  suggesting: { services: { suggest: never }, start: 'suggest' },
+  // The summary arrives a word at a time, and the books never do.
+  suggesting: { services: { suggest: (_request, _timed, summary) => {
+    const words = summaries.reading.split(' ')
+    words.forEach((_, index) => setTimeout(() => summary?.(words.slice(0, index + 1).join(' ')), 60 * index))
+    return never()
+  } }, start: 'suggest' },
   suggestions: { saved: one },
   answered: { saved: answered },
   prompt: { saved: { ...base, way: 'prompt' } },
@@ -135,8 +145,11 @@ export function sampleSetup(state: string) {
     onChange: () => () => {},
     alone: (_, work) => work(),
     match: async books => Object.fromEntries(books.map(book => [matchKey(book), null])),
-    suggest: async ({ avoid, prompt }) => (prompt ? [...moreIdeas, ...answersIdeas, ...readingIdeas] : [...readingIdeas, ...answersIdeas, ...moreIdeas]).filter(({ book }) => !avoid.includes(book.title))
-      .slice(avoid.length ? 10 : 0).slice(0, 15),
+    suggest: async ({ avoid, prompt, benefits }, _timed, summary) => {
+      summary?.(prompt ? summaries.prompt : benefits.length ? summaries.answers : summaries.reading)
+      return (prompt ? [...moreIdeas, ...answersIdeas, ...readingIdeas] : [...readingIdeas, ...answersIdeas, ...moreIdeas]).filter(({ book }) => !avoid.includes(book.title))
+        .slice(avoid.length ? 10 : 0).slice(0, 15)
+    },
     addBook: async () => {},
     usage: async () => usage,
     ...setup.services,

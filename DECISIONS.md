@@ -13,6 +13,10 @@ reverts and anything that was rejected, since git records what changed but not w
   for, and Search for books at the end adds five more. Usage and Diagnostics show how long a search took.
 - 2026-12-22: A Diagnostics tab shows why each book was suggested, so James can tune the archetypes
   and decide what readers see. It and Usage only appear on the dev server.
+- 2026-12-23: A short summary above the books says why they were chosen, streamed as it's written.
+  James asked for this. It's the first thing in the same AI answer, so it fills the wait and needs
+  no second request. It names none of the books, because it's written before five are picked. It
+  uses the AI Elements response component the companion already has.
 - 2026-12-23: The button at the end of the list says Show more, not Search for books. James asked
   for this.
 - 2026-12-23: A second way to ask, Your own prompt, beside the Questions, so James can compare

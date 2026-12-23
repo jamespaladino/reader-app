@@ -16,7 +16,8 @@ Rewritten at the end of every session, so the next one starts where this one sto
   Questions, for one-word options with several answers each, and for Show more at the end of
   the list. All built and reviewed once; the six findings are fixed and have unit tests. The fixes
   themselves haven't been reviewed.
-- Not tried yet: a prompt with the real AI. Usage lists both ways as Search for books.
+- Then a short summary above the books, streamed from the same AI answer. Not reviewed yet.
+- Not tried yet: a prompt or the summary with the real AI. Usage lists both ways as Search for books.
 - `.review/new-tests.patch` holds the updated acceptance tests. They wait for James to install
   and approve them. Nine locked tests fail until then, because they describe the old behaviour.
 

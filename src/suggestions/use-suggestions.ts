@@ -17,7 +17,7 @@ function sessionFor(services: Services) {
 // `start` begins a request as the page opens, so the preview can show it in progress.
 export function useSuggestions(entries: Entry[], services: Services, start?: 'classify' | 'suggest'): SuggestionsModel {
   const session = sessionFor(services)
-  const { saved, classifications, classifying, finding, failure, adding } = useSyncExternalStore(session.subscribe, session.get)
+  const { saved, classifications, classifying, finding, summaries, failure, adding } = useSyncExternalStore(session.subscribe, session.get)
   const [loading, setLoading] = useState(true)
   const [unavailable, setUnavailable] = useState<string>()
   const [ready, setReady] = useState(false)
@@ -83,7 +83,7 @@ export function useSuggestions(entries: Entry[], services: Services, start?: 'cl
   function view(id: SetId): SetView {
     const shown = starting || !pool ? Array<null>(setSize).fill(null)
       : pool.shown.map(workId => pool.candidates.find(candidate => candidate.workId === workId) ?? null)
-    return { id, finding: !!finding[id],
+    return { id, finding: !!finding[id], summary: starting ? summaries[id] : pool?.summary,
       books: shown.map(candidate => {
         if (!candidate) return null
         const added = adding.find(item => item.candidate.workId === candidate.workId)

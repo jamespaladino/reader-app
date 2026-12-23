@@ -31,4 +31,5 @@ export type SuggestRequest = {
   // Titles not to suggest: reading now, already showing, or already acted on.
   avoid: string[]
 }
-export type SuggestResponse = { model: string; books: (Classified & { title: string; author: string; genres: string[]; reason: string })[] }
+// `summary` says why these books, before any of them.
+export type SuggestResponse = { model: string; summary?: string; books: (Classified & { title: string; author: string; genres: string[]; reason: string })[] }

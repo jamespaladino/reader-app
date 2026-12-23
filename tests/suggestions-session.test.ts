@@ -111,6 +111,22 @@ describe('a session', () => {
       expect(session.get().failure?.from).toBe('reading')
     })
 
+    it('keeps the summary with its set, and Show more keeps the first one', async () => {
+      const summaries = ['First.', 'Second.']
+      let from = 1
+      const suggest = vi.fn<Services['suggest']>(async (_request, _timed, summary) => {
+        summary?.('Fir'); summary?.(summaries.shift()!)
+        return range((from += 20) - 20, 5)
+      })
+      const { session, storage } = setup(undefined, { suggest })
+      session.search(); await idle(session, 'reading')
+      expect(storage.saved.pools.reading!.summary).toBe('First.')
+      session.more(); await idle(session, 'reading')
+      expect(suggest).toHaveBeenCalledTimes(2)
+      expect(storage.saved.pools.reading!.shown).toHaveLength(10)
+      expect(storage.saved.pools.reading!.summary).toBe('First.')
+    })
+
     it('Try again after Back brings the short set back and asks for the rest', async () => {
       const { session, requests } = byHand()
       search(session, 'Funny')

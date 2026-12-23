@@ -87,3 +87,6 @@ export type CompanionStatus = {
   budget: { limitUsd: number; spentUsd: number }
   message?: string
 }
+
+// One line of a Suggestions job that streams: its summary as it's written, then the whole answer.
+export type JobEvent<Result> = { type: 'text'; text: string } | { type: 'done'; result: Result } | { type: 'error'; message: string }
