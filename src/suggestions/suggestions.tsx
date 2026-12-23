@@ -1,19 +1,23 @@
 // Connects the Suggestions page to the library and the account it's opened in.
-import { useMemo, useRef } from 'react'
 import { SuggestionsPage } from '../components/suggestions-page'
 import { blankBook, duplicate, type Entry, type Metadata, type Reading } from '../library'
 import { bookDetails } from '../open-library'
-import { createServices } from './services'
+import { createServices, type Services } from './services'
 import { useSuggestions } from './use-suggestions'
 
-export function Suggestions({ account, userId, entries, add, update }: {
-  account: string; userId?: string; entries: Entry[]
+type Library = {
+  entries: Entry[]
   add: (book: Metadata, reading: Reading) => Promise<unknown>; update: (entry: Entry, reading: Partial<Reading>) => Promise<unknown>
-}) {
-  const library = useRef({ entries, add, update })
-  library.current = { entries, add, update }
-  const services = useMemo(() => createServices(account, userId, blankBook, async (book, reading) => {
-    const { entries, add, update } = library.current
+}
+// Kept for as long as the app is open, so requests carry on when the page is left.
+const accounts = new Map<string, { library: Library; services: Services }>()
+
+function servicesFor(account: string, userId: string | undefined, library: Library) {
+  const id = account + ':' + (userId ?? '')
+  const known = accounts.get(id)
+  if (known) { known.library = library; return known.services }
+  const made = { library, services: createServices(account, userId, blankBook, async (book, reading) => {
+    const { entries, add, update } = made.library
     const existing = entries.find(entry => duplicate(entry.book, book))
     // Already on the To Read list, so its status changes in place.
     if (existing) {
@@ -23,6 +27,11 @@ export function Suggestions({ account, userId, entries, add, update }: {
     }
     // The description and subjects, as when adding a book from search. The book is added without them if that fails.
     await add(await bookDetails({ book }).catch(() => book), reading)
-  }), [account, userId])
-  return <SuggestionsPage model={useSuggestions(entries, services)} />
+  }) }
+  accounts.set(id, made)
+  return made.services
+}
+
+export function Suggestions({ account, userId, ...library }: Library & { account: string; userId?: string }) {
+  return <SuggestionsPage model={useSuggestions(library.entries, servicesFor(account, userId, library))} />
 }

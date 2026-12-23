@@ -6,7 +6,8 @@ create table public.book_classifications (
   artist smallint not null check (artist between 0 and 100 and artist % 5 = 0),
   warrior smallint not null check (warrior between 0 and 100 and warrior % 5 = 0),
   philosopher smallint not null check (philosopher between 0 and 100 and philosopher % 5 = 0),
-  benefits text[] not null check (cardinality(benefits) between 3 and 6),
+  benefits text[] not null check (cardinality(benefits) between 3 and 6 and array_position(benefits, null) is null
+    and '' <> all (benefits) and length(array_to_string(benefits, '')) <= 360),
   rationale text not null check (length(rationale) between 1 and 600),
   model text not null check (length(model) between 1 and 100),
   created_at timestamptz not null default now(),

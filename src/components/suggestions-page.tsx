@@ -1,6 +1,7 @@
 // The Suggestions page (see SPEC.md). It shows a SuggestionsModel and holds no logic of its own.
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { toast } from 'sonner'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { FieldLabel, Field } from '@/components/ui/field'
@@ -12,10 +13,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { archetypes } from '@/insights/classification'
 import { cn } from '@/lib/utils'
 import { questions } from '@/suggestions/questions'
-import { setNames, type NutritionRow, type SetId, type SetView, type SuggestionsModel, type Weights } from '@/suggestions/types'
+import { setNames, type NutritionRow, type SetId, type Action, type Candidate, type SetView, type SuggestionsModel, type Weights } from '@/suggestions/types'
 import { ArchetypeWeightRows } from './archetype-weights'
+import { errorMessage } from './book-forms'
 import { BlankState, Cover, ListCard, Modal, Page, PageLoader, usePhone } from './common'
-import { Benefits, greyscale, SuggestedBook } from './suggested-book'
+import { AlreadyRead, Benefits, greyscale, SuggestedBook, useBookActions } from './suggested-book'
 
 const count = (n: number) => n + (n === 1 ? ' book' : ' books')
 
@@ -31,6 +33,24 @@ function Mix({ weights, className }: { weights: Weights; className?: string }) {
 export function SuggestionsPage({ model }: { model: SuggestionsModel }) {
   const phone = usePhone()
   const [tab, setTab] = useState<SetId>('reading')
+  const books = useBookActions(model.act)
+  // The book whose Already read dialog is open. Held here, so the dialog outlasts the switch between tabs and columns.
+  const [asking, setAsking] = useState<{ set: SetId; index: number; candidate: Candidate }>()
+  // The book last passed over with Suggest another, so its replacement can be announced.
+  const [passed, setPassed] = useState<{ set: SetId; index: number; workId: string }>()
+  const askedAt = useRef<string>(undefined)
+
+  // Closing the dialog puts focus back in the place it was opened from.
+  useEffect(() => {
+    if (asking || !askedAt.current) return
+    // After the dialog has finished handing focus back.
+    const timer = setTimeout(() => {
+      const place = document.querySelector<HTMLElement>(`[data-place="${askedAt.current}"]`)
+      askedAt.current = undefined
+      if (place) focusPlace(place)
+    })
+    return () => clearTimeout(timer)
+  }, [asking])
 
   if (model.loading) return <Page title="Suggestions"><PageLoader label="Loading your reading…" /></Page>
   if (model.empty) return <Page title="Suggestions">
@@ -43,6 +63,25 @@ export function SuggestionsPage({ model }: { model: SuggestionsModel }) {
   // Nothing to refine until the first set has a book in it, and no use answering without the AI to ask.
   const refine = reading && !(reading.finding && reading.books.every(book => !book)) && !model.unavailable
   const tabs = phone && model.sets.length > 1
+
+  const replacement = passed && model.sets.find(set => set.id === passed.set)?.books[passed.index]?.candidate
+  const announcement = replacement && replacement.workId !== passed.workId
+    ? `New suggestion: ${replacement.book.title} by ${replacement.book.authors.join(', ') || 'Unknown author'}` : ''
+
+  const actions: BookActions = {
+    saving: books.saving,
+    press(set, index, candidate, action) {
+      setPassed(action === 'another' ? { set, index, workId: candidate.workId } : undefined)
+      void books.run(set, candidate, action).catch(error => toast.error(errorMessage(error)))
+    },
+    alreadyRead(set, index, candidate) {
+      setPassed(undefined)
+      // On a phone the dialog's set is then the tab showing when it closes.
+      setTab(set)
+      askedAt.current = set + '-' + index
+      setAsking({ set, index, candidate })
+    },
+  }
 
   return <Page title="Suggestions" className={greyscale}>
     <div className="grid grid-cols-1 gap-10">
@@ -63,14 +102,52 @@ export function SuggestionsPage({ model }: { model: SuggestionsModel }) {
           <TabsList className="w-full">
             {model.sets.map(set => <TabsTrigger key={set.id} value={set.id}>{setNames[set.id]}</TabsTrigger>)}
           </TabsList>
-          {model.sets.map(set => <TabsContent key={set.id} value={set.id}><SuggestionSet set={set} act={model.act} tabbed /></TabsContent>)}
+          {model.sets.map(set => <TabsContent key={set.id} value={set.id}><SuggestionSet set={set} actions={actions} tabbed /></TabsContent>)}
         </Tabs>
         : <div className={cn('grid grid-cols-1 gap-x-10 gap-y-10', model.sets.length > 1 && '@2xl:grid-cols-2')}>
-          {model.sets.map(set => <SuggestionSet key={set.id} set={set} act={model.act} paired={model.sets.length > 1} />)}
+          {model.sets.map(set => <SuggestionSet key={set.id} set={set} actions={actions} paired={model.sets.length > 1} />)}
         </div>}
       </div>}
     </div>
+    <p role="status" aria-live="polite" className="sr-only">{announcement}</p>
+    {asking && <AlreadyRead title={asking.candidate.book.title} close={() => setAsking(undefined)}
+      save={reading => books.run(asking.set, asking.candidate, 'read', reading)} />}
   </Page>
+}
+
+type BookActions = {
+  saving: (set: SetId, workId: string) => boolean
+  press: (set: SetId, index: number, candidate: Candidate, action: Exclude<Action, 'read'>) => void
+  alreadyRead: (set: SetId, index: number, candidate: Candidate) => void
+}
+
+// The book's menu if there is a book, else the place itself.
+const focusPlace = (place: HTMLElement) => (place.querySelector<HTMLElement>('[aria-label="More actions"]') ?? place).focus({ preventScroll: true })
+
+// One of a set's five places. It stays while books come and go, so keyboard focus has somewhere to stay. When the
+// focused control goes, such as the whole book while another is found, focus stays in the place.
+function Place({ id, label, content, className, children }: {
+  id: string; label: string; content: string; className?: string; children: ReactNode
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  // Whether focus was last in this place. A removed control names nowhere it went, so this stays true.
+  const held = useRef(false)
+
+  useEffect(() => {
+    // After a closing menu has finished handing focus back.
+    const timer = setTimeout(() => {
+      const place = ref.current
+      if (place && held.current && (document.activeElement === document.body || document.activeElement === place)) focusPlace(place)
+    })
+    return () => clearTimeout(timer)
+  }, [content])
+
+  return <div ref={ref} data-place={id} role="group" aria-label={label} tabIndex={-1}
+    className={cn('min-w-0 rounded-lg outline-none focus-visible:ring-1 focus-visible:ring-ring', className)}
+    onFocus={() => { held.current = true }}
+    onBlur={event => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) held.current = false }}>
+    {children}
+  </div>
 }
 
 function Nutrition({ model }: { model: SuggestionsModel }) {
@@ -200,7 +277,7 @@ function Finding({ label, className }: { label: string; className?: string }) {
 }
 
 // Two sets side by side share their rows, so each place lines up with the one beside it.
-function SuggestionSet({ set, act, tabbed, paired }: { set: SetView; act: SuggestionsModel['act']; tabbed?: boolean; paired?: boolean }) {
+function SuggestionSet({ set, actions, tabbed, paired }: { set: SetView; actions: BookActions; tabbed?: boolean; paired?: boolean }) {
   const heading = useId()
   const starting = set.finding && set.books.every(book => !book)
 
@@ -211,14 +288,18 @@ function SuggestionSet({ set, act, tabbed, paired }: { set: SetView; act: Sugges
     <div className="@container pb-3">
       <div className="grid max-w-xl gap-1">
         <Total label="Target" weights={set.target} />
-        {set.actual && <Total label="These five" weights={set.actual} />}
+        {/* Hidden rather than removed while a place is empty, so the books below don't move. */}
+        {set.actual && <div className={cn(!set.books.every(Boolean) && 'invisible')}><Total label="These five" weights={set.actual} /></div>}
       </div>
     </div>
-    {set.books.map((item, index) => <div key={item?.candidate.workId ?? index} className={cn('min-w-0', paired && 'grid')}>
-      {item ? <SuggestedBook set={set.id} candidate={item.candidate} onToRead={item.onToRead} act={act} />
+    {set.books.map((item, index) => <Place key={index} id={set.id + '-' + index} label={'Suggestion ' + (index + 1)}
+      content={item ? item.candidate.workId + ' ' + item.onToRead : ''} className={paired ? 'grid' : undefined}>
+      {item ? <SuggestedBook candidate={item.candidate} onToRead={item.onToRead} saving={actions.saving(set.id, item.candidate.workId)}
+          press={action => actions.press(set.id, index, item.candidate, action)}
+          alreadyRead={() => actions.alreadyRead(set.id, index, item.candidate)} />
         : starting ? index === 0 && <Finding label="Finding books…" className="border-t py-6" />
         : set.finding && <Finding label="Finding another book…" className="border-t py-6" />}
-    </div>)}
+    </Place>)}
     <div>{set.results && <p className="border-t pt-3 text-sm text-muted-foreground">{set.results}</p>}</div>
   </section>
 }

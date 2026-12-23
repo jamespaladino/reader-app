@@ -39,7 +39,7 @@ export type Pool = {
 export type Saved = {
   version: 1
   answers: Answers
-  // Read books without an Open Library work ID, once looked up. Null when nothing matched.
+  // Work IDs looked up for Read books that aren't linked to Open Library, by matchKey. Null when nothing matched.
   matches: Record<string, string | null>
   pools: Partial<Record<SetId, Pool>>
   feedback: Feedback[]

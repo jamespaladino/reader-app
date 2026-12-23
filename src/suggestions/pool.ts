@@ -1,6 +1,6 @@
 // Choosing which candidates show, and what each action changes. Everything here is a plain function of what's saved.
 import { archetypes } from '../insights/classification.ts'
-import { duplicate, normalize, type Entry } from '../library.ts'
+import { blankBook, duplicate, normalize, type Entry } from '../library.ts'
 import { wantsNovelty } from './questions.ts'
 import type { Action, Candidate, Classification, Feedback, Pool, Saved, SetId, Weights } from './types.ts'
 
@@ -45,7 +45,8 @@ export function rank(candidates: Candidate[], target: Weights, feedback: Feedbac
 // Read, reading, turned down, added to To Read from here, or passed over in this pool.
 export function excluded(candidate: Candidate, pool: Pick<Pool, 'passed'> | undefined, saved: Saved, entries: Entry[]) {
   return entries.some(entry => entry.status !== 'want' && duplicate(entry.book, candidate.book))
-    || saved.feedback.some(item => item.workId === candidate.workId)
+    // Open Library can hold the same book under several work IDs.
+    || saved.feedback.some(({ workId, title, authors }) => workId === candidate.workId || duplicate({ ...blankBook, title, authors }, candidate.book))
     || !!pool?.passed.includes(candidate.workId)
 }
 
@@ -59,8 +60,7 @@ export function settle(saved: Saved, taste: Taste): Saved {
     const other = new Set(pools[id === 'reading' ? 'answers' : 'reading']?.shown)
     const usable = pool.candidates.filter(candidate => !excluded(candidate, pool, saved, taste.entries))
     const kept = pool.shown.map(workId => usable.some(candidate => candidate.workId === workId) ? workId : null)
-    // After three declines in a row the rest of the pool has missed, so wait for new candidates.
-    const next = pool.declines >= declineLimit ? [] : rank(
+    const next = rank(
       usable.filter(({ workId }) => !kept.includes(workId) && !other.has(workId)),
       pool.target, saved.feedback, taste, wantsNovelty(pool.answers ?? {}))
     const shown = kept.map(workId => workId ?? next.shift()?.workId ?? null)

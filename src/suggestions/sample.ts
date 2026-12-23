@@ -2,7 +2,7 @@
 // as in the app; only what it's connected to is made up, and nothing is saved.
 import { blankBook, blankReading, type Entry } from '../library'
 import { newPool } from './pool'
-import type { Services } from './services'
+import { matchKey, type Services } from './services'
 import { blankSaved, type Candidate, type Classification, type Saved } from './types'
 
 const classification = (Artist: number, Warrior: number, Philosopher: number, benefits: string, rationale: string): Classification =>
@@ -78,7 +78,7 @@ const candidates = (ideas: Idea[], from: number): Candidate[] => ideas.map(([tit
 })
 const [readingIdeas, answersIdeas, moreIdeas] = [candidates(forReading, 101), candidates(forAnswers, 201), candidates(more, 301)]
 
-const matches = { 'sample-8': null }
+const matches = Object.fromEntries(entries.filter(entry => entry.id === 'sample-8').map(entry => [matchKey(entry.book), null]))
 const base: Saved = { ...blankSaved, matches }
 const target = { Artist: 10, Warrior: 55, Philosopher: 35 }
 const one: Saved = { ...base, pools: { reading: newPool(target, readingIdeas) } }
@@ -111,7 +111,9 @@ export function sampleSetup(state: string) {
     status: async () => ({ mock: false }),
     classifications: async ids => Object.fromEntries(ids.flatMap(id => classified[id] ? [[id, classified[id]]] : [])),
     classify: async books => Object.fromEntries(books.map(({ workId }) => [workId, classified[workId]])),
-    match: async list => Object.fromEntries(list.map(entry => [entry.id, null])),
+    onChange: () => () => {},
+    alone: (_, work) => work(),
+    match: async books => Object.fromEntries(books.map(book => [matchKey(book), null])),
     suggest: async ({ avoid }) => [...readingIdeas, ...answersIdeas, ...moreIdeas].filter(({ book }) => !avoid.includes(book.title))
       .slice(avoid.length ? 10 : 0).slice(0, 15),
     addBook: async () => {},

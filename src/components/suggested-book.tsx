@@ -23,37 +23,46 @@ export function Benefits({ benefits }: { benefits: string[] }) {
   </ul>
 }
 
-export function SuggestedBook({ set, candidate, onToRead, act }: {
-  set: SetId; candidate: Candidate; onToRead: boolean; act: SuggestionsModel['act']
+type ReadingDetails = Parameters<SuggestionsModel['act']>[3]
+
+// Runs the actions on books. Held by the page, so an action in progress outlasts a change of layout.
+export function useBookActions(act: SuggestionsModel['act']) {
+  const [saving, setSaving] = useState<string[]>([])
+  // Set before React renders again, so a double press can't act twice.
+  const busy = useRef(new Set<string>())
+
+  return {
+    saving: (set: SetId, workId: string) => saving.includes(set + ' ' + workId),
+    // Runs an action once. Rejects when the book couldn't be saved.
+    async run(set: SetId, { workId, book }: Candidate, action: Action, reading?: ReadingDetails) {
+      const key = set + ' ' + workId
+      if (busy.current.has(key)) return
+      busy.current.add(key)
+      setSaving([...busy.current])
+      try {
+        const undo = await act(set, workId, action, reading)
+        if (undo) toast(book.title, { description: 'Won’t be suggested again', action: { label: 'Undo', onClick: undo } })
+        if (action === 'want') toast.success(book.title, { description: 'Added to To Read' })
+        if (action === 'read') toast.success(book.title, { description: 'Added to your library' })
+      } finally {
+        busy.current.delete(key)
+        setSaving([...busy.current])
+      }
+    },
+  }
+}
+
+export function SuggestedBook({ candidate, onToRead, saving, press, alreadyRead }: {
+  candidate: Candidate; onToRead: boolean; saving: boolean
+  press: (action: Exclude<Action, 'read'>) => void; alreadyRead: () => void
 }) {
   const { book, classification, reason, workId } = candidate
-  const [asking, setAsking] = useState(false)
-  const [saving, setSaving] = useState(false)
-  // Set before React renders again, so a double press can't act twice.
-  const busy = useRef(false)
-
-  // Runs an action once. Rejects when the book couldn't be saved.
-  async function run(action: Action, reading?: Parameters<SuggestionsModel['act']>[3]) {
-    if (busy.current) return
-    busy.current = true
-    setSaving(true)
-    try {
-      const undo = await act(set, workId, action, reading)
-      if (undo) toast(book.title, { description: 'Won’t be suggested again', action: { label: 'Undo', onClick: undo } })
-      if (action === 'want') toast.success(book.title, { description: 'Added to To Read' })
-      if (action === 'read') toast.success(book.title, { description: 'Added to your library' })
-    } finally {
-      busy.current = false
-      setSaving(false)
-    }
-  }
-  const press = (action: Action) => void run(action).catch(error => toast.error(errorMessage(error)))
 
   // Narrow: cover and title, then the rest across the full width. Wider: the cover keeps its own column. Widest, as
   // for a set on its own: the weights and actions move to a third column.
   return <article className="@container border-t py-6">
     <div className="grid grid-cols-[6rem_minmax(0,1fr)] gap-4 @md:grid-rows-[auto_auto_1fr] @3xl:grid-cols-[7rem_minmax(0,1fr)_16rem] @3xl:grid-rows-[auto_1fr] @3xl:gap-x-8">
-      <Cover book={book} className="self-start @md:row-span-3 @3xl:row-span-2" />
+      <Cover key={workId} book={book} className="self-start @md:row-span-3 @3xl:row-span-2" />
       <div className="min-w-0 self-center @md:self-start">
         <h3 className="text-lg leading-snug wrap-anywhere">{book.title}</h3>
         <p className="text-sm text-muted-foreground">{book.authors.join(', ') || 'Unknown author'}</p>
@@ -66,22 +75,23 @@ export function SuggestedBook({ set, candidate, onToRead, act }: {
       <div className="col-span-full grid content-start gap-4 @md:col-span-1 @md:col-start-2 @3xl:col-start-3 @3xl:row-span-2 @3xl:row-start-1">
         <ArchetypeWeightRows weights={classification.weights} />
         <div className="flex items-center gap-2">
-          {!onToRead && <Button variant="outline" disabled={saving} onClick={() => press('want')}>Add to To Read</Button>}
-          <Menu label="More actions" tooltip="More actions" align="start" disabled={saving} trigger={saving ? <Spinner /> : <Ellipsis />}>
-            <DropdownMenuItem onSelect={() => setAsking(true)}>Already read</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => press('another')}>Suggest another</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => press('no')}>Not interested</DropdownMenuItem>
+          {/* aria-disabled rather than disabled while saving, so neither control drops keyboard focus. */}
+          {!onToRead && <Button variant="outline" aria-disabled={saving} className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+            onClick={() => press('want')}>Add to To Read</Button>}
+          <Menu label="More actions" tooltip="More actions" align="start" trigger={saving ? <Spinner /> : <Ellipsis />}>
+            <DropdownMenuItem disabled={saving} onSelect={alreadyRead}>Already read</DropdownMenuItem>
+            <DropdownMenuItem disabled={saving} onSelect={() => press('another')}>Suggest another</DropdownMenuItem>
+            <DropdownMenuItem disabled={saving} onSelect={() => press('no')}>Not interested</DropdownMenuItem>
           </Menu>
         </div>
       </div>
     </div>
-    {asking && <AlreadyRead title={book.title} close={() => setAsking(false)} save={reading => run('read', reading)} />}
   </article>
 }
 
 // The rating and when it was finished, both optional.
-function AlreadyRead({ title, close, save }: {
-  title: string; close: () => void; save: (reading: Pick<Reading, 'rating' | 'finished_at' | 'finished_year'>) => Promise<void>
+export function AlreadyRead({ title, close, save }: {
+  title: string; close: () => void; save: (reading: ReadingDetails) => Promise<void>
 }) {
   const [reading, setReading] = useState<Reading>({ ...blankReading, status: 'finished' })
   const [saving, setSaving] = useState(false)
