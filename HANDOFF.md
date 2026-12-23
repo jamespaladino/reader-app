@@ -7,8 +7,8 @@ Rewritten at the end of every session, so the next one starts where this one sto
 - Branch: `suggestions`. James rejected the structure pass twice: first for an Insights tab,
   then for questions like his Mood Search reference. Both are built, with his later cuts: a
   Back button, and no percentages, section headings or results line around the suggestions.
-- Waiting on James to install and approve 28 acceptance tests. Then submit the structure
-  pass again.
+- James approved the 28 acceptance tests, and the structure pass is submitted again. The Back
+  button, the removals and the last review's fixes have tests but weren't reviewed again.
 
 ## Next, once the structure pass is approved
 

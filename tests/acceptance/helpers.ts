@@ -22,6 +22,7 @@ export async function expectWeights(within: Locator) {
   expect(weights.reduce((sum, weight) => sum + weight, 0)).toBe(100)
 }
 
+export const search = (page: Page) => page.getByRole('button', { name: 'Search for books' })
 export const questions = (page: Page) => page.getByRole('region', { name: 'Questions' })
 
 // Not interested is a button. To Read, Reading and Read are in the Add to library menu.

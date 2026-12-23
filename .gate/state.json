@@ -74,8 +74,18 @@
       "stage": "structure",
       "event": "no",
       "reason": "Restructure the questions like the Mood Search reference: tappable options, everything optional, add Fiction / Nonfiction, one Search for books button, and remove Skip and Clear answers."
+    },
+    {
+      "date": "2026-12-23T03:16:17.190Z",
+      "stage": "structure",
+      "event": "tests-locked",
+      "note": "Tappable questions, one search button, and no percentages on suggestions",
+      "files": [
+        "tests/acceptance/helpers.ts",
+        "tests/acceptance/suggestions.spec.ts"
+      ]
     }
   ],
   "review": "/Users/jamespaladino/dev/lifestyle-app/.gate/shots/structure-3/index.html",
-  "acceptanceHash": "51999be271917e6b9a9287248f352e6e4bd243103648872dfa612c04c24dc2ac"
+  "acceptanceHash": "2ddb93e55d8f204836d0a4d6839c62b2d8ec4d585d31cc9c8bd009b514058204"
 }
