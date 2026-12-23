@@ -54,6 +54,8 @@ export function createSession(services: Services) {
   async function classify() {
     if (state.classifying) return
     const todo = entries.filter(entry => entry.status === 'finished' && workId(entry) !== null && !classificationOf(entry))
+    // Not crypto.randomUUID, which needs a secure page.
+    const run = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
     let done = 0
     const progress = (count: number) => { done += count; set({ classifying: { done, total: todo.length } }) }
     set({ failure: undefined })
@@ -73,7 +75,7 @@ export function createSession(services: Services) {
       progress(todo.filter(entry => shared[workId(entry) ?? '']).length)
       const rest = [...byWork].filter(([id]) => !shared[id]).map(([workId, book]) => ({ workId, book }))
       for (let at = 0; at < rest.length; at += classifyBatch) {
-        const results = await services.classify(rest.slice(at, at + classifyBatch))
+        const results = await services.classify(rest.slice(at, at + classifyBatch), run)
         if (!Object.keys(results).length) throw new Error('No books could be classified. Try again.')
         learn(results)
         progress(todo.filter(entry => results[workId(entry) ?? '']).length)

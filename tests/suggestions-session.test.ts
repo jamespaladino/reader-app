@@ -18,7 +18,7 @@ function setup(storage: { saved: Saved } = { saved: blankSaved }, over: Partial<
     load: () => storage.saved, save: saved => { storage.saved = saved }, onChange: () => () => {}, alone: (_, work) => work(),
     status: async () => ({ mock: false }), classifications: async () => ({}), classify: async () => ({}),
     match: async books => Object.fromEntries(books.map(book => [matchKey(book), null])),
-    suggest: vi.fn(async () => range(1, 15)), addBook: async () => {}, ...over,
+    suggest: vi.fn(async () => range(1, 15)), addBook: async () => {}, usage: async () => { throw new Error('unused') }, ...over,
   }
   return { storage, services, session: createSession(services) }
 }
@@ -282,7 +282,7 @@ describe('answers from the server', () => {
 
   it('keeps made-up classifications apart, whatever mode the page opened in', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => respond({ model: 'mock', books: [{ id: 'OL1W', weights, benefits, rationale }] })))
-    await createServices('test', undefined, blankBook, async () => {}).classify([{ workId: 'OL1W', book: blankBook }])
+    await createServices('test', undefined, blankBook, async () => {}).classify([{ workId: 'OL1W', book: blankBook }], 'run')
     expect([...store.keys()]).toEqual(['holster-mock-classifications-v1'])
   })
 })

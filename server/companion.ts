@@ -153,6 +153,7 @@ export function createCompanion({ env, provider = providerFor(env), budget }: { 
   async function runJob(req: IncomingMessage, res: ServerResponse, create: (body: unknown) => Job) {
     if (!provider) return json(res, 503, { error: (await status(req)).message })
     const job = create(JSON.parse(await readBody(req)))
+    const run = z.string().regex(/^[\w-]{1,40}$/).optional().catch(undefined).parse(req.headers['x-holster-run'])
     const tier = tiers.batch
     const model = provider.model ?? tier.model
     const inputChars = job.system.length + job.message.length + JSON.stringify(job.schema).length
@@ -172,14 +173,14 @@ export function createCompanion({ env, provider = providerFor(env), budget }: { 
     try {
       const result = await provider.stream({ ...tier, model, system: job.system, messages: [{ role: 'user', content: job.message }],
         signal: controller.signal, schema: job.schema, mock: job.mock }, text => { answer += text })
-      await settle?.({ model: result.model, feature: job.feature, costUsd: costOf(hasRates(result.model) ? result.model : model, result),
+      await settle?.({ model: result.model, feature: job.feature, run, costUsd: costOf(hasRates(result.model) ? result.model : model, result),
         inputTokens: result.inputTokens + result.cacheReadTokens + result.cacheWriteTokens, outputTokens: result.outputTokens, durationMs: Date.now() - started })
       const parsed = job.parse(answer, result.model)
       if (!parsed.books.length) return json(res, 502, { error: 'The AI’s answer couldn’t be used. Try again.' })
       return json(res, 200, parsed)
     } catch (error) {
       // As in chat, a request stopped or broken after it began may still be billed.
-      await settle?.(answer || controller.signal.aborted ? { model, feature: job.feature, costUsd: worstCase() } : undefined)
+      await settle?.(answer || controller.signal.aborted ? { model, feature: job.feature, run, costUsd: worstCase() } : undefined)
       if (controller.signal.aborted) return
       if (error instanceof ProviderError) return json(res, error.status, { error: error.message })
       throw error

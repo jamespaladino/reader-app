@@ -40,9 +40,9 @@ export async function setMonthlyBudget(limitUsd: number): Promise<UsageSummary> 
   return response.json()
 }
 
-// One request with one JSON answer, such as classifying books.
-export async function postCompanion<T>(route: string, body: unknown): Promise<T> {
-  const response = await fetch(base + route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+// One request with one JSON answer, such as classifying books. Requests with the same `run` are listed as one under Usage.
+export async function postCompanion<T>(route: string, body: unknown, run?: string): Promise<T> {
+  const response = await fetch(base + route, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(run && { 'X-Holster-Run': run }) }, body: JSON.stringify(body) })
     .catch(() => undefined)
   if (!response) throw new CompanionError('The companion server is not running. Start Holster with npm run dev or npm run preview.')
   if (!response.ok) throw await failure(response)

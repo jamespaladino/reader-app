@@ -1,5 +1,6 @@
 // What the Suggestions page works with. See SPEC.md for what each part does.
 import type { Entry, Metadata, Reading } from '../library.ts'
+import type { UsageSummary } from '../ai/types.ts'
 import type { Weights } from '../insights/classification.ts'
 
 export type { Weights }
@@ -83,6 +84,10 @@ export type SuggestionsModel = {
   // Why AI requests can't be made here. The AI buttons are left out when set.
   unavailable?: string
   classify(): void
+  // AI requests are being made.
+  busy: boolean
+  // What requests have cost so far.
+  usage(): Promise<UsageSummary>
   // Replaces the book at once. Resolves when it's in the library, or with a way to take back a Not interested. Rejects
   // when it couldn't be added, with the book back in its place.
   act(set: SetId, workId: string, action: Action, reading?: Pick<Reading, 'rating' | 'finished_at' | 'finished_year'>): Promise<(() => void) | undefined>

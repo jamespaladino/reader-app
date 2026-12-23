@@ -4,7 +4,7 @@
 // server's local calendar.
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import type { UsageSummary } from '../src/ai/types.ts'
+import type { UsageRun, UsageSummary } from '../src/ai/types.ts'
 
 export type LedgerEntry = {
   at: string
@@ -16,6 +16,8 @@ export type LedgerEntry = {
   inputTokens?: number
   outputTokens?: number
   durationMs?: number
+  // Shared by the requests of one run on the Suggestions page.
+  run?: string
 }
 type Ledger = {
   months: Record<string, { spentUsd: number; requests: number }>
@@ -27,6 +29,26 @@ type Ledger = {
 }
 
 export class BudgetExceeded extends Error {}
+
+const runFeatures = ['classify-books', 'suggest-books']
+const runLimit = 50
+
+// Requests without a run ID count as a run each.
+function latestRuns(entries: LedgerEntry[]): UsageRun[] {
+  const runs = new Map<string, UsageRun>()
+  entries.forEach((entry, index) => {
+    if (!runFeatures.includes(entry.feature)) return
+    const id = entry.run ?? String(index)
+    const run = runs.get(id) ?? { id, at: entry.at, feature: entry.feature, requests: 0, costUsd: 0, inputTokens: 0, outputTokens: 0, stopped: false }
+    run.requests++
+    run.costUsd += entry.costUsd
+    run.inputTokens += entry.inputTokens ?? 0
+    run.outputTokens += entry.outputTokens ?? 0
+    run.stopped ||= entry.outputTokens === undefined
+    runs.set(id, run)
+  })
+  return [...runs.values()].reverse().slice(0, runLimit)
+}
 
 const localDay = (date: Date) => date.toLocaleDateString('en-CA')
 
@@ -96,6 +118,7 @@ export function createBudget({ file, limitUsd, now = () => new Date() }: { file:
         perConversationUsd: conversations.size ? conversationTotal / conversations.size : 0,
         byModel: group(entry => entry.model),
         byFeature: group(entry => entry.feature),
+        runs: latestRuns(current.entries),
       }
     },
     // Holds back a request's worst case. Throws BudgetExceeded when that would not fit in what is left this month.

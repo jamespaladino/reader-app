@@ -102,5 +102,7 @@ export function useSuggestions(entries: Entry[], services: Services, start?: 'cl
     retry: session.retry,
     classify: () => void session.classify(),
     act: session.act,
+    busy: !!classifying || Object.values(finding).some(Boolean),
+    usage: services.usage,
   }
 }

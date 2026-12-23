@@ -14,6 +14,7 @@ import { questions } from '@/suggestions/questions'
 import { setNames, type NutritionRow, type Candidate, type SetId, type SetView, type SuggestionsModel, type Weights } from '@/suggestions/types'
 import { ArchetypeWeightRows } from './archetype-weights'
 import { BlankState, Cover, ListCard, Modal, Page, PageLoader } from './common'
+import { SuggestionsUsage } from './suggestions-usage'
 import { Benefits, greyscale, ReadDialog, runAction, SuggestedBook, type ButtonAction } from './suggested-book'
 
 const about = 'Books feed three capacities: the Artist feels and expresses, the Warrior acts, and the Philosopher understands.'
@@ -37,7 +38,7 @@ function Mix({ weights, className }: { weights: Weights; className?: string }) {
   </span>
 }
 
-export function SuggestionsPage({ model, tab = 'suggestions' }: { model: SuggestionsModel; tab?: 'suggestions' | 'insights' }) {
+export function SuggestionsPage({ model, tab = 'suggestions' }: { model: SuggestionsModel; tab?: 'suggestions' | 'insights' | 'usage' }) {
   // The book whose Read dialog is open, and the place it was opened from.
   const [asking, setAsking] = useState<{ set: SetId; index: number; candidate: Candidate }>()
   const askedAt = useRef<number>(undefined)
@@ -90,6 +91,7 @@ export function SuggestionsPage({ model, tab = 'suggestions' }: { model: Suggest
         <TabsList>
           <TabsTrigger value="suggestions">Suggestions</TabsTrigger>
           <TabsTrigger value="insights">Insights</TabsTrigger>
+          <TabsTrigger value="usage">Usage</TabsTrigger>
         </TabsList>
         <TabsContent value="suggestions" {...panel} className={cn(panel.className, 'grid grid-cols-1 gap-10')}>
           <Classify model={model} />
@@ -106,6 +108,9 @@ export function SuggestionsPage({ model, tab = 'suggestions' }: { model: Suggest
         </TabsContent>
         <TabsContent value="insights" {...panel}>
           <Nutrition model={model} />
+        </TabsContent>
+        <TabsContent value="usage" {...panel}>
+          <SuggestionsUsage load={model.usage} progress={model.busy ? model.classifying?.done ?? 0 : undefined} />
         </TabsContent>
       </Tabs>
     </div>

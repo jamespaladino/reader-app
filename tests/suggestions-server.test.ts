@@ -98,6 +98,21 @@ describe('the classify and suggest routes', () => {
     expect((await post(remote + '/classify', { books })).status).toBe(401)
   })
 
+  it('lists what each run cost, with the requests of one run together', async () => {
+    const provider = answering({ books: [{ id: 'OL1W', ...good }, { title: 'A novel', author: 'Someone', fiction: true, genres: [], reason: 'Because.', ...good }] })
+    const url = await serve(createCompanion({ env: { HOLSTER_DATA_DIR: dir }, provider }))
+    const send = (route: string, body: unknown, run?: string) =>
+      fetch(url + route, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(run && { 'X-Holster-Run': run }) }, body: JSON.stringify(body) })
+    await send('/classify', { books }, 'run-1')
+    await send('/classify', { books }, 'run-1')
+    await send('/suggest', reader)
+    await send('/suggest', reader, 'not a run id!')
+    const { runs } = await (await fetch(url + '/usage')).json()
+    expect(runs).toHaveLength(3)
+    expect(runs.map((run: { feature: string; requests: number }) => [run.feature, run.requests])).toEqual([['suggest-books', 1], ['suggest-books', 1], ['classify-books', 2]])
+    expect(runs[2]).toMatchObject({ costUsd: expect.closeTo(0.0022), inputTokens: 2000, outputTokens: 4000, stopped: false })
+  })
+
   it('returns only the type of book that was asked for', async () => {
     const suggested = (title: string, fiction: boolean) => ({ title, author: 'Someone', fiction, genres: [], reason: 'Because.', ...good })
     const provider = answering({ books: [suggested('A novel', true), suggested('A memoir', false)] })

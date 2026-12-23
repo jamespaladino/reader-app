@@ -62,8 +62,17 @@ export type UsageSummary = {
   perConversationUsd: number
   byModel: { name: string; costUsd: number; requests: number }[]
   byFeature: { name: string; costUsd: number; requests: number }[]
+  // The Suggestions page's latest runs, newest first.
+  runs: UsageRun[]
   // Only the computer running Holster can change the budget.
   canEditBudget: boolean
+}
+
+// One press of a button, which can take several requests.
+export type UsageRun = {
+  id: string; at: string; feature: string; requests: number; costUsd: number; inputTokens: number; outputTokens: number
+  // A request broke off, so its cost is the most it could have been.
+  stopped: boolean
 }
 
 // The companion server's state, for the conversation screen.

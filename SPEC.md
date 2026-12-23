@@ -35,10 +35,10 @@ what it develops in a reader, and have no benefits.
 
 | Screen | Purpose | States |
 | --- | --- | --- |
-| Suggestions | See what your reading nourishes and find what to read next | empty, unclassified, classifying, nutrition, insights, suggesting, suggestions, answered, replacing, error, unavailable |
+| Suggestions | See what your reading nourishes and find what to read next | empty, unclassified, classifying, nutrition, insights, usage, suggesting, suggestions, answered, replacing, error, unavailable |
 
 One sentence under the title says what the Artist, Warrior and Philosopher are. Then come
-two tabs: **Suggestions**, which opens first, holds the **Questions** and then the
+three tabs: **Suggestions**, which opens first, holds the **Questions** and then the
 suggestions, and **Insights** holds **Reading nutrition**, which may move to Holster's own
 Insights later. Errors show above the tabs.
 
@@ -58,6 +58,10 @@ Insights later. Errors show above the tabs.
   its book count and three percentages. Selecting a row lists its books, and selecting a book
   shows its weights, benefits and rationale. One line says how many books were left out for
   having no Open Library match.
+- **usage:** the Usage tab, there while the real API is being tested. This month's spending
+  against the budget, then a row per run, newest first, up to 50: what it did, when, its tokens
+  and its cost. A run is one press of a button, however many requests it takes. Replacements
+  that need more candidates are listed as a search. Says so when there are none yet.
 - **suggesting:** says it's finding books. The rest of the page stays usable.
 - **suggestions:** after searching with nothing chosen. Five books in place of the
   questions. **Back** returns to the questions with the answers kept. The target and what the
@@ -186,6 +190,7 @@ Opening it
 - The page opens at `/suggestions` and isn't in the sidebar.
 - It says what the Artist, Warrior and Philosopher are.
 - It opens on Suggestions, with reading nutrition in the Insights tab.
+- The Usage tab shows this month's spending against the budget, and what each run cost.
 - With no Read books, it says to mark some and links to the Library.
 
 Reading nutrition

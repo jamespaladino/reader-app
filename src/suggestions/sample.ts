@@ -1,6 +1,7 @@
 // A made-up reader for the preview (/preview.html), one starting point per state. The page itself runs on the same logic
 // as in the app; only what it's connected to is made up, and nothing is saved.
 import { blankBook, blankReading, type Entry } from '../library'
+import type { UsageSummary } from '../ai/types'
 import { newPool } from './pool'
 import { matchKey, type Services } from './services'
 import { blankSaved, type Candidate, type Classification, type Saved } from './types'
@@ -86,6 +87,16 @@ const answers = { develop: 'Courage and confidence', experience: 'To be challeng
 const answered: Saved = { ...base, showing: 'answers', answers, pools: { ...one.pools, answers: newPool({ Artist: 10, Warrior: 70, Philosopher: 20 }, answersIdeas, answers) } }
 const short: Saved = { ...base, showing: 'reading', pools: { reading: newPool(target, readingIdeas.slice(0, 4)) } }
 
+const run = (id: string, at: string, feature: string, requests: number, costUsd: number, inputTokens: number, outputTokens: number, stopped = false) =>
+  ({ id, at, feature, requests, costUsd, inputTokens, outputTokens, stopped })
+const usage: UsageSummary = { limitUsd: 5, todayUsd: 0.0291, monthUsd: 0.0291, totalUsd: 0.0291, requests: 12, conversations: 0, perConversationUsd: 0,
+  byModel: [], byFeature: [], canEditBudget: true, runs: [
+    run('4', '2026-12-22T18:42:00', 'suggest-books', 1, 0.0061, 0, 0, true),
+    run('3', '2026-12-22T18:40:00', 'suggest-books', 1, 0.0021, 2140, 3790),
+    run('2', '2026-12-22T18:31:00', 'suggest-books', 1, 0.0023, 2095, 4120),
+    run('1', '2026-12-22T18:12:00', 'classify-books', 9, 0.0186, 21400, 32900),
+  ] }
+
 const never = () => new Promise<never>(() => {})
 type Setup = { saved?: Saved; entries?: Entry[]; services?: Partial<Services>; start?: 'classify' | 'suggest' }
 const setups: Record<string, Setup> = {
@@ -117,6 +128,7 @@ export function sampleSetup(state: string) {
     suggest: async ({ avoid }) => [...readingIdeas, ...answersIdeas, ...moreIdeas].filter(({ book }) => !avoid.includes(book.title))
       .slice(avoid.length ? 10 : 0).slice(0, 15),
     addBook: async () => {},
+    usage: async () => usage,
     ...setup.services,
   }
   return { entries: setup.entries ?? entries, services, start: setup.start }

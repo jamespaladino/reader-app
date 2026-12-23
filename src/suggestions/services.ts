@@ -1,5 +1,6 @@
 // Where the page's data comes from: the companion server, Open Library, the shared classifications and this browser.
-import { companionStatus, postCompanion } from '../ai/client'
+import { companionStatus, companionUsage, postCompanion } from '../ai/client'
+import type { UsageSummary } from '../ai/types'
 import { normalize, type Metadata, type Reading } from '../library'
 import { batchSize, bestMatch, findMatch, searchMany } from '../open-library'
 import { createClassificationStore } from './classification-store'
@@ -17,13 +18,15 @@ export type Services = {
   status(): Promise<{ unavailable?: string; mock: boolean }>
   // Saved classifications, by work ID.
   classifications(workIds: string[]): Promise<Record<string, Classification>>
-  // Classifies up to one batch of books and saves the results.
-  classify(books: { workId: string; book: Metadata }[]): Promise<Record<string, Classification>>
+  // Classifies up to one batch of books and saves the results. Batches of one run share its ID.
+  classify(books: { workId: string; book: Metadata }[], run: string): Promise<Record<string, Classification>>
   // Looks up up to one batch of books on Open Library: a work ID, or null when nothing matched, by matchKey.
   match(books: Metadata[]): Promise<Record<string, string | null>>
   // Candidates that exist on Open Library.
   suggest(request: SuggestRequest): Promise<Candidate[]>
   addBook(book: Metadata, reading: Reading): Promise<void>
+  // What requests have cost.
+  usage(): Promise<UsageSummary>
 }
 
 export const workIdPattern = /^OL\d+W$/
@@ -81,9 +84,9 @@ export function createServices(account: string, userId: string | undefined, blan
   const keep = (model: string, items: Record<string, Classification>) => createClassificationStore(userId, model === 'mock').save(items)
   // Answers that have been paid for but not used yet, so trying again after a later step fails doesn't pay twice.
   const unused = new Map<string, unknown>()
-  async function ask<Response, Result>(path: string, request: unknown, use: (response: Response) => Promise<Result>) {
+  async function ask<Response, Result>(path: string, request: unknown, use: (response: Response) => Promise<Result>, run?: string) {
     const id = path + JSON.stringify(request)
-    const response = unused.get(id) as Response | undefined ?? await postCompanion<Response>(path, request)
+    const response = unused.get(id) as Response | undefined ?? await postCompanion<Response>(path, request, run)
     unused.set(id, response)
     const result = await use(response)
     unused.delete(id)
@@ -122,12 +125,12 @@ export function createServices(account: string, userId: string | undefined, blan
       const { provider } = await (status ??= companionStatus())
       return createClassificationStore(userId, provider === 'mock').load(workIds)
     },
-    async classify(books) {
+    async classify(books, run) {
       const request = { books: books.map(({ workId, book }) => ({
         id: workId, title: book.title, authors: book.authors.slice(0, 5), description: book.description?.slice(0, 800) || undefined, genres: book.genres.slice(0, 8),
       })) }
       return ask('/classify', request, ({ model, books: results }: ClassifyResponse) =>
-        keep(model, Object.fromEntries(results.map(({ id, ...result }) => [id, { ...result, model }]))))
+        keep(model, Object.fromEntries(results.map(({ id, ...result }) => [id, { ...result, model }]))), run)
     },
     async match(books) {
       const found = await findBooks(books)
@@ -146,5 +149,6 @@ export function createServices(account: string, userId: string | undefined, blan
       return [...candidates.values()].map(candidate => ({ ...candidate, classification: saved[candidate.workId] ?? candidate.classification }))
     }),
     addBook,
+    usage: companionUsage,
   }
 }
