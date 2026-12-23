@@ -21,8 +21,8 @@ Rewritten at the end of every session, so the next one starts where this one sto
 - Then the page became Recommendations (`/recommendations`), with Insights, Runs and Rules on
   an Admin page (`/admin`). Runs joins the old Diagnostics and Usage: each run's cost, and its output when opened. The code still says suggestions. Not reviewed yet.
 - Not tried yet with the real AI: the separate summary request, and how soon it starts.
-- The MCP server has the recommendation method: `server/recommend-mcp.ts`. Not tried with a real AI client,
-  and not reviewed. The hosted one needs deploying by James. Next step, if he wants it: move feedback to a
+- The MCP server has the recommendation method: `server/recommend-mcp.ts`. Deployed to the hosted
+  server on 2026-12-23 from this branch, ahead of `main`. Not tried with a real AI client yet, and not reviewed. Next step, if he wants it: move feedback to a
   Supabase table so MCP and other devices know about Not for me.
 - `.review/new-tests.patch` holds the updated acceptance tests. They wait for James to install
   and approve them. Most locked tests fail until then, because they describe the old page.
