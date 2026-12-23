@@ -4,7 +4,8 @@
 import { z } from 'zod'
 import { blankBook, duplicate, localToday, statuses, type Entry } from '../src/library.ts'
 import { enoughCandidates, findBooks, linkedWorkId, tidyNames } from '../src/suggestions/match.ts'
-import { targetFor } from '../src/suggestions/nutrition.ts'
+import { archetypes } from '../src/insights/classification.ts'
+import { recentMinimum, recentYears, targetFor } from '../src/suggestions/nutrition.ts'
 import { excluded, explainRank, setSize } from '../src/suggestions/pool.ts'
 import { suggestInstructions } from '../src/suggestions/prompts.ts'
 import { questions, wantedType, wantsNovelty } from '../src/suggestions/questions.ts'
@@ -40,9 +41,9 @@ async function readerFor(source: LibrarySource, { prompt, type, already_suggeste
   const classify = (entry: Entry): Classification | undefined => known[linkedWorkId(entry.book) ?? '']
   const classified = finished.flatMap(entry => { const classification = classify(entry); return classification ? [{ entry, classification }] : [] })
   const answers: Answers = { ...chosen, ...(type && { type: [type] }) }
-  const { target } = targetFor(classified, Number(localToday().slice(0, 4)), answers)
+  const { target, share, lifetime } = targetFor(classified, Number(localToday().slice(0, 4)), answers)
   const summary = readerSummary(entries, blankSaved, target, answers, prompt)
-  return { entries, classify, answers, target, suggested, finished: finished.length, classified: classified.length,
+  return { entries, classify, answers, target, share, lifetime, suggested, finished: finished.length, classified: classified.length,
     summary: { ...summary, avoid: [...summary.avoid, ...suggested] } }
 }
 
@@ -55,8 +56,33 @@ export async function recommendationBrief(source: LibrarySource, args: Ask) {
   ].join('\n\n')
 }
 
+// The archetypes in everyday words, since the reader doesn't see their names.
+const capacities = { Artist: 'feeling, imagination and expression', Warrior: 'courage, discipline and action', Philosopher: 'understanding, perspective and meaning' }
+
+// What led to the list, for the AI to explain. It may know nothing else about the reader.
+function basis({ share, lifetime, target, classified, summary, answers }: Awaited<ReturnType<typeof readerFor>>) {
+  const most = (weights: typeof target) => archetypes.reduce((best, name) => weights[name] > weights[best] ? name : best)
+  const leans = Math.max(...Object.values(target)) - Math.min(...Object.values(target)) >= 10
+  return [
+    summary.prompt && `They asked for: ${summary.prompt}`,
+    summary.benefits.length > 0 && `They want: ${summary.benefits.join(', ')}`,
+    // Too few classified books would make this a guess.
+    share && classified >= recentMinimum && `${lifetime ? 'Their reading so far' : `Their reading over the last ${recentYears} years`} has mostly fed ${capacities[most(share)]}`,
+    leans && `The list leans towards ${capacities[most(target)]}`,
+    wantsNovelty(answers) && 'It favours authors and genres new to them',
+    summary.authors.length > 0 && `Favourite authors: ${summary.authors.slice(0, 5).join(', ')}`,
+  ].filter(Boolean).map(fact => '- ' + fact).join('\n')
+}
+
+const presentation = `Answer in three parts, whatever else you know about the user:
+- Why this list: two or three sentences on what in their reading, or in what they asked for, led to it and what it leans towards. Use the facts under "What led to it", and what you know of them if it's relevant.
+- The books, in this order. For each, its title and author, one or two sentences on why it suits them, and what it develops.
+- Ways to refine: end with three or four short options they can reply with, such as more courage, something more beautiful, fiction only, a surprise, or more like one of these. Choose ones that would change this list.
+Don't mention the ranking, weights or target. When they pick a way to refine, call get_recommendation_brief again with it, and with these titles in already_suggested.`
+
 export async function rankRecommendations(source: LibrarySource, { candidates: proposed, ...args }: z.infer<typeof rankInput>) {
-  const { entries, classify, answers, target, suggested } = await readerFor(source, args)
+  const reader = await readerFor(source, args)
+  const { entries, classify, answers, target, suggested } = reader
   const left: string[] = []
   const wanted = wantedType(answers)
   const outside = (candidate: Pick<Candidate, 'book' | 'workId'>) => excluded(candidate as Candidate, blankSaved, entries) ? 'already read or being read'
@@ -95,8 +121,8 @@ export async function rankRecommendations(source: LibrarySource, { candidates: p
   }
   const short = ranked.length < setSize && `Only ${ranked.length} of the ${setSize} needed. For more, call get_recommendation_brief again with every title so far in already_suggested.`
   return [
-    ...ranked.length ? [`Recommend these in this order, each with why it suits them. Don't mention the ranking, weights or target.`, ranked.slice(0, setSize).map(line).join('\n')] : ['None of the candidates can be recommended.'],
-    ...ranked.length > setSize ? ['If they ask for more, use these next:', ranked.slice(setSize).map((item, index) => line(item, index + setSize)).join('\n')] : [],
+    ...ranked.length ? [presentation, '# What led to it', basis(reader), '# The books', ranked.slice(0, setSize).map(line).join('\n')] : ['None of the candidates can be recommended.'],
+    ...ranked.length > setSize ? ['# If they ask for more, use these next', ranked.slice(setSize).map((item, index) => line(item, index + setSize)).join('\n')] : [],
     ...short ? [short] : [],
     ...left.length ? ['Left out: ' + left.join('; ') + '.'] : [],
   ].join('\n\n')

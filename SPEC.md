@@ -234,6 +234,7 @@ Holster's MCP server gives the reader's own AI, such as Claude, the same method.
   prompt, any of the page's answers, Fiction or Nonfiction, and titles already suggested, all optional.
 - **rank_recommendations** takes about 15 candidates from the AI, already classified. It applies the page's checks,
   matching, exclusions and ranking, and returns five in order, then the rest for when more are asked for.
+  It also says how to answer, with the facts to do it: why this list, the five books, then ways to refine it.
 - Holster makes no AI request and saves nothing. New classifications aren't added to the shared table, because any AI
   can call this.
 - Not for me, and other feedback from the page, isn't used: it's in the browser. Read books with no Open Library

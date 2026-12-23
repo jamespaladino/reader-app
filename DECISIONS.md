@@ -61,6 +61,8 @@ reverts and anything that was rejected, since git records what changed but not w
   isn't about any one run, so it has its own tab.
 - 2026-12-23: Over MCP the reader's AI picks the books and Holster ranks them, so it costs nothing and works
   hosted. James chose this over Holster running its own search. Not for me is left out until it's in Supabase.
+- 2026-12-23: Over MCP, Holster says how the answer is laid out: why this list, the books, then ways to refine.
+  In James's first test ChatGPT did this unprompted and Claude, with no history of the user, didn't explain why.
 - 2026-12-23: The two ways are Guide me and Create your own prompt, both chosen by James.
 - 2026-12-23: James's structure review. Questions come first, with Submit or Skip, then one
   set of five in their place. This drops the side-by-side comparison and phone tabs; Change

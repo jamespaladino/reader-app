@@ -97,6 +97,11 @@ describe('recommendations', () => {
     expect(answer).toContain('1. Brave — Ann Writer\n')
     expect(answer).not.toContain('3. ')
     expect(answer).toContain('Only 2 of the 5 needed')
+    // Enough for an AI that knows nothing about the reader to say why, and to offer what's next.
+    expect(answer).toContain('Ways to refine')
+    expect(answer).toContain('They want: courage, confidence, assertiveness')
+    expect(answer).toContain('The list leans towards courage, discipline and action')
+    expect(answer).not.toContain('has mostly fed')
     for (const left of ['Wild (already suggested)', 'Made Up (not found on Open Library)', 'A Novel (not nonfiction)', 'Bad Sums (its weights', 'The Art of Learning (already read'])
       expect(answer).toContain(left)
   })
