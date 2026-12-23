@@ -60,9 +60,10 @@ export async function recommendationBrief(source: LibrarySource, args: Ask) {
 const capacities = { Artist: 'feeling, imagination and expression', Warrior: 'courage, discipline and action', Philosopher: 'understanding, perspective and meaning' }
 
 // What led to the list, for the AI to explain. It may know nothing else about the reader.
-function basis({ share, lifetime, target, classified, summary, answers }: Awaited<ReturnType<typeof readerFor>>) {
+function basis({ entries, share, lifetime, target, classified, summary, answers }: Awaited<ReturnType<typeof readerFor>>) {
   const most = (weights: typeof target) => archetypes.reduce((best, name) => weights[name] > weights[best] ? name : best)
   const leans = Math.max(...Object.values(target)) - Math.min(...Object.values(target)) >= 10
+  const reading = entries.filter(entry => entry.status === 'reading').map(entry => entry.book.title)
   return [
     summary.prompt && `They asked for: ${summary.prompt}`,
     summary.benefits.length > 0 && `They want: ${summary.benefits.join(', ')}`,
@@ -71,14 +72,16 @@ function basis({ share, lifetime, target, classified, summary, answers }: Awaite
     leans && `The list leans towards ${capacities[most(target)]}`,
     wantsNovelty(answers) && 'It favours authors and genres new to them',
     summary.authors.length > 0 && `Favourite authors: ${summary.authors.slice(0, 5).join(', ')}`,
+    reading.length > 0 && `Reading now: ${reading.slice(0, 5).join(', ')}`,
   ].filter(Boolean).map(fact => '- ' + fact).join('\n')
 }
 
-const presentation = `Answer in three parts, whatever else you know about the user:
+const presentation = `Answer in four parts, whatever else you know about the user:
 - Why this list: two or three sentences on what in their reading, or in what they asked for, led to it and what it leans towards. Use the facts under "What led to it", and what you know of them if it's relevant.
-- The books, in this order. For each, its title and author, one or two sentences on why it suits them, and what it develops.
-- Ways to refine: end with three or four short options they can reply with, such as more courage, something more beautiful, fiction only, a surprise, or more like one of these. Choose ones that would change this list.
-Don't mention the ranking, weights or target. When they pick a way to refine, call get_recommendation_brief again with it, and with these titles in already_suggested.`
+- The books, in this order, with the first marked as your first pick. For each, its cover if you can show images, its title, author and genre, and one or two sentences on why it suits them and what it develops.
+- Why the first one: a short case for starting there, and which other book on the list to choose instead if they'd like a different kind of read. If they're partway through something similar, say so.
+- Which direction appeals to you? End with three or four options they can reply with, each a feeling and what it would bring, such as "I want to feel something: fiction, humanity, emotional depth", "I want to be challenged: ideas that make me question myself", "I want to be emboldened: courage, confidence, decisive action" or "Surprise me: something outside my usual reading". Choose ones that would change this list. If you can show options to select, use them.
+Don't mention the ranking, weights or target, and only say what the facts here or the user support. When they pick a direction, call get_recommendation_brief again with it, and with these titles in already_suggested.`
 
 export async function rankRecommendations(source: LibrarySource, { candidates: proposed, ...args }: z.infer<typeof rankInput>) {
   const reader = await readerFor(source, args)
@@ -114,10 +117,11 @@ export async function rankRecommendations(source: LibrarySource, { candidates: p
   const ranked = explainRank([...candidates.values()].map(item => ({ ...item, classification: saved[item.workId] ?? item.classification })),
     target, [], { entries, classify }, wantsNovelty(answers)).map(item => item.candidate)
 
-  const line = ({ workId, book, reason, classification }: Candidate, index: number) => {
+  const line = ({ workId, book, genres, reason, classification }: Candidate, index: number) => {
     const owned = entries.find(entry => duplicate(entry.book, book))
     return [`${index + 1}. ${book.title} — ${authorOf.get(workId)}${owned ? ` · on their ${statuses[owned.status]} list, id ${owned.id}` : ''}`,
-      `   Why: ${reason}`, `   Develops: ${classification.benefits.join(', ')}`].join('\n')
+      ...genres.length ? [`   Genre: ${genres.slice(0, 2).join(', ')}`] : [], `   Why: ${reason}`, `   Develops: ${classification.benefits.join(', ')}`,
+      ...book.cover_url ? [`   Cover: ${book.cover_url}`] : []].join('\n')
   }
   const short = ranked.length < setSize && `Only ${ranked.length} of the ${setSize} needed. For more, call get_recommendation_brief again with every title so far in already_suggested.`
   return [

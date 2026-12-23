@@ -74,7 +74,7 @@ describe('recommendations', () => {
     artist, warrior, philosopher: 100 - artist - warrior, benefits: ['courage', 'empathy', 'wisdom'], rationale: 'Because.', reason: 'Suits you.', ...over })
   // Open Library knows every title asked about except Made Up.
   const openLibrary = (titles: string[]) => vi.stubGlobal('fetch', vi.fn(async () => Response.json({ docs: titles.map((title, index) =>
-    ({ key: `/works/OL${index + 1}W`, title, author_name: ['Ann Writer', 'Tess Translator'] })) })))
+    ({ key: `/works/OL${index + 1}W`, title, author_name: ['Ann Writer', 'Tess Translator'], cover_i: 7 })) })))
 
   it('gives the page’s rules, the target and the reader, shaped by what was asked', async () => {
     const reader = async (args: Parameters<typeof recommendationBrief>[1]) => JSON.parse((await recommendationBrief(source, args)).split('# The reader\n\n')[1])
@@ -98,7 +98,8 @@ describe('recommendations', () => {
     expect(answer).not.toContain('3. ')
     expect(answer).toContain('Only 2 of the 5 needed')
     // Enough for an AI that knows nothing about the reader to say why, and to offer what's next.
-    expect(answer).toContain('Ways to refine')
+    for (const part of ['Why this list', 'your first pick', 'Which direction appeals to you?', 'Reading now: The Creative Act', 'Genre: Essays', 'Cover: https://covers.openlibrary.org/b/id/7-L.jpg'])
+      expect(answer).toContain(part)
     expect(answer).toContain('They want: courage, confidence, assertiveness')
     expect(answer).toContain('The list leans towards courage, discipline and action')
     expect(answer).not.toContain('has mostly fed')
