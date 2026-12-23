@@ -30,7 +30,9 @@ type Ledger = {
 
 export class BudgetExceeded extends Error {}
 
-const runFeatures = ['classify-books', 'suggest-books']
+// The summary is part of the search it was sent with, and is written at the same time, so it adds nothing to how long that took.
+const summary = 'suggest-summary'
+const runFeatures = ['classify-books', 'suggest-books', summary]
 const runLimit = 50
 
 // Requests without a run ID count as a run each.
@@ -39,12 +41,13 @@ function latestRuns(entries: LedgerEntry[]): UsageRun[] {
   entries.forEach((entry, index) => {
     if (!runFeatures.includes(entry.feature)) return
     const id = entry.run ?? String(index)
-    const run = runs.get(id) ?? { id, at: entry.at, feature: entry.feature, requests: 0, costUsd: 0, inputTokens: 0, outputTokens: 0, durationMs: 0, stopped: false }
+    const run = runs.get(id) ?? { id, at: entry.at, feature: 'suggest-books', requests: 0, costUsd: 0, inputTokens: 0, outputTokens: 0, durationMs: 0, stopped: false }
+    if (entry.feature !== summary) run.feature = entry.feature
     run.requests++
     run.costUsd += entry.costUsd
     run.inputTokens += entry.inputTokens ?? 0
     run.outputTokens += entry.outputTokens ?? 0
-    run.durationMs += entry.durationMs ?? 0
+    if (entry.feature !== summary) run.durationMs += entry.durationMs ?? 0
     run.stopped ||= entry.outputTokens === undefined
     runs.set(id, run)
   })

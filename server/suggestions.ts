@@ -1,10 +1,10 @@
-// The two AI jobs behind the Suggestions page: classifying books and finding candidates. This file holds
+// The AI jobs behind the Recommendations page: classifying books, finding candidates, and saying why they were chosen. This file holds
 // the shape of each answer and the checks on it, prompts.ts the instructions; companion.ts handles access, the budget and the request itself.
 import { z } from 'zod'
 import { archetypes } from '../src/insights/classification.ts'
 import { toHundred } from '../src/suggestions/nutrition.ts'
-import { classifySystem, suggestInstructions } from '../src/suggestions/prompts.ts'
-import { candidateCount, classifyBatch, promptLimit, type Classified, type ClassifyResponse, type SuggestResponse } from '../src/suggestions/requests.ts'
+import { classifySystem, suggestInstructions, summarySystem } from '../src/suggestions/prompts.ts'
+import { candidateCount, classifyBatch, promptLimit, type Classified, type ClassifyResponse, type SuggestResponse, type SummaryResponse } from '../src/suggestions/requests.ts'
 import { mockCandidates } from './suggestions-mock.ts'
 
 const text = (max: number) => z.string().max(max)
@@ -26,11 +26,10 @@ const suggestInput = z.object({
 
 const string = { type: 'string' }
 const strings = { type: 'array', items: string }
-// `first` goes before the books, and the answer keeps that order.
-const listOf = (fields: Record<string, unknown>, first: Record<string, unknown> = {}) => {
+const listOf = (fields: Record<string, unknown>) => {
   const properties = { ...fields, artist: { type: 'integer' }, warrior: { type: 'integer' }, philosopher: { type: 'integer' }, benefits: strings, rationale: string }
-  return { type: 'object', additionalProperties: false, required: [...Object.keys(first), 'books'], properties: {
-    ...first, books: { type: 'array', items: { type: 'object', additionalProperties: false, required: Object.keys(properties), properties } } } }
+  return { type: 'object', additionalProperties: false, required: ['books'], properties: {
+    books: { type: 'array', items: { type: 'object', additionalProperties: false, required: Object.keys(properties), properties } } } }
 }
 
 const answerShape = z.object({ books: z.array(z.unknown()) })
@@ -67,12 +66,13 @@ export type Job = {
   feature: string
   system: string
   message: string
-  schema: Record<string, unknown>
+  tier: 'batch' | 'summary'
+  // Without one, the answer is plain text and streams.
+  schema?: Record<string, unknown>
   // What the mock provider answers.
   mock: string
-  // The summary so far, from an answer that may be unfinished. Only for jobs that have one.
-  summary?(answer: string): string
-  parse(answer: string, model: string): { model: string; books: unknown[] }
+  // Undefined when there's nothing usable in the answer.
+  parse(answer: string, model: string): object | undefined
 }
 
 // Stands in for a classification: always the same for a title, and different between titles.
@@ -90,22 +90,17 @@ export function classifyJob(body: unknown): Job {
   const { books } = classifyInput.parse(body)
   const ids = new Set(books.map(book => book.id))
   return {
-    feature: 'classify-books', system: classifySystem, message: JSON.stringify({ books }), schema: listOf({ id: string }),
+    feature: 'classify-books', tier: 'batch', system: classifySystem, message: JSON.stringify({ books }), schema: listOf({ id: string }),
     mock: JSON.stringify({ books: books.map(book => ({ id: book.id, ...mockClassified(book.title) })) }),
-    parse(answer, model): ClassifyResponse {
-      return { model, books: parseBooks(answer, (item, classified) => {
+    parse(answer, model): ClassifyResponse | undefined {
+      const books = parseBooks(answer, (item, classified) => {
         const { id } = z.object({ id: z.string() }).catch({ id: '' }).parse(item)
         // Only books that were asked about, once each.
         return ids.delete(id) ? { id, ...classified } : null
-      }) }
+      })
+      return books.length ? { model, books } : undefined
     },
   }
-}
-
-// The summary comes first in the answer, so it can be read while the books are still being written.
-export function summarySoFar(answer: string) {
-  const written = answer.match(/^\s*\{\s*"summary"\s*:\s*"((?:[^"\\]|\\(?:["\\/bfnrt]|u[\da-fA-F]{4}))*)/)?.[1]
-  try { return written ? JSON.parse(`"${written}"`) as string : '' } catch { return '' }
 }
 
 const suggestedShape = z.object({
@@ -126,17 +121,27 @@ export function suggestJob(body: unknown): Job {
     .sort((a, b) => fits(a.book) - fits(b.book) || a.gap - b.gap).slice(0, candidateCount)
     .map(({ book }) => ({ ...book, rationale: 'A mock classification. No AI was called.', reason: 'A mock reason. No AI was called.' }))
   return {
-    feature: 'suggest-books', system: suggestInstructions(input.prompt), message: JSON.stringify(input),
-    schema: listOf({ title: string, author: string, fiction: { type: 'boolean' }, genres: strings, reason: string }, { summary: string }),
-    mock: JSON.stringify({ summary: 'A mock summary of why these books suit you. No AI was called.', books: mock }),
-    summary: summarySoFar,
-    parse(answer, model): SuggestResponse {
-      return { model, summary: summarySoFar(answer).trim(), books: parseBooks(answer, (item, classified) => {
+    feature: 'suggest-books', tier: 'batch', system: suggestInstructions(input.prompt), message: JSON.stringify(input),
+    schema: listOf({ title: string, author: string, fiction: { type: 'boolean' }, genres: strings, reason: string }),
+    mock: JSON.stringify({ books: mock }),
+    parse(answer, model): SuggestResponse | undefined {
+      const books = parseBooks(answer, (item, classified) => {
         const parsed = suggestedShape.safeParse(item)
         if (!parsed.success) return null
         const { fiction, ...book } = parsed.data
         return allowed(fiction) ? { ...book, ...classified } : null
-      }) }
+      })
+      return books.length ? { model, books } : undefined
     },
+  }
+}
+
+// Why the books suit the reader, from the same request as the books and sent at the same time, so there's something to
+// read while they're being found.
+export function summaryJob(body: unknown): Job {
+  return {
+    feature: 'suggest-summary', tier: 'summary', system: summarySystem, message: JSON.stringify(suggestInput.parse(body)),
+    mock: 'A mock summary of why these books suit you, a word at a time. No AI was called.',
+    parse(answer): SummaryResponse | undefined { return answer.trim() ? { summary: answer.trim() } : undefined },
   }
 }

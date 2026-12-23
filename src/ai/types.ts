@@ -62,7 +62,7 @@ export type UsageSummary = {
   perConversationUsd: number
   byModel: { name: string; costUsd: number; requests: number }[]
   byFeature: { name: string; costUsd: number; requests: number }[]
-  // The Suggestions page's latest runs, newest first.
+  // The Recommendations page's latest runs, newest first.
   runs: UsageRun[]
   // Only the computer running Holster can change the budget.
   canEditBudget: boolean
@@ -88,5 +88,5 @@ export type CompanionStatus = {
   message?: string
 }
 
-// One line of a Suggestions job that streams: its summary as it's written, then the whole answer.
+// One line of an answer that streams: text as it's written, then all of it.
 export type JobEvent<Result> = { type: 'text'; text: string } | { type: 'done'; result: Result } | { type: 'error'; message: string }

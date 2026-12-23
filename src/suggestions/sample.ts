@@ -3,10 +3,10 @@
 import { blankBook, blankReading, type Entry } from '../library'
 import type { UsageSummary } from '../ai/types'
 import { answersMix, answersTarget, readingTarget, recentShare } from './nutrition'
-import { newPool } from './pool'
+import { explainRank, newPool } from './pool'
 import { readerSummary } from './reader'
-import { matchKey, type Services } from './services'
-import { blankSaved, type Candidate, type Classification, type Saved } from './types'
+import { keepRun, matchKey, type Services } from './services'
+import { blankSaved, type Answers, type Candidate, type Classification, type Made, type RunOutput, type Saved, type SearchOutput, type SetId, type Weights } from './types'
 
 const classification = (Artist: number, Warrior: number, Philosopher: number, benefits: string, rationale: string): Classification =>
   ({ weights: { Artist, Warrior, Philosopher }, benefits: benefits.split(', '), rationale, model: 'sample' })
@@ -92,11 +92,9 @@ const summaries = {
 }
 const one: Saved = { ...base, showing: 'reading', pools: { reading: { ...newPool(target, readingIdeas), summary: summaries.reading } } }
 const answers = { develop: ['Courage'], experience: ['Action'] }
-const answered: Saved = { ...base, showing: 'answers', answers, pools: { ...one.pools, answers: { ...newPool(answersTarget(target, answers), answersIdeas, answers), summary: summaries.answers,
-  made: { ...recentShare(read, 2026), took: { ms: 31400, aiMs: 24300 }, at: new Date().toISOString(), reading: target, wanted: answersMix(answers), sent: readerSummary(entries, base, answersTarget(target, answers), answers) } } } }
+const answered: Saved = { ...base, showing: 'answers', answers, pools: { ...one.pools, answers: { ...newPool(answersTarget(target, answers), answersIdeas, answers), summary: summaries.answers } } }
 const prompt = 'Something funny about getting older, not too heavy'
-const prompted: Saved = { ...answered, way: 'prompt', aside: 'answers', showing: 'prompt', prompt, pools: { ...answered.pools, prompt: { ...newPool(target, [...moreIdeas, ...readingIdeas], undefined, prompt), summary: summaries.prompt,
-  made: { ...recentShare(read, 2026), took: { ms: 29800, aiMs: 23100 }, at: new Date().toISOString(), reading: target, sent: readerSummary(entries, base, target, undefined, prompt) } } } }
+const prompted: Saved = { ...answered, way: 'prompt', aside: 'answers', showing: 'prompt', prompt, pools: { ...answered.pools, prompt: { ...newPool(target, [...moreIdeas, ...readingIdeas], undefined, prompt), summary: summaries.prompt } } }
 const short: Saved = { ...base, showing: 'reading', pools: { reading: newPool(target, readingIdeas.slice(0, 4)) } }
 
 const run = (id: string, at: string, feature: string, requests: number, costUsd: number, inputTokens: number, outputTokens: number, durationMs: number, stopped = false) =>
@@ -109,6 +107,20 @@ const usage: UsageSummary = { limitUsd: 5, todayUsd: 0.0291, monthUsd: 0.0291, t
     run('1', '2026-12-22T18:12:00', 'classify-books', 9, 0.0186, 21400, 32900, 94000),
   ] }
 
+const ranked = (candidates: Candidate[], target: Weights) => explainRank(candidates, target, [], { entries, classify: entry => classified[entry.book.external_id ?? ''] })
+const found = (run: string, at: string, set: SetId, target: Weights, candidates: Candidate[], made: Pick<Made, 'sent' | 'took'> & Partial<Made>, summary: string, answers?: Answers): SearchOutput => {
+  const inOrder = ranked(candidates, target)
+  return { kind: 'search', run, at, set, pool: run, more: false, target, answers, summary, candidates: inOrder, shown: inOrder.slice(0, 5).map(item => item.candidate.workId),
+    made: { ...recentShare(read, 2026), reading: target, ...made } }
+}
+const outputs: RunOutput[] = [
+  found('3', '2026-12-22T18:40:00', 'answers', answersTarget(target, answers), answersIdeas,
+    { took: { ms: 31400, aiMs: 24300 }, wanted: answersMix(answers), sent: readerSummary(entries, base, answersTarget(target, answers), answers) }, summaries.answers, answers),
+  found('2', '2026-12-22T18:31:00', 'prompt', target, [...moreIdeas, ...readingIdeas],
+    { took: { ms: 33900, aiMs: 26800 }, sent: readerSummary(entries, base, target, undefined, prompt) }, summaries.prompt),
+  { kind: 'classify', run: '1', at: '2026-12-22T18:12:00', books: read.map(({ entry, classification }) => ({ workId: entry.book.external_id!, title: entry.book.title, authors: entry.book.authors, classification })) },
+]
+
 const never = () => new Promise<never>(() => {})
 type Setup = { saved?: Saved; entries?: Entry[]; services?: Partial<Services>; start?: 'classify' | 'suggest' }
 const setups: Record<string, Setup> = {
@@ -117,16 +129,15 @@ const setups: Record<string, Setup> = {
   classifying: { services: { classifications: async () => ({}), classify: never }, start: 'classify' },
   nutrition: {},
   // The summary arrives a word at a time, and the books never do.
-  suggesting: { services: { suggest: (_request, _timed, summary) => {
+  suggesting: { services: { suggest: never, summarize: (_request, write) => {
     const words = summaries.reading.split(' ')
-    words.forEach((_, index) => setTimeout(() => summary?.(words.slice(0, index + 1).join(' ')), 60 * index))
+    words.forEach((_, index) => setTimeout(() => write(words.slice(0, index + 1).join(' ')), 60 * index))
     return never()
   } }, start: 'suggest' },
   suggestions: { saved: one },
   answered: { saved: answered },
   prompt: { saved: { ...base, way: 'prompt' } },
   prompted: { saved: prompted },
-  diagnostics: { saved: answered },
   replacing: { saved: short, services: { suggest: never } },
   error: { saved: short, services: { suggest: async () => { throw new Error('Open Library is temporarily unavailable. Try again in a moment.') } } },
   unavailable: { saved: one, services: { status: async () => ({ mock: false,
@@ -136,6 +147,7 @@ const setups: Record<string, Setup> = {
 export function sampleSetup(state: string) {
   const setup = setups[state] ?? {}
   let saved = setup.saved ?? base
+  let runs = outputs
   const services: Services = {
     load: () => saved,
     save: next => { saved = next },
@@ -145,12 +157,12 @@ export function sampleSetup(state: string) {
     onChange: () => () => {},
     alone: (_, work) => work(),
     match: async books => Object.fromEntries(books.map(book => [matchKey(book), null])),
-    suggest: async ({ avoid, prompt, benefits }, _timed, summary) => {
-      summary?.(prompt ? summaries.prompt : benefits.length ? summaries.answers : summaries.reading)
-      return (prompt ? [...moreIdeas, ...answersIdeas, ...readingIdeas] : [...readingIdeas, ...answersIdeas, ...moreIdeas]).filter(({ book }) => !avoid.includes(book.title))
-        .slice(avoid.length ? 10 : 0).slice(0, 15)
-    },
+    summarize: async ({ prompt, benefits }) => prompt ? summaries.prompt : benefits.length ? summaries.answers : summaries.reading,
+    suggest: async ({ avoid, prompt }) => (prompt ? [...moreIdeas, ...answersIdeas, ...readingIdeas] : [...readingIdeas, ...answersIdeas, ...moreIdeas]).filter(({ book }) => !avoid.includes(book.title))
+      .slice(avoid.length ? 10 : 0).slice(0, 15),
     addBook: async () => {},
+    outputs: () => runs,
+    keepOutput: output => { runs = keepRun(runs, output) },
     usage: async () => usage,
     ...setup.services,
   }

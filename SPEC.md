@@ -1,11 +1,13 @@
-# Holster Suggestions: spec
+# Holster Recommendations: spec
 
 Approved on 2026-12-22. Changed on 2026-12-23 after James's structure review: one set at a
 time, and two buttons on each book. Reading nutrition then moved to an Insights tab, and the
 questions became tappable options with Fiction or Nonfiction and one Search for books button.
 Tabs for Usage and Diagnostics were added on 2026-12-22, for James while he runs the experiment.
 On 2026-12-23 James asked for a second way to ask, his own prompt, to compare with the questions,
-and for one-word options with more than one answer per question.
+and for one-word options with more than one answer per question. The page was then renamed from
+Suggestions to Recommendations, and its Insights, Diagnostics and Usage tabs moved to an Admin page,
+where Diagnostics and Usage became one list of runs, and the rules a tab of their own.
 
 ## Goal
 
@@ -15,7 +17,8 @@ The experiment compares the two.
 
 ## Who it's for
 
-James, as an experiment. It opens at `/suggestions` and isn't in the sidebar.
+James, as an experiment. It opens at `/recommendations`, with its Admin page at
+`/admin`. Neither is in the sidebar or linked from the app.
 
 ## What already exists
 
@@ -39,19 +42,22 @@ what it develops in a reader, and have no benefits.
 
 | Screen | Purpose | States |
 | --- | --- | --- |
-| Suggestions | See what your reading nourishes and find what to read next | empty, unclassified, classifying, nutrition, insights, diagnostics, usage, suggesting, suggestions, answered, prompt, prompted, replacing, error, unavailable |
+| Recommendations | Find what to read next | empty, unclassified, classifying, nutrition, suggesting, suggestions, answered, prompt, prompted, replacing, error, unavailable |
+| Admin | See what the recommendations are based on and what they cost | insights, runs, rules |
 
 One sentence under the title says what the Artist, Warrior and Philosopher are. Then come
-these tabs: **Suggestions**, which opens first, holds the **Questions**, or
-**Your own prompt**, and then the suggestions, and **Insights** holds **Reading nutrition**, which may move to Holster's own
-Insights later. **Diagnostics** and **Usage** are for James and only appear on the dev server,
-never in a published build. Errors show above the tabs.
+the two ways of asking, **Answer questions** and **Create your own prompt**, and then the books.
+The page has no tabs. Errors show at the top.
+
+**Admin** has three tabs. **Insights**, which opens first, holds **Reading nutrition**, which may move to
+Holster's own Insights later. **Runs** and **Rules** are for James and only appear on the dev server,
+never in a published build.
 
 - **empty:** no books marked Read. Says to mark some, with a link to the Library.
 - **unclassified:** some Read books have no classification. **Classify 12 books** starts
   it. Nothing is sent until then. This stays only until books are classified on import,
-  which is separate work. It's in the Suggestions tab. Once some are classified, it stays
-  above the questions or the set and counts only the rest. Until then, Insights says no
+  which is separate work. Once some are classified, it stays
+  above the questions or the set and counts only the rest. Until then, Insights on the Admin page says no
   books are classified yet.
 - **classifying:** progress, as books done out of the total.
 - **nutrition:** books are classified and nothing has been suggested. The **Questions**, one
@@ -59,7 +65,7 @@ never in a published build. Errors show above the tabs.
   wrap onto new lines. Pick any number; tapping one again clears it. Last is **Type**, with
   Fiction and Nonfiction as two large tiles. Choosing both is the same as neither. **Search for books** is the only button and
   always works. On a phone it stays at the bottom of the screen.
-- **prompt:** a switch at the top of the Suggestions tab, **Questions** or **Your own prompt**,
+- **prompt:** a switch at the top of the page, **Answer questions** or **Create your own prompt**,
   shows one way of asking at a time. The prompt is a message box, up to 500 characters, with
   **Search for books**, which works once something is typed.
 - **prompted:** five books for the prompt, in place of the message box. The same list as for the
@@ -69,22 +75,20 @@ never in a published build. Errors show above the tabs.
   its book count and three percentages. Selecting a row lists its books, and selecting a book
   shows its weights, benefits and rationale. One line says how many books were left out for
   having no Open Library match.
-- **diagnostics:** the Diagnostics tab, about the set on the page or the latest one. The target's
-  steps: recent or lifetime reading, reading target, answers, final target, and what the shown books add
-  up to. What the AI was last sent, whether that was only to get more candidates, and
-  how long it took: the AI's part, and finding and saving the books. Then every candidate that could still be suggested, in ranked order,
-  with the shown ones marked: its weights, primary nutrient, benefits, genres, rationale and
-  reason, how far it is from the target, and its taste score with what earned it. **Rules** lists
-  the whole recipe, closed until opened: the target, each answer's weights, what the AI is sent, ranking,
-  finding books and the AI's instructions, all read from the code that uses them. Before a search,
-  it says to search, above the rules.
-- **usage:** the Usage tab, there while the real API is being tested. This month's spending
-  against the budget, then a row per run, newest first, up to 50: what it did, when, its tokens,
-  how long the AI took and its cost. A run is one press of a button, however many requests it takes. A run that stopped early shows the most it
-  could have cost. Says so when there are none yet. If loading fails, it says so with **Try
-  again**, and keeps the costs already showing.
+- **runs:** the Runs tab. This month's spending against the budget, then a row per run, newest first,
+  up to 50: what it did, what was asked, when, its tokens, how long the AI took and its cost. A run is one press of a
+  button, however many requests it takes. A run that stopped early shows the most it could have cost.
+  Opening a run shows what it came back with, as it was then. For a search: the summary, the target's
+  steps (recent or lifetime reading, reading target, answers, final target, and what the shown books add up to),
+  what the AI was sent, how long each part took, and every book found, in ranked order. Shown and turned-down books are
+  marked. Each has its weights, primary nutrient, benefits, genres, rationale and reason, how far it is
+  from the target, and its taste score with what earned it. For Classify: each book's classification. Several can be open
+  at once, to compare them. The browser that made a run keeps its output, for the latest 30; other runs say there's
+  none. If the costs fail to load, it says so with **Try again**, and keeps what's showing.
+- **rules:** the Rules tab. The whole recipe, closed until opened: the target, each answer's weights,
+  what the AI is sent, ranking, finding books and the AI's instructions, all read from the code that uses them.
 - **suggesting:** says it's finding books. Above that, a sentence or two on why these books
-  appears word by word as the AI writes it, and stays above the books when they arrive. The rest of the page stays usable.
+  starts almost at once and appears word by word as the AI writes it, and stays above the books when they arrive. The rest of the page stays usable.
 - **suggestions:** after searching with nothing chosen. Five books in place of the
   questions, under the summary of why they were chosen. **Back** returns to the questions with the answers kept. The target and what the
   five add up to aren't shown: they're how the suggestions work, not something to read.
@@ -143,8 +147,8 @@ A Read book with no work ID is looked up on Open Library when you press Classify
 is remembered for this page only and doesn't change the book.
 
 **Suggestions**, in this browser per account: your answers, a pool for each kind of set, what's showing, and
-each action with its set, date and any rating. Each pool keeps what its latest request sent, for
-Diagnostics.
+each action with its set, date and any rating. What the latest 30 runs sent and came back with
+is kept beside it, for Runs.
 
 ### How the numbers work
 
@@ -191,8 +195,8 @@ it limits all five books to Fiction or Nonfiction. With neither chosen, both can
 
 ### AI requests
 
-Two jobs on the companion server, both within the monthly budget and listed by name under
-Usage in Settings. Both return JSON, which the server checks before using.
+Three jobs on the companion server, both within the monthly budget and listed by name under
+Usage in Settings. Classify and Suggest return JSON, which the server checks before using.
 
 - **Classify:** up to 20 books at a time.
 - **Suggest with a prompt:** the same request and ranking, with the reading target and the prompt
@@ -204,7 +208,11 @@ Usage in Settings. Both return JSON, which the server checks before using.
   top authors and genres, up to 60 titles with ratings (highest rated and most recent
   first), up to 30 To Read titles, and recent feedback.
 
-The same answer starts with the summary, so it can be read while the books are being found. It says
+- **Summary:** sent at the same moment as Suggest, with the same information, so there's something to
+  read while the books are being found. The AI writes it without thinking first, which is what makes it
+  start at once. If it fails, the books come without it. Usage counts it as part of the search.
+
+The summary says
 what in the reader's reading, answers or prompt led to the list, in plain words, and names none of
 the books, because only five of the 15 show. Show more keeps the first summary.
 
@@ -235,12 +243,12 @@ AI answers. The sample library has 9 Read books: 3 in 2026, 2 in 2025, 1 in 2024
 2022, 1 with no year, and 1 with no Open Library match.
 
 Opening it
-- The page opens at `/suggestions` and isn't in the sidebar.
+- The page opens at `/recommendations` and isn't in the sidebar. It has no tabs.
+- The Admin page opens at `/admin` on Insights, with Runs and Rules beside it, and isn't in the sidebar.
 - It says what the Artist, Warrior and Philosopher are.
-- It opens on Suggestions, with reading nutrition in the Insights tab.
-- The Usage tab shows this month's spending against the budget, and what each run cost.
-- The Diagnostics tab shows how the target was made, what the AI was sent, and every candidate
-  with its classification and score. Before a search, it says to search.
+- The Runs tab shows this month's spending against the budget, and what each run cost.
+- Opening a search shows its summary, how the target was made, what the AI was sent, and every book
+  found with its classification and score. Opening a Classify shows each book's classification.
 - With no Read books, it says to mark some and links to the Library.
 
 Reading nutrition
@@ -266,9 +274,9 @@ Suggestions
 - On a phone, Search for books is on screen without scrolling.
 - Fiction or Nonfiction alone is enough to search with, and is kept after going Back.
 - Back returns to the questions with the answers kept.
-- Your own prompt shows a message box, and Search for books works once something is typed.
+- Create your own prompt shows a message box, and Search for books works once something is typed.
 - A prompt's five books take the place of the box, and Back returns to it as typed.
-- Switching between Questions and Your own prompt shows each one's own books again.
+- Switching between Answer questions and Create your own prompt shows each one's own books again.
 
 Actions
 - To Read and Reading keep the book in the list and show its new status, which can be changed.

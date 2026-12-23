@@ -1,0 +1,11 @@
+<!doctype html>
+<!-- The Admin page isn't linked from the app; it opens at /admin. Holster uses hash routes, so forward to its route. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <title>Holster</title>
+  <script>location.replace(location.pathname.replace(/admin\/?(index\.html)?$/, '') + '#admin')</script>
+</head>
+<body></body>
+</html>

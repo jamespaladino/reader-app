@@ -7,7 +7,7 @@ Rewritten at the end of every session, so the next one starts where this one sto
 - Branch: `suggestions`. James rejected the structure pass three times, each for a change he
   wanted: an Insights tab, tappable questions, then a Usage tab showing what each run costs.
   A Diagnostics tab was added at his request, to tune the archetypes and decide what readers see.
-- Usage and Diagnostics only appear on the dev server. Remove them, or keep them, once he's done.
+- Runs and Rules only appear on the dev server. Remove them, or keep them, once he's done.
 - Since then: added books stay in the list with their status, Search for books at its end adds
   five more, searches show how long they took, and Not interested became Not for me with four
   optional reasons. Reviewed twice. Since the last review: its fixes, Rules in Diagnostics, and Not
@@ -16,10 +16,16 @@ Rewritten at the end of every session, so the next one starts where this one sto
   Questions, for one-word options with several answers each, and for Show more at the end of
   the list. All built and reviewed once; the six findings are fixed and have unit tests. The fixes
   themselves haven't been reviewed.
-- Then a short summary above the books, streamed from the same AI answer. Not reviewed yet.
-- Not tried yet: a prompt or the summary with the real AI. Usage lists both ways as Search for books.
+- Then a short summary above the books. It has its own small request, without thinking, so it starts
+  while the books are being found. Not reviewed yet.
+- Then the page became Recommendations (`/recommendations`), with Insights, Runs and Rules on
+  an Admin page (`/admin`). Runs joins the old Diagnostics and Usage: each run's cost, and its output when opened. The code still says suggestions. Not reviewed yet.
+- The label Answer questions is Claude's suggestion, waiting for James's view.
+- Not tried yet with the real AI: the separate summary request, and how soon it starts.
+- James wants the recommendation logic in Holster's MCP server. Options were put to him on 2026-12-23;
+  nothing is built. Feedback lives in the browser, so MCP can't see it without a new Supabase table.
 - `.review/new-tests.patch` holds the updated acceptance tests. They wait for James to install
-  and approve them. Nine locked tests fail until then, because they describe the old behaviour.
+  and approve them. Most locked tests fail until then, because they describe the old page.
 
 ## Next, once the structure pass is approved
 

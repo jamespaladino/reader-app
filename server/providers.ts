@@ -40,6 +40,7 @@ export function anthropicProvider(apiKey: string): ChatProvider {
           model: request.model,
           max_tokens: request.maxOutputTokens,
           output_config: { effort: request.effort, ...(request.schema && { format: { type: 'json_schema' as const, schema: request.schema } }) },
+          ...(request.thinking === false && { thinking: { type: 'disabled' as const } }),
           system: request.system,
           messages: request.messages,
         }, { signal: request.signal })
@@ -88,7 +89,7 @@ export function mockProvider({ delayMs = 15 }: { delayMs?: number } = {}): ChatP
       const pieces = answer.match(/\S+\s*/g) ?? []
       for (const piece of pieces) {
         if (request.signal.aborted) throw new Anthropic.APIUserAbortError()
-        if (delayMs && !request.mock) await new Promise(resolve => setTimeout(resolve, delayMs))
+        if (delayMs && !request.schema) await new Promise(resolve => setTimeout(resolve, delayMs))
         onText(piece)
       }
       const input = request.system.length + request.messages.reduce((sum, turn) => sum + turn.content.length, 0)

@@ -2,7 +2,8 @@
 // Don't edit this file: change the spec and run kit screens again.
 import type { ComponentType } from "react"
 
-import { SuggestionsScreen } from "./suggestions"
+import { RecommendationsScreen } from "./recommendations"
+import { AdminScreen } from "./admin"
 
 export type Screen = {
   id: string
@@ -14,10 +15,17 @@ export type Screen = {
 
 export const screens: Screen[] = [
   {
-    id: "suggestions",
-    name: "Suggestions",
-    purpose: "See what your reading nourishes and find what to read next",
-    states: ["empty","unclassified","classifying","nutrition","insights","diagnostics","usage","suggesting","suggestions","answered","prompt","prompted","replacing","error","unavailable"],
-    Component: SuggestionsScreen,
+    id: "recommendations",
+    name: "Recommendations",
+    purpose: "Find what to read next",
+    states: ["empty","unclassified","classifying","nutrition","suggesting","suggestions","answered","prompt","prompted","replacing","error","unavailable"],
+    Component: RecommendationsScreen,
+  },
+  {
+    id: "admin",
+    name: "Admin",
+    purpose: "See what the recommendations are based on and what they cost",
+    states: ["insights","runs","rules"],
+    Component: AdminScreen,
   },
 ]

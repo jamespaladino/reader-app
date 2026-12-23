@@ -5,8 +5,8 @@ import { normalize, type Metadata, type Reading } from '../library'
 import { batchSize, bestMatch, findMatch, searchMany } from '../open-library'
 import { createClassificationStore } from './classification-store'
 import { upgrade } from './pool'
-import type { ClassifyResponse, SuggestRequest, SuggestResponse } from './requests'
-import { blankSaved, type Candidate, type Classification, type Saved } from './types'
+import type { ClassifyResponse, SuggestRequest, SuggestResponse, SummaryResponse } from './requests'
+import { blankSaved, type Candidate, type Classification, type RunOutput, type Saved } from './types'
 
 export type Services = {
   load(): Saved
@@ -24,10 +24,15 @@ export type Services = {
   // Looks up up to one batch of books on Open Library: a work ID, or null when nothing matched, by matchKey.
   match(books: Metadata[]): Promise<Record<string, string | null>>
   // Candidates that exist on Open Library.
-  // `timed` hears how long the AI took, and then finding the books and saving them. `summary` hears why these books, as far
-  // as it's written.
-  suggest(request: SuggestRequest, timed?: (aiMs: number, restMs: number) => void, summary?: (text: string) => void): Promise<Candidate[]>
+  // `timed` hears how long the AI took, then finding the books and saving them, and which run paid for the answer: an
+  // earlier one when a step after it failed.
+  suggest(request: SuggestRequest, timed?: (aiMs: number, restMs: number, run?: string) => void, run?: string): Promise<Candidate[]>
+  // Why the books for a request suit the reader. `write` hears it as far as it's written.
+  summarize(request: SuggestRequest, write: (text: string) => void, run?: string): Promise<string>
   addBook(book: Metadata, reading: Reading): Promise<void>
+  // What the latest runs came back with, newest first. Keeping one replaces what was kept for the same run.
+  outputs(): RunOutput[]
+  keepOutput(output: RunOutput): void
   // What requests have cost.
   usage(): Promise<UsageSummary>
 }
@@ -75,29 +80,39 @@ export function tidyNames(book: Metadata, { title, author }: { title: string; au
   return { ...book, title: tidy(book.title, title), authors: book.authors.map(name => tidy(name, author)) }
 }
 
+// About 25 KB each, and browsers allow around 5 MB.
+const runLimit = 30
+export const keepRun = (runs: RunOutput[], output: RunOutput) =>
+  [output, ...runs.filter(item => item.run !== output.run)].sort((a, b) => b.at.localeCompare(a.at)).slice(0, runLimit)
+
 // Enough for the five showing and a few replacements without a slow search for every book the first pass missed.
 const enoughCandidates = 10
 
 export function createServices(account: string, userId: string | undefined, blank: Metadata, addBook: Services['addBook']): Services {
   const key = 'holster-suggestions-v1:' + account
+  // Apart from what's saved for the page, which is written far more often.
+  const runsKey = 'holster-suggestion-runs-v1:' + account
+  let lastRuns: { stored: string | null; runs: RunOutput[] } = { stored: null, runs: [] }
   let status: ReturnType<typeof companionStatus> | undefined
   // The same object until storage changes, so an unchanged load can be told apart.
   let last: { stored: string | null; saved: Saved } = { stored: null, saved: blankSaved }
   // Made-up answers never go in the shared table, even if the server changed mode after the page opened.
   const keep = (model: string, items: Record<string, Classification>) => createClassificationStore(userId, model === 'mock').save(items)
   // Answers that have been paid for but not used yet, so trying again after a later step fails doesn't pay twice.
-  const unused = new Map<string, { response: unknown; aiMs: number }>()
-  async function ask<Response, Result>(path: string, request: unknown, use: (response: Response) => Promise<Result>, run?: string, timed?: (aiMs: number, restMs: number) => void, onText?: (text: string) => void) {
+  const unused = new Map<string, { response: unknown; aiMs: number; run?: string }>()
+  async function ask<Response, Result>(path: string, request: unknown, use: (response: Response) => Promise<Result>, run?: string, timed?: (aiMs: number, restMs: number, run?: string) => void) {
     const id = path + JSON.stringify(request)
     const began = Date.now()
-    const { response, aiMs } = unused.get(id) ?? { response: await postCompanion<Response>(path, request, run, onText), aiMs: Date.now() - began }
-    unused.set(id, { response, aiMs })
+    const answer = unused.get(id) ?? { response: await postCompanion<Response>(path, request, run), aiMs: Date.now() - began, run }
+    unused.set(id, answer)
     const answered = Date.now()
-    const result = await use(response as Response)
+    const result = await use(answer.response as Response)
     unused.delete(id)
-    timed?.(aiMs, Date.now() - answered)
+    timed?.(answer.aiMs, Date.now() - answered, answer.run)
     return result
   }
+  // The latest summary, so trying the same search again doesn't pay for it twice.
+  let summarized: { id: string; summary: string } | undefined
   return {
     load() {
       const stored = localStorage.getItem(key)
@@ -113,7 +128,7 @@ export function createServices(account: string, userId: string | undefined, blan
       last = { stored, saved }
     },
     onChange(changed) {
-      const listen = (event: StorageEvent) => { if (event.key === key) changed() }
+      const listen = (event: StorageEvent) => { if (event.key === key || event.key === runsKey) changed() }
       window.addEventListener('storage', listen)
       return () => window.removeEventListener('storage', listen)
     },
@@ -125,7 +140,7 @@ export function createServices(account: string, userId: string | undefined, blan
       status = companionStatus()
       const { available, locked, message, provider } = await status
       return { mock: provider === 'mock', unavailable: !available ? message ?? 'The companion server is not running. Start Holster with npm run dev.'
-        : locked ? 'Ask a question on any book’s page and enter the access code there to use suggestions on this device.' : undefined }
+        : locked ? 'Ask a question on any book’s page and enter the access code there to use recommendations on this device.' : undefined }
     },
     async classifications(workIds) {
       const { provider } = await (status ??= companionStatus())
@@ -142,24 +157,41 @@ export function createServices(account: string, userId: string | undefined, blan
       const found = await findBooks(books)
       return Object.fromEntries(books.map((book, index) => [matchKey(book), found[index]?.external_id ?? null]))
     },
-    suggest: (request, timed, summary) => {
-      let written = ''
-      return ask('/suggest', request, async ({ model, books, summary: whole }: SuggestResponse) => {
-        // All of it, for an answer that was already here.
-        if (whole) summary?.(whole)
-        const found = await findBooks(books.map(item => ({ ...blank, title: item.title, authors: [item.author] })), enoughCandidates)
-        const candidates = new Map<string, Candidate>()
-        books.forEach(({ weights, benefits, rationale, genres, reason }, index) => {
-          const book = found[index]
-          if (book?.external_id && !candidates.has(book.external_id))
-            candidates.set(book.external_id, { workId: book.external_id, book: tidyNames(book, books[index]), genres, reason, classification: { weights, benefits, rationale, model } })
-        })
-        // A work that's already classified keeps its classification.
-        const saved = await keep(model, Object.fromEntries([...candidates].map(([id, candidate]) => [id, candidate.classification])))
-        return [...candidates.values()].map(candidate => ({ ...candidate, classification: saved[candidate.workId] ?? candidate.classification }))
-      }, undefined, timed, text => { written += text; summary?.(written) })
+    suggest: (request, timed, run) => ask('/suggest', request, async ({ model, books }: SuggestResponse) => {
+      const found = await findBooks(books.map(item => ({ ...blank, title: item.title, authors: [item.author] })), enoughCandidates)
+      const candidates = new Map<string, Candidate>()
+      books.forEach(({ weights, benefits, rationale, genres, reason }, index) => {
+        const book = found[index]
+        if (book?.external_id && !candidates.has(book.external_id))
+          candidates.set(book.external_id, { workId: book.external_id, book: tidyNames(book, books[index]), genres, reason, classification: { weights, benefits, rationale, model } })
+      })
+      // A work that's already classified keeps its classification.
+      const saved = await keep(model, Object.fromEntries([...candidates].map(([id, candidate]) => [id, candidate.classification])))
+      return [...candidates.values()].map(candidate => ({ ...candidate, classification: saved[candidate.workId] ?? candidate.classification }))
+    }, run, timed),
+    async summarize(request, write, run) {
+      const id = JSON.stringify(request)
+      if (summarized?.id !== id) {
+        let written = ''
+        const { summary } = await postCompanion<SummaryResponse>('/summary', request, run, text => { written += text; write(written) })
+        summarized = { id, summary }
+      }
+      write(summarized.summary)
+      return summarized.summary
     },
     addBook,
+    outputs() {
+      const stored = localStorage.getItem(runsKey)
+      if (stored !== lastRuns.stored) lastRuns = { stored, runs: stored ? JSON.parse(stored) as RunOutput[] : [] }
+      return lastRuns.runs
+    },
+    keepOutput(output) {
+      const runs = keepRun(this.outputs(), output)
+      const stored = JSON.stringify(runs)
+      // Only a record, so a full browser store mustn't fail the search it's about.
+      try { localStorage.setItem(runsKey, stored) } catch { return }
+      lastRuns = { stored, runs }
+    },
     usage: companionUsage,
   }
 }

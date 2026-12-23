@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { blankBook, blankReading, type Entry, type Metadata } from '../src/library.ts'
 import { currentPool, newPool } from '../src/suggestions/pool.ts'
-import { createServices, matchKey, type Services } from '../src/suggestions/services.ts'
+import { createServices, keepRun, matchKey, type Services } from '../src/suggestions/services.ts'
 import { createSession, workIdOf } from '../src/suggestions/session.ts'
-import { blankSaved, type Candidate, type Saved } from '../src/suggestions/types.ts'
+import { blankSaved, type Candidate, type ClassifyOutput, type RunOutput, type Saved, type SearchOutput } from '../src/suggestions/types.ts'
 
 const candidate = (id: number): Candidate => ({ workId: `OL${id}W`, genres: [], reason: 'Because.',
   book: { ...blankBook, title: 'Candidate ' + id, authors: ['Author ' + id], external_source: 'open_library', external_id: `OL${id}W` },
@@ -14,11 +14,13 @@ const entry = (book: Partial<Metadata>): Entry => ({ ...blankReading, id: 'e', b
 
 // Two sessions given the same storage stand for two tabs.
 function setup(storage: { saved: Saved } = { saved: blankSaved }, over: Partial<Services> = {}) {
+  let runs: RunOutput[] = []
   const services: Services = {
     load: () => storage.saved, save: saved => { storage.saved = saved }, onChange: () => () => {}, alone: (_, work) => work(),
     status: async () => ({ mock: false }), classifications: async () => ({}), classify: async () => ({}),
     match: async books => Object.fromEntries(books.map(book => [matchKey(book), null])),
-    suggest: vi.fn(async () => range(1, 15)), addBook: async () => {}, usage: async () => { throw new Error('unused') }, ...over,
+    suggest: vi.fn(async () => range(1, 15)), summarize: vi.fn(async () => 'Quiet books.'), addBook: async () => {}, usage: async () => { throw new Error('unused') },
+    outputs: () => runs, keepOutput: output => { runs = keepRun(runs, output) }, ...over,
   }
   return { storage, services, session: createSession(services) }
 }
@@ -111,20 +113,26 @@ describe('a session', () => {
       expect(session.get().failure?.from).toBe('reading')
     })
 
-    it('keeps the summary with its set, and Show more keeps the first one', async () => {
-      const summaries = ['First.', 'Second.']
-      let from = 1
-      const suggest = vi.fn<Services['suggest']>(async (_request, _timed, summary) => {
-        summary?.('Fir'); summary?.(summaries.shift()!)
-        return range((from += 20) - 20, 5)
-      })
-      const { session, storage } = setup(undefined, { suggest })
-      session.search(); await idle(session, 'reading')
-      expect(storage.saved.pools.reading!.summary).toBe('First.')
-      session.more(); await idle(session, 'reading')
-      expect(suggest).toHaveBeenCalledTimes(2)
+    it('writes the summary before the books arrive, and Show more keeps it', async () => {
+      const { session, storage, services, requests } = byHand()
+      session.search()
+      vi.mocked(services.summarize).mock.lastCall![1]('Quiet boo')
+      expect(session.get().summaries.reading).toBe('Quiet boo')
+      requests[0].answer(range(1, 5)); await idle(session, 'reading')
+      expect(storage.saved.pools.reading!.summary).toBe('Quiet books.')
+      session.more()
+      requests[1].answer(range(21, 5)); await idle(session, 'reading')
       expect(storage.saved.pools.reading!.shown).toHaveLength(10)
-      expect(storage.saved.pools.reading!.summary).toBe('First.')
+      expect(storage.saved.pools.reading!.summary).toBe('Quiet books.')
+      expect(services.summarize).toHaveBeenCalledTimes(1)
+    })
+
+    it('shows the books without a summary when it fails', async () => {
+      const { session, storage } = setup(undefined, { summarize: async () => { throw new Error('No.') } })
+      session.search(); await idle(session, 'reading')
+      expect(storage.saved.pools.reading!.shown).not.toContain(null)
+      expect(storage.saved.pools.reading!.summary).toBeUndefined()
+      expect(session.get().failure).toBeUndefined()
     })
 
     it('Try again after Back brings the short set back and asks for the rest', async () => {
@@ -436,28 +444,43 @@ describe('a session', () => {
     expect(storage.saved.pools.reading!.shown).not.toContain('OL99W')
   })
 
-  it('keeps what the AI was sent with the set', async () => {
+  it('keeps what each search was sent and came back with', async () => {
     const { session, services, storage } = setup()
     await session.find('reading', 'set')
+    const output = () => session.outputs()[0] as SearchOutput
+    await vi.waitFor(() => expect(output().summary).toBe('Quiet books.'))
     const pool = storage.saved.pools.reading!
-    expect(vi.mocked(services.suggest).mock.lastCall![0]).toEqual(pool.made!.sent)
-    expect(pool.made!.took).toEqual({ ms: 0, aiMs: 0 })
-    expect(pool.made!.sent.target).toEqual(pool.target)
-    expect(session.diagnose()!.made).toEqual(pool.made)
-    expect(pool.made!.kept).toBeUndefined()
+    expect(session.outputs()).toHaveLength(1)
+    expect(output()).toMatchObject({ set: 'reading', more: false, target: pool.target, made: { sent: vi.mocked(services.suggest).mock.lastCall![0], took: { ms: 0, aiMs: 0 } } })
+    expect(output().candidates).toHaveLength(15)
+    expect(new Set(output().shown)).toEqual(new Set(pool.shown))
+    // Marks follow the page: a leftover shown by Show more, and one turned down.
+    const rest = output().candidates.find(item => !pool.shown.includes(item.candidate.workId))!.candidate.workId
+    expect(session.placeOf(output(), rest)).toBeUndefined()
+    session.update(current => ({ ...current, showing: 'reading' }))
+    session.more(); session.more()
+    expect(session.placeOf(output(), rest)).toBe('shown')
+    await session.act('reading', pool.shown[0]!, 'no')
+    expect(session.placeOf(output(), pool.shown[0]!)).toBe('declined')
   })
 
-  it('tells a request for more candidates apart from the one that made the set', async () => {
-    const { session, storage, services } = setup()
+  it('keeps Show more’s request as a run of its own', async () => {
+    const { session, services } = setup()
     await session.find('reading', 'set')
-    const kept = storage.saved.pools.reading!.shown
     session.update(current => ({ ...current, showing: 'reading' }))
     session.more(); session.more()
     vi.mocked(services.suggest).mockResolvedValue(range(30, 15))
-    const before = storage.saved.pools.reading!.shown
     session.more(); await settled(session)
-    expect(before.slice(0, 5)).toEqual(kept)
-    expect(storage.saved.pools.reading!.made!.kept).toEqual(before)
+    const outputs = session.outputs() as SearchOutput[]
+    expect(outputs.map(item => item.more).sort()).toEqual([false, true])
+    expect(new Set(outputs.map(item => item.run)).size).toBe(2)
+    expect(outputs.find(item => item.more)!.shown).toHaveLength(5)
+  })
+
+  it('files a search under the run that paid for its answer', async () => {
+    const { session } = setup(undefined, { suggest: async (_request, timed) => { timed?.(1, 1, 'earlier'); return range(1, 15) } })
+    await session.find('reading', 'set')
+    expect(session.outputs()[0].run).toBe('earlier')
   })
 
   it('counts each AI request as it finishes, and gives one Classify a single run ID', async () => {
@@ -473,6 +496,9 @@ describe('a session', () => {
     expect(runs).toHaveLength(3)
     expect(new Set(runs).size).toBe(1)
     expect(session.get().requests).toBe(3)
+    // What was classified before it stopped.
+    const output = session.outputs()[0] as ClassifyOutput
+    expect([output.run, output.books.length]).toEqual([runs[0], 40])
     await session.classify()
     expect(runs[3]).not.toBe(runs[0])
   })

@@ -1,4 +1,5 @@
-// Connects the Suggestions page to the library and the account it's opened in.
+// Connects the Recommendations and Admin pages to the library and the account they're opened in.
+import { SuggestionsAdmin } from '../components/suggestions-admin'
 import { SuggestionsPage } from '../components/suggestions-page'
 import { blankBook, duplicate, type Entry, type Metadata, type Reading } from '../library'
 import { bookDetails } from '../open-library'
@@ -32,6 +33,13 @@ function servicesFor(account: string, userId: string | undefined, library: Libra
   return made.services
 }
 
-export function Suggestions({ account, userId, ...library }: Library & { account: string; userId?: string }) {
-  return <SuggestionsPage model={useSuggestions(library.entries, servicesFor(account, userId, library))} />
+type Props = Library & { account: string; userId?: string }
+const useModel = ({ account, userId, ...library }: Props) => useSuggestions(library.entries, servicesFor(account, userId, library))
+
+export function Recommendations(props: Props) {
+  return <SuggestionsPage model={useModel(props)} />
+}
+
+export function Admin(props: Props) {
+  return <SuggestionsAdmin model={useModel(props)} />
 }

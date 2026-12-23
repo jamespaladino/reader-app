@@ -1,4 +1,4 @@
-// Turns a session (see session.ts) and the library into what the Suggestions page shows.
+// Turns a session (see session.ts) and the library into what the Recommendations and Admin pages show.
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { duplicate, type Entry } from '../library'
 import { nutritionRows } from './nutrition'
@@ -83,7 +83,7 @@ export function useSuggestions(entries: Entry[], services: Services, start?: 'cl
   function view(id: SetId): SetView {
     const shown = starting || !pool ? Array<null>(setSize).fill(null)
       : pool.shown.map(workId => pool.candidates.find(candidate => candidate.workId === workId) ?? null)
-    return { id, finding: !!finding[id], summary: starting ? summaries[id] : pool?.summary,
+    return { id, finding: !!finding[id], summary: (!starting && pool?.summary) || summaries[id],
       books: shown.map(candidate => {
         if (!candidate) return null
         const added = adding.find(item => item.candidate.workId === candidate.workId)
@@ -117,7 +117,8 @@ export function useSuggestions(entries: Entry[], services: Services, start?: 'cl
     because: session.because,
     undo: session.undo,
     requests: session.get().requests,
-    diagnose: () => session.diagnose(pool && id),
+    outputs: session.outputs,
+    placeOf: session.placeOf,
     usage: services.usage,
   }
 }

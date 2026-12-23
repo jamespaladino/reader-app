@@ -3,7 +3,8 @@
   "provider": "anthropic",
   "tiers": {
     "standard": { "model": "claude-haiku-5-5", "maxOutputTokens": 1500, "effort": "low" },
-    "batch": { "model": "claude-haiku-5-5", "maxOutputTokens": 12000, "effort": "low" }
+    "batch": { "model": "claude-haiku-5-5", "maxOutputTokens": 12000, "effort": "low" },
+    "summary": { "model": "claude-haiku-5-5", "maxOutputTokens": 300, "effort": "low", "thinking": false }
   },
   "models": {
     "claude-haiku-5-5": { "input": 0.1, "output": 0.5, "cacheWrite": 0.125, "cacheRead": 0.01 }

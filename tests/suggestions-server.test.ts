@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createCompanion, type Middleware } from '../server/companion.ts'
 import { mockProvider, type ChatProvider, type ProviderRequest } from '../server/providers.ts'
-import { checkClassified, summarySoFar } from '../server/suggestions.ts'
+import { checkClassified } from '../server/suggestions.ts'
 import { promptRule } from '../src/suggestions/prompts.ts'
 
 let dir: string
@@ -135,32 +135,22 @@ describe('the classify and suggest routes', () => {
     for (const prompt of [' ', 'a'.repeat(501)]) expect((await post(url + '/suggest', { ...reader, prompt })).status).toBe(400)
   })
 
-  it('streams the summary as it’s written, then the books', async () => {
+  it('streams the summary without thinking first, and lists it with its search', async () => {
+    const seen: ProviderRequest[] = []
     const novel = { title: 'A novel', author: 'Someone', fiction: true, genres: [], reason: 'Because.', ...good }
-    const streaming = (answer: string): ChatProvider => ({ ...answering(''), async stream(request, onText) {
-      for (const letter of answer) onText(letter)
-      return answering('').stream(request, () => {})
-    } })
-    const ask = async (answer: unknown) => {
-      const url = await serve(createCompanion({ env: { HOLSTER_DATA_DIR: dir }, provider: streaming(JSON.stringify(answer)) }))
-      const response = await fetch(url + '/suggest', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/x-ndjson' }, body: JSON.stringify(reader) })
-      const events = (await response.text()).trim().split('\n').map(line => JSON.parse(line))
-      server!.closeAllConnections(); await new Promise(resolve => server!.close(resolve)); server = undefined
-      return events
-    }
-    const summary = 'Quiet books, “lately”.\nThese act: "go".'
-    const events = await ask({ summary, books: [novel] })
-    expect(events.slice(0, -1).map(event => event.text).join('')).toBe(summary)
-    expect(events.length).toBeGreaterThan(10)
-    expect(events.at(-1)).toMatchObject({ type: 'done', result: { summary, books: [{ title: 'A novel' }] } })
-    expect((await ask({ summary, books: [] })).at(-1)).toMatchObject({ type: 'error' })
-  })
-
-  it('reads a summary cut off anywhere', () => {
-    expect(summarySoFar('{"summ')).toBe('')
-    expect(summarySoFar('{"summary":"One \\')).toBe('One ')
-    expect(summarySoFar('{"summary":"One \\u20')).toBe('One ')
-    expect(summarySoFar('{"summary": "One \\u2019s", "books": [{"title": "Two')).toBe('One ’s')
+    const provider: ChatProvider = { ...answering(''), async stream(request, onText) {
+      if (request.schema) return answering({ books: [novel] }, seen).stream(request, onText)
+      for (const word of ['Quiet ', 'books, ', '“lately”.']) onText(word)
+      return answering('', seen).stream(request, () => {})
+    } }
+    const url = await serve(createCompanion({ env: { HOLSTER_DATA_DIR: dir }, provider }))
+    const send = (route: string) => fetch(url + route, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Holster-Run': 'run-1' }, body: JSON.stringify(reader) })
+    const events = (await (await send('/summary')).text()).trim().split('\n').map(line => JSON.parse(line))
+    expect(events).toEqual([...['Quiet ', 'books, ', '“lately”.'].map(text => ({ type: 'text', text })), { type: 'done', result: { summary: 'Quiet books, “lately”.' } }])
+    await send('/suggest')
+    expect(seen.map(request => request.thinking)).toEqual([false, undefined])
+    const { runs } = await (await fetch(url + '/usage')).json()
+    expect(runs).toMatchObject([{ feature: 'suggest-books', requests: 2 }])
   })
 
   it('answers usefully in mock mode without touching the ledger', async () => {

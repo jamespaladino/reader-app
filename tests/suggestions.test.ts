@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { archetypes } from '../src/insights/classification.ts'
 import { blankBook, blankReading, type Entry, type Status } from '../src/library.ts'
 import { answersMix, answersTarget, averageWeights, nutritionRows, readingTarget, recentShare, toHundred } from '../src/suggestions/nutrition.ts'
-import { addPlaces, countDecline, declineOf, diagnose, explainRank, giveReason, keepGoing, needsMore, newPool, rank, recordFeedback, refill, settle, undoDecline, upgrade } from '../src/suggestions/pool.ts'
+import { addPlaces, countDecline, declineOf, explainRank, giveReason, keepGoing, needsMore, newPool, rank, recordFeedback, refill, settle, undoDecline, upgrade } from '../src/suggestions/pool.ts'
 import { answered, questions, sameAnswers } from '../src/suggestions/questions.ts'
 import { readerSummary } from '../src/suggestions/reader.ts'
 import { tidyNames } from '../src/suggestions/services.ts'
@@ -48,18 +48,6 @@ describe('diagnostics', () => {
     expect(recentShare([...read(4, 2026, mix(0, 100, 0)), ...old], 2026)).toEqual({ lifetime: true, share: mix(80, 20, 0) })
     expect(recentShare([...read(5, 2026, mix(0, 100, 0)), ...old], 2026)).toEqual({ lifetime: false, share: mix(0, 100, 0) })
     expect(recentShare([], 2026).share).toBeUndefined()
-  })
-
-  it('covers the latest set, or the one on the page, and marks what shows', () => {
-    expect(diagnose(blankSaved, taste())).toBeUndefined()
-    const pool = (at: string, from: number) => ({ ...newPool(mix(30, 40, 30), range(from, 15)), id: at })
-    const saved = settle({ ...blankSaved, pools: { reading: pool('2026-01-01', 1), answers: { ...pool('2026-01-02', 11), answers: {} } } }, taste())
-    expect(diagnose(saved, taste())!.set).toBe('answers')
-    const reading = diagnose(saved, taste(), 'reading')!
-    expect(reading.set).toBe('reading')
-    expect(reading.candidates.filter(item => item.place === 'here').map(item => item.candidate.workId)).toEqual(saved.pools.reading!.shown)
-    expect(reading.candidates.filter(item => item.place === 'other').map(item => item.candidate.workId)).toEqual(
-      saved.pools.answers!.shown.filter(id => saved.pools.reading!.candidates.some(item => item.workId === id)))
   })
 })
 
@@ -172,15 +160,17 @@ describe('pools', () => {
     expect(new Set(shown(third).filter(Boolean)).size).toBe(12)
   })
 
-  it('marks a turned-down book in Diagnostics without lowering its own score', () => {
+  const ownRank = ({ pools, feedback }: Saved) => explainRank(pools.reading!.candidates, pools.reading!.target, feedback, taste()).find(item => item.candidate.workId === 'OL1W')!
+
+  it('turns a book down without lowering its own score', () => {
     const saved = applyAction(start(range(1, 15)), 'reading', 'OL1W', 'no')
-    const own = diagnose(saved, taste())!.candidates.find(item => item.candidate.workId === 'OL1W')!
-    expect(own).toMatchObject({ place: 'declined', score: 0 })
+    const own = ownRank(saved)
+    expect(own.score).toBe(0)
   })
 
   it('doesn’t let a book added from here raise its own score', () => {
     const saved = applyAction(start(range(1, 15)), 'reading', 'OL1W', 'want')
-    const own = diagnose(saved, taste())!.candidates.find(item => item.candidate.workId === 'OL1W')!
+    const own = ownRank(saved)
     expect(own.reasons.map(item => item.label).join()).not.toContain('Author 1')
     expect(own.score).toBe(0)
   })

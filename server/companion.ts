@@ -8,7 +8,7 @@ import { contextBlock, fitContext, recentTurns, systemPrompt } from '../src/ai/p
 import type { ChatEvent, JobEvent, ChatRequest, CompanionStatus, UsageSummary } from '../src/ai/types.ts'
 import { BudgetExceeded, createBudget, type Budget } from './budget.ts'
 import { costOf, ratesFor, tiers, worstCaseCost } from './pricing.ts'
-import { classifyJob, suggestJob, type Job } from './suggestions.ts'
+import { classifyJob, suggestJob, summaryJob, type Job } from './suggestions.ts'
 import { anthropicProvider, mockProvider, ProviderError, type ChatProvider } from './providers.ts'
 
 export type CompanionEnv = Record<string, string | undefined>
@@ -149,15 +149,15 @@ export function createCompanion({ env, provider = providerFor(env), budget }: { 
     }
   }
 
-  // Runs one of the Suggestions page's jobs within the same budget, and answers once with checked JSON. A page that accepts
-  // a stream gets the answer's summary as it's written first.
+  // Runs one of the Suggestions page's jobs within the same budget. One with a schema answers once with checked JSON;
+  // one without streams its text.
   async function runJob(req: IncomingMessage, res: ServerResponse, create: (body: unknown) => Job) {
     if (!provider) return json(res, 503, { error: (await status(req)).message })
     const job = create(JSON.parse(await readBody(req)))
     const run = z.string().regex(/^[\w-]{1,40}$/).optional().catch(undefined).parse(req.headers['x-holster-run'])
-    const tier = tiers.batch
+    const tier = tiers[job.tier]
     const model = provider.model ?? tier.model
-    const inputChars = job.system.length + job.message.length + JSON.stringify(job.schema).length
+    const inputChars = job.system.length + job.message.length + JSON.stringify(job.schema ?? '').length
     const worstCase = () => worstCaseCost(model, inputChars, tier.maxOutputTokens)
     let settle: Awaited<ReturnType<Budget['reserve']>> | undefined
     if (!free) {
@@ -170,8 +170,8 @@ export function createCompanion({ env, provider = providerFor(env), budget }: { 
     const controller = new AbortController()
     res.on('close', () => { if (!res.writableFinished) controller.abort() })
     const started = Date.now()
-    let answer = '', sent = 0
-    const streams = !!job.summary && !!req.headers.accept?.includes('application/x-ndjson')
+    let answer = ''
+    const streams = !job.schema
     const emit = (event: JobEvent<unknown>) => {
       if (!res.headersSent) res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' })
       if (!res.writableEnded) res.write(JSON.stringify(event) + '\n')
@@ -186,14 +186,12 @@ export function createCompanion({ env, provider = providerFor(env), budget }: { 
       const result = await provider.stream({ ...tier, model, system: job.system, messages: [{ role: 'user', content: job.message }],
         signal: controller.signal, schema: job.schema, mock: job.mock }, text => {
         answer += text
-        const summary = streams ? job.summary!(answer) : ''
-        if (summary.length > sent) emit({ type: 'text', text: summary.slice(sent) })
-        sent = Math.max(sent, summary.length)
+        if (streams) emit({ type: 'text', text })
       })
       await settle?.({ model: result.model, feature: job.feature, run, costUsd: costOf(hasRates(result.model) ? result.model : model, result),
         inputTokens: result.inputTokens + result.cacheReadTokens + result.cacheWriteTokens, outputTokens: result.outputTokens, durationMs: Date.now() - started })
       const parsed = job.parse(answer, result.model)
-      if (!parsed.books.length) return fail(502, 'The AI’s answer couldn’t be used. Try again.')
+      if (!parsed) return fail(502, 'The AI’s answer couldn’t be used. Try again.')
       if (!streams) return json(res, 200, parsed)
       emit({ type: 'done', result: parsed })
       res.end()
@@ -238,6 +236,7 @@ export function createCompanion({ env, provider = providerFor(env), budget }: { 
       if (route === '/chat') return chat(req, res)
       if (route === '/classify') return runJob(req, res, classifyJob)
       if (route === '/suggest') return runJob(req, res, suggestJob)
+      if (route === '/summary') return runJob(req, res, summaryJob)
       if (route === '/budget') return setBudget(req, res)
       return json(res, 404, { error: 'Not found.' })
     }

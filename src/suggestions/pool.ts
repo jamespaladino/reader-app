@@ -2,7 +2,7 @@
 import { archetypes } from '../insights/classification.ts'
 import { blankBook, duplicate, normalize, type Entry } from '../library.ts'
 import { sameAnswers, wantsNovelty } from './questions.ts'
-import type { Action, Answers, Candidate, Classification, Diagnosis, Feedback, Pool, Ranked, Saved, SetId, Way, Weights, Why } from './types.ts'
+import type { Action, Answers, Candidate, Classification, Feedback, Pool, Ranked, Saved, SearchOutput, SetId, Way, Weights, Why } from './types.ts'
 
 export const setSize = 5
 const setIds = ['reading', 'answers', 'prompt'] as const
@@ -73,19 +73,12 @@ export function explainRank(candidates: Candidate[], target: Weights, feedback: 
 }
 export const rank = (...of: Parameters<typeof explainRank>) => explainRank(...of).map(item => item.candidate)
 
-// The set on the page, or the latest one, with every candidate that's showing or still could, in the order they rank now.
-export function diagnose(saved: Saved, taste: Taste, onPage?: SetId): Diagnosis | undefined {
-  const set = onPage ?? setIds.filter(id => saved.pools[id]).sort((a, b) => saved.pools[b]!.id.localeCompare(saved.pools[a]!.id))[0]
-  const pool = set && saved.pools[set]
-  if (!pool) return
-  const other = otherShown(saved.pools, set)
-  const usable = pool.candidates.filter(candidate => pool.shown.includes(candidate.workId)
-    || (!isAdding(taste.adding, candidate) && !excluded(candidate, saved, taste.entries)))
-  return { set, at: pool.id, target: pool.target, answers: pool.answers, made: pool.made,
-    candidates: explainRank(usable, pool.target, saved.feedback, taste, wantsNovelty(pool.answers ?? {})).map(item => {
-      const { workId } = item.candidate
-      return { ...item, place: pool.shown.includes(workId) ? declineOf(item.candidate, saved) ? 'declined' : 'here' : other.includes(workId) ? 'other' : undefined }
-    }) }
+// Whether a book from a run has shown, then or since, and whether it was turned down.
+export function placeOf(output: SearchOutput, workId: string, saved: Saved) {
+  const pool = saved.pools[output.set]
+  if (!output.shown.includes(workId) && !(pool?.id === output.pool && pool.shown.includes(workId))) return
+  const found = output.candidates.find(item => item.candidate.workId === workId)
+  return found && declineOf(found.candidate, saved) ? 'declined' : 'shown'
 }
 
 // Open Library can hold the same book under several work IDs.

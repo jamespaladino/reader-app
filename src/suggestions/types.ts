@@ -34,9 +34,8 @@ export type Why = keyof typeof whys
 export type Answers = Partial<Record<QuestionId, string[]>>
 export type QuestionId = 'develop' | 'lacking' | 'energy' | 'experience' | 'type'
 
-// How the latest request for a set was made, for the Diagnostics tab.
+// How a search was made, for the Runs tab.
 export type Made = {
-  at: string
   // What the reading target leans away from. Undefined when there was nothing to go on.
   share?: Weights
   // Too few recent books, so that's lifetime reading.
@@ -45,10 +44,8 @@ export type Made = {
   wanted?: Weights
   // What the AI was sent, with the final target.
   sent: SuggestRequest
-  // When it asked for more candidates: the books that were already showing, by work ID.
-  kept?: string[]
   // How long it took: in all, and the AI's part. The rest is finding the books on Open Library and saving.
-  took?: { ms: number; aiMs: number }
+  took: { ms: number; aiMs: number }
 }
 
 export type Pool = {
@@ -67,8 +64,6 @@ export type Pool = {
   summary?: string
   // The last request failed or found too few, so only a button asks again, not reopening the page.
   short?: boolean
-  // Missing on sets saved before Diagnostics.
-  made?: Made
 }
 
 export type Saved = {
@@ -103,10 +98,20 @@ export type SetView = {
 
 // One candidate as the ranking sees it. `gap` is how many points would have to move to match the target.
 export type Ranked = { candidate: Candidate; gap: number; score: number; reasons: { label: string; points: number }[] }
-export type Diagnosis = {
-  set: SetId; at: string; target: Weights; answers?: Answers; made?: Made
-  candidates: (Ranked & { place: 'here' | 'declined' | 'other' | undefined })[]
+
+// What one run came back with, as it was then. `run` is the ID its requests share in the server's cost log.
+export type SearchOutput = {
+  kind: 'search'; run: string; at: string
+  // The set it was for, by kind and pool ID. `more` when it added to one that was already there.
+  set: SetId; pool: string; more: boolean
+  target: Weights; answers?: Answers; made: Made
+  // Every book found on Open Library, in ranked order. `out` ones couldn't be recommended, such as those already read.
+  candidates: (Ranked & { out?: boolean })[]
+  shown: string[]
+  summary?: string
 }
+export type ClassifyOutput = { kind: 'classify'; run: string; at: string; books: { workId: string; title: string; authors: string[]; classification: Classification }[] }
+export type RunOutput = SearchOutput | ClassifyOutput
 
 // Everything the page shows and does. The component holds no logic of its own.
 export type SuggestionsModel = {
@@ -145,8 +150,10 @@ export type SuggestionsModel = {
   requests: number
   // Five more at the end of the list. Missing without the AI.
   more?: () => void
-  // Why the latest set holds the books it does.
-  diagnose(): Diagnosis | undefined
+  // What the latest runs from this browser came back with, newest first.
+  outputs(): RunOutput[]
+  // What has become of a book since a run found it.
+  placeOf(output: SearchOutput, workId: string): 'shown' | 'declined' | undefined
   // Says why a book was turned down, and takes that back.
   because(set: SetId, workId: string, why: Why): void
   undo(set: SetId, workId: string): void

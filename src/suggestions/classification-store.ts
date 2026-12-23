@@ -32,7 +32,7 @@ export function createClassificationStore(userId: string | undefined, mock: bool
   const check = (error: { code?: string; message: string } | null) => {
     if (!error) return
     // The table doesn't exist until migration 008 is run.
-    if (error.code === 'PGRST205' || error.code === '42P01') throw new Error('Run migration 008 in Supabase to turn on suggestions.')
+    if (error.code === 'PGRST205' || error.code === '42P01') throw new Error('Run migration 008 in Supabase to turn on recommendations.')
     throw new Error(error.message)
   }
   const store: ClassificationStore = {

@@ -3,12 +3,12 @@
 import { blankReading, changeStatus, duplicate, localToday, type Entry, type Status } from '../library'
 import { batchSize } from '../open-library'
 import { answersMix, answersTarget, readingTarget, recentShare } from './nutrition'
-import { addPlaces, countDecline, currentPool, diagnose, dropEmptyPlaces, giveReason, keepGoing, needsMore, newPool, promptOf, recordFeedback, refill, setShort, settle, takeWay, undoDecline } from './pool'
-import { answered } from './questions'
+import { addPlaces, countDecline, currentPool, dropEmptyPlaces, excluded, explainRank, giveReason, keepGoing, needsMore, newPool, placeOf, promptOf, recordFeedback, refill, setShort, settle, takeWay, undoDecline } from './pool'
+import { answered, wantsNovelty } from './questions'
 import { readerSummary } from './reader'
-import { classifyBatch } from './requests'
+import { classifyBatch, type SuggestRequest } from './requests'
 import { linkedWorkId, matchKey, type Services } from './services'
-import { wayOf, type Answers, type Candidate, type Classification, type Saved, type SetId, type SuggestionsModel, type Way, type Why } from './types'
+import { wayOf, type Answers, type Candidate, type Classification, type ClassifyOutput, type RunOutput, type Saved, type SearchOutput, type SetId, type SuggestionsModel, type Way, type Why } from './types'
 
 export type SessionState = {
   saved: Saved
@@ -30,6 +30,9 @@ export const message = (error: unknown) => error instanceof Error ? error.messag
 
 export function workIdOf({ book }: Entry, saved: Saved) { return linkedWorkId(book) ?? saved.matches[matchKey(book)] }
 
+// Shared by the requests of one press of a button. Not crypto.randomUUID, which needs a secure page.
+const newRun = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
+
 export function createSession(services: Services) {
   let state: SessionState = { saved: services.load(), classifications: {}, finding: {}, summaries: {}, adding: [], requests: 0 }
   let entries: Entry[] = []
@@ -43,6 +46,8 @@ export function createSession(services: Services) {
   const learn = (found: Record<string, Classification>) => set({ classifications: { ...state.classifications, ...found } })
 
   const counted = <Result>(request: Promise<Result>) => request.finally(() => set({ requests: state.requests + 1 }))
+
+  const keepOutput = (output: RunOutput) => { services.keepOutput(output); set({}) }
 
   const taste = () => ({ entries, classify: classificationOf, adding: state.adding.map(item => item.candidate) })
 
@@ -70,8 +75,8 @@ export function createSession(services: Services) {
   async function classify() {
     if (state.classifying) return
     const todo = entries.filter(entry => entry.status === 'finished' && workId(entry) !== null && !classificationOf(entry))
-    // Not crypto.randomUUID, which needs a secure page.
-    const run = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
+    const run = newRun()
+    const output: ClassifyOutput = { kind: 'classify', run, at: '', books: [] }
     let done = 0
     const progress = (count: number) => { done += count; set({ classifying: { done, total: todo.length } }) }
     set({ failure: undefined })
@@ -91,14 +96,17 @@ export function createSession(services: Services) {
       progress(todo.filter(entry => shared[workId(entry) ?? '']).length)
       const rest = [...byWork].filter(([id]) => !shared[id]).map(([workId, book]) => ({ workId, book }))
       for (let at = 0; at < rest.length; at += classifyBatch) {
-        const results = await counted(services.classify(rest.slice(at, at + classifyBatch), run))
+        const batch = rest.slice(at, at + classifyBatch)
+        const results = await counted(services.classify(batch, run))
         if (!Object.keys(results).length) throw new Error('No books could be classified. Try again.')
         learn(results)
+        output.books.push(...batch.flatMap(({ workId, book: { title, authors } }) => results[workId] ? [{ workId, title, authors, classification: results[workId] }] : []))
         progress(todo.filter(entry => results[workId(entry) ?? '']).length)
       }
     } catch (error) {
       set({ failure: { message: message(error), retry: () => void classify() } })
     } finally {
+      if (output.books.length) keepOutput({ ...output, at: new Date().toISOString() })
       set({ classifying: undefined })
     }
   }
@@ -124,12 +132,17 @@ export function createSession(services: Services) {
   const queued = new Map<SetId, string>()
   const asked = () => JSON.stringify([state.saved.answers, promptOf(state.saved)])
 
+  // Says why the books suit the reader while they're being found. They matter more, so if this fails they come without it.
+  function summarize(id: SetId, sent: SuggestRequest, run: string) {
+    const write = (text?: string) => set({ summaries: { ...state.summaries, [id]: text } })
+    write()
+    return services.summarize(sent, write, run).catch(() => write())
+  }
+
   async function find(id: SetId, kind: 'set' | 'more') {
     if (state.finding[id]) return
     // Stays false when another tab is already doing it.
     let ran = false
-    const write = (summary?: string) => set({ summaries: { ...state.summaries, [id]: summary } })
-    write()
     set({ finding: { ...state.finding, [id]: kind } })
     try {
       await services.alone(id, async () => {
@@ -142,13 +155,30 @@ export function createSession(services: Services) {
         const prompt = id === 'prompt' ? kind === 'set' ? promptOf(before) : before.pools.prompt?.prompt : undefined
         const { target, ...steps } = targetFor(answers)
         const sent = readerSummary(entries, before, target, answers, prompt)
-        let took = { ms: 0, aiMs: 0 }
-        const candidates: Candidate[] = await counted(services.suggest(sent, (aiMs, restMs) => { took = { ms: aiMs + restMs, aiMs } }, write))
+        const run = newRun()
+        const summary = kind === 'set' ? summarize(id, sent, run) : undefined
+        let took = { ms: 0, aiMs: 0 }, paid = run
+        const candidates: Candidate[] = await counted(services.suggest(sent, (aiMs, restMs, by = run) => { took = { ms: aiMs + restMs, aiMs }; paid = by }, run))
         update(current => {
           const pool = current.pools[id]
           return { ...current, pools: { ...current.pools,
-            [id]: { ...kind === 'more' && pool ? refill(pool, target, candidates) : { ...newPool(target, candidates, answers, prompt), summary: state.summaries[id] },
-              made: { ...steps, sent, took, at: new Date().toISOString(), kept: kind === 'more' ? pool?.shown.filter(id => id !== null) : undefined } } } }
+            [id]: kind === 'more' && pool ? refill(pool, target, candidates) : newPool(target, candidates, answers, prompt) } }
+        })
+        const { id: made = '', shown = [] } = state.saved.pools[id] ?? {}
+        const output: SearchOutput = { kind: 'search', run: paid, at: new Date().toISOString(), set: id, pool: made, more: kind === 'more', target, answers,
+          made: { ...steps, sent, took },
+          candidates: explainRank(candidates, target, state.saved.feedback, taste(), wantsNovelty(answers ?? {})).map(item =>
+            excluded(item.candidate, state.saved, entries) ? { ...item, out: true } : item),
+          shown: candidates.map(item => item.workId).filter(workId => shown.includes(workId)) }
+        keepOutput(output)
+        // Nearly always there long before the books.
+        void summary?.then(text => {
+          if (!text) return
+          keepOutput({ ...output, summary: text })
+          update(current => {
+            const pool = current.pools[id]
+            return pool?.id === made ? { ...current, pools: { ...current.pools, [id]: { ...pool, summary: text } } } : current
+          })
         })
         if (needsMore(state.saved.pools[id])) throw new Error("Couldn't find enough new books. Try again.")
       })
@@ -212,7 +242,7 @@ export function createSession(services: Services) {
   const act: SuggestionsModel['act'] = async (id, workId, action, extra) => {
     const pool = state.saved.pools[id]
     const candidate = pool?.candidates.find(item => item.workId === workId)
-    if (!candidate || !pool?.shown.includes(workId)) throw new Error('This suggestion has already been replaced.')
+    if (!candidate || !pool?.shown.includes(workId)) throw new Error('This recommendation has already been replaced.')
     if (state.adding.some(item => !item.done && item.candidate.workId === workId)) throw new Error('It’s still being added. Try again in a moment.')
     if (action === 'no') {
       update(current => recordFeedback(countDecline(current, id), id, candidate, 'no'))
@@ -253,7 +283,8 @@ export function createSession(services: Services) {
   }
 
   return {
-    diagnose: (onPage?: SetId) => diagnose(state.saved, taste(), onPage),
+    outputs: () => services.outputs(),
+    placeOf: (output: SearchOutput, workId: string) => placeOf(output, workId, state.saved),
     get: () => state,
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener) } },
     // The library as it is now, for work that finishes after the page has changed.
@@ -263,7 +294,7 @@ export function createSession(services: Services) {
     fail(error: unknown, retry: () => void) { set({ failure: { message: message(error), retry } }) },
     retry() { const failure = state.failure; set({ failure: undefined }); failure?.retry?.() },
     // Another tab saved.
-    changed() { elsewhere.clear(); update(current => current) },
+    changed() { elsewhere.clear(); update(current => current); set({}) },
     update, learn, targetFor, classify, find, topUp, show, choose, search, more, back, act, because, undo,
   }
 }

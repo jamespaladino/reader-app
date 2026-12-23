@@ -41,10 +41,10 @@ export async function setMonthlyBudget(limitUsd: number): Promise<UsageSummary> 
 }
 
 // One request with one JSON answer, such as classifying books. Requests with the same `run` are listed as one under Usage.
-// `onText` hears the answer's summary as it's written, from jobs that have one.
+// `onText` hears the answer as it's written, from those that stream.
 export async function postCompanion<T>(route: string, body: unknown, run?: string, onText?: (text: string) => void): Promise<T> {
   const response = await fetch(base + route, { method: 'POST', body: JSON.stringify(body),
-    headers: { 'Content-Type': 'application/json', ...(onText && { Accept: ndjson }), ...(run && { 'X-Holster-Run': run }) } })
+    headers: { 'Content-Type': 'application/json', ...(run && { 'X-Holster-Run': run }) } })
     .catch(() => undefined)
   if (!response) throw new CompanionError('The companion server is not running. Start Holster with npm run dev or npm run preview.')
   if (!response.ok) throw await failure(response)

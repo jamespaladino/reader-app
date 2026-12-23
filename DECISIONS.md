@@ -50,6 +50,17 @@ reverts and anything that was rejected, since git records what changed but not w
 - 2026-12-23: A suggested book is replaced at once and added to the library behind the
   scenes, because adding waits on three lookups. If it fails, the book comes back. James
   asked for this.
+- 2026-12-23: The summary has its own request, sent with the search and written without thinking first.
+  As part of the books' answer it waited for the AI to think, so it arrived barely before the books.
+- 2026-12-23: Renamed Suggestions to Recommendations, at `/recommendations`. The code keeps the name
+  suggestions, because renaming it changes nothing James sees and would lose saved sets.
+- 2026-12-23: Insights, Diagnostics and Usage moved to an unlinked Admin page at `/admin`, so
+  the page has one job. James asked for this.
+- 2026-12-23: Diagnostics and Usage became one list, Runs, at James's request: each run shows its cost and
+  opens to show its output. Outputs are a record of the run, so later feedback doesn't re-rank them. Rules
+  isn't about any one run, so it has its own tab.
+- 2026-12-23: The two ways are Answer questions and Create your own prompt. James chose the second;
+  the first matches it by saying what you do. He may still change it.
 - 2026-12-23: James's structure review. Questions come first, with Submit or Skip, then one
   set of five in their place. This drops the side-by-side comparison and phone tabs; Change
   answers and the other choice show the other set without a new request.
