@@ -38,6 +38,9 @@ export type Services = {
   setBudget(limitUsd: number): Promise<UsageSummary>
 }
 
+// What outlasts a visit: the books found and the feedback, not what was asked.
+const lasting = ({ answers: _answers, prompt: _prompt, way: _way, showing: _showing, began: _began, ...kept }: Saved) => kept
+
 // About 25 KB each, and browsers allow around 5 MB.
 const runLimit = 30
 export const keepRun = (runs: RunOutput[], output: RunOutput) =>
@@ -73,12 +76,12 @@ export function createServices(account: string, userId: string | undefined, blan
       const stored = localStorage.getItem(key)
       if (stored !== last.stored) {
         const saved = stored ? JSON.parse(stored) as Saved : blankSaved
-        last = { stored, saved: saved.version === 1 ? upgrade(saved) : blankSaved }
+        last = { stored, saved: saved.version === 1 ? { ...blankSaved, ...lasting(upgrade(saved)) } : blankSaved }
       }
       return last.saved
     },
     save(saved) {
-      const stored = JSON.stringify(saved)
+      const stored = JSON.stringify(lasting(saved))
       localStorage.setItem(key, stored)
       last = { stored, saved }
     },

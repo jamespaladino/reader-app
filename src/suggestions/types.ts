@@ -72,18 +72,24 @@ export type Pool = {
   short?: boolean
 }
 
-export type Saved = {
-  version: 1
+// One visit to the page: what's being asked, and the step it's on. Each visit starts blank, and this isn't stored.
+export type Visit = {
   answers: Answers
+  // As typed.
+  prompt?: string
+  // The way of asking that was chosen. Missing until one is.
+  way?: Way
+  // The set on the page. Missing on the steps before it.
+  showing?: SetId
+  // When it began. Sets made before then aren't reused. Missing when an earlier visit has been picked up again.
+  began?: string
+}
+
+export type Saved = Visit & {
+  version: 1
   // Work IDs looked up for Read books that aren't linked to Open Library, by matchKey. Null when nothing matched.
   matches: Record<string, string | null>
   pools: Partial<Record<SetId, Pool>>
-  // The set on the page. Missing on the steps before it.
-  showing?: SetId
-  // The way of asking that was chosen. Missing until one is.
-  way?: Way
-  // As typed.
-  prompt?: string
   feedback: Feedback[]
 }
 export const blankSaved: Saved = { version: 1, answers: {}, matches: {}, pools: {}, feedback: [] }
@@ -144,6 +150,8 @@ export type SuggestionsModel = {
   search(): void
   // To the step before. A request already on its way carries on. Missing on the first step and when AI requests can't be made.
   back?(): void
+  // To the latest books from an earlier visit. Only on the first step, when there are some.
+  last?(): void
   set?: SetView
   error?: string
   retry(): void

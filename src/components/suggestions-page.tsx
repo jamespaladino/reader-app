@@ -1,9 +1,9 @@
 // The Recommendations page (see SPEC.md). It shows a SuggestionsModel and holds no logic of its own.
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { ChevronRight } from 'lucide-react'
+import { MessageCircle, Signpost, type LucideIcon } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from '@/components/ui/item'
+import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from '@/components/ui/item'
 import { Progress } from '@/components/ui/progress'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
@@ -74,7 +74,7 @@ export function SuggestionsPage({ model }: { model: SuggestionsModel }) {
       {/* Not a stop of its own when tabbing, but focus lands here when the Classify button goes. */}
       <div data-content tabIndex={-1} className="grid grid-cols-1 gap-10 rounded-lg outline-none focus-visible:ring-1 focus-visible:ring-ring">
         {step === 'choose' && <>
-          {model.rows.length > 0 && !model.unavailable && <Ways choose={way => go(() => model.choose(way))()} />}
+          {model.rows.length > 0 && !model.unavailable && <Ways choose={way => go(() => model.choose(way))()} last={model.last && go(model.last)} />}
           <Classify model={model} />
         </>}
         {step === 'ask' && (model.way === 'prompt' ? <Prompt model={model} swap={swap} /> : <Questions model={model} swap={swap} />)}
@@ -143,22 +143,24 @@ function Classify({ model }: { model: SuggestionsModel }) {
 }
 
 // The first step: the two ways of asking, being compared.
-const ways: { way: Way; title: string; description: string }[] = [
-  { way: 'questions', title: 'Guide me', description: 'Pick from a few short questions.' },
-  { way: 'prompt', title: 'Ask', description: 'Say it in your own words.' },
+// Ask has the same icon as on a book's page.
+const ways: { way: Way; icon: LucideIcon; title: string; description: string }[] = [
+  { way: 'questions', icon: Signpost, title: 'Guide me', description: 'Pick from a few short questions.' },
+  { way: 'prompt', icon: MessageCircle, title: 'Ask', description: 'Say it in your own words.' },
 ]
 
-function Ways({ choose }: { choose: (way: Way) => void }) {
+function Ways({ choose, last }: { choose: (way: Way) => void; last?: () => void }) {
   return <section {...section('Ways to ask')} className={cn(sectionStyle, 'grid max-w-xl grid-cols-1 gap-3 sm:grid-cols-2')}>
-    {ways.map(({ way, title, description }) => <Item asChild key={way} variant="outline" className="flex-nowrap p-4 text-left hover:bg-muted">
+    {ways.map(({ way, icon: Icon, title, description }) => <Item asChild key={way} variant="outline" className="flex-nowrap p-4 text-left hover:bg-muted">
       <button type="button" onClick={() => choose(way)}>
+        <ItemMedia><Icon className="size-5" aria-hidden="true" /></ItemMedia>
         <ItemContent>
           <ItemTitle className="text-base">{title}</ItemTitle>
           <ItemDescription>{description}</ItemDescription>
         </ItemContent>
-        <ItemActions><ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions>
       </button>
     </Item>)}
+    {last && <Button variant="ghost" className="-ml-2.5 justify-self-start" onClick={last}>See your last recommendations</Button>}
   </section>
 }
 

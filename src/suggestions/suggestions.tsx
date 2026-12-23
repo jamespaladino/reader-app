@@ -34,10 +34,10 @@ function servicesFor(account: string, userId: string | undefined, library: Libra
 }
 
 type Props = Library & { account: string; userId?: string }
-const useModel = ({ account, userId, ...library }: Props) => useSuggestions(library.entries, servicesFor(account, userId, library))
+const useModel = ({ account, userId, ...library }: Props, start?: 'visit') => useSuggestions(library.entries, servicesFor(account, userId, library), start)
 
 export function Recommendations(props: Props) {
-  return <SuggestionsPage model={useModel(props)} />
+  return <SuggestionsPage model={useModel(props, 'visit')} />
 }
 
 export function Admin(props: Props) {

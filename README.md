@@ -163,7 +163,7 @@ Open `/recommendations` (it isn't linked from the app) to get five books to read
 
 **What is sent.** Classifying sends each book's title, authors, genres and the start of its description, up to 20 books at a time, only after you select **Classify**. Searching sends two requests, one for the books and one for the summary above them. Both send your prompt or what your answers ask for, the target mix, your favourite authors and genres, up to 60 books you've read with ratings, up to 30 from To Read, and titles you've liked, turned down, are reading or have already been shown. Every suggestion is matched on Open Library before it's shown.
 
-**What is kept.** Classifications are shared by all accounts, one per Open Library work. Answers, suggestions and feedback stay in the browser. Costs are listed under Runs at `/admin`.
+**What is kept.** Classifications are shared by all accounts, one per Open Library work. The books found and your feedback stay in the browser. Your answers and prompt aren't stored after a visit, apart from the record of the latest 30 runs under Runs. Costs are listed under Runs at `/admin`.
 
 The code is in `src/suggestions/`, with the prompts and checks in `server/suggestions.ts`.
 

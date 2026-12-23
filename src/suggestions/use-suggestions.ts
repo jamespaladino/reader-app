@@ -14,8 +14,8 @@ function sessionFor(services: Services) {
   return session
 }
 
-// `start` begins a request as the page opens, so the preview can show it in progress.
-export function useSuggestions(entries: Entry[], services: Services, start?: 'classify' | 'suggest'): SuggestionsModel {
+// `start` is what happens as the page opens: a new visit, or a request so the preview can show it in progress.
+export function useSuggestions(entries: Entry[], services: Services, start?: 'visit' | 'classify' | 'suggest'): SuggestionsModel {
   const session = sessionFor(services)
   const { saved, classifications, classifying, finding, summaries, failure, adding } = useSyncExternalStore(session.subscribe, session.get)
   const [loading, setLoading] = useState(true)
@@ -26,6 +26,7 @@ export function useSuggestions(entries: Entry[], services: Services, start?: 'cl
   useEffect(() => {
     let open = true
     session.open()
+    if (start === 'visit') session.begin()
     void services.status().then(({ unavailable, mock }) => {
       if (!open) return
       // Sets made in mock mode don't outlast it. When the server can't be reached there's no telling, so they stay.
@@ -38,7 +39,7 @@ export function useSuggestions(entries: Entry[], services: Services, start?: 'cl
     })
     const stop = services.onChange(session.changed)
     return () => { open = false; stop() }
-  }, [services, session])
+  }, [services, session, start])
 
   const finished = useMemo(() => entries.filter(entry => entry.status === 'finished'), [entries])
   const linked = finished.map(entry => workIdOf(entry, saved)).filter(id => typeof id === 'string').sort().join()
@@ -67,7 +68,7 @@ export function useSuggestions(entries: Entry[], services: Services, start?: 'cl
 
   const started = useRef(false)
   useEffect(() => {
-    if (loading || !start || started.current) return
+    if (loading || !start || start === 'visit' || started.current) return
     started.current = true
     if (start === 'classify') void session.classify()
     else session.show('reading')
@@ -112,6 +113,7 @@ export function useSuggestions(entries: Entry[], services: Services, start?: 'cl
     search: session.search,
     more: unavailable ? undefined : session.more,
     back: unavailable || step === 'choose' ? undefined : step === 'set' ? session.back : () => session.choose(),
+    last: step === 'choose' && !unavailable && session.lastVisit() ? session.resume : undefined,
     error: failure?.message,
     retry: session.retry,
     classify: () => void session.classify(),

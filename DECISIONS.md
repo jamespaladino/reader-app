@@ -81,6 +81,9 @@ reverts and anything that was rejected, since git records what changed but not w
 - 2026-12-23: Recommendations became a flow of three steps at James's request: choose Guide me or Ask, answer, then the
   summary and books. Create your own prompt became Ask. The switch above the books went, so comparing the two ways
   means going back, which still doesn't send a new request.
+- 2026-12-23: Each visit to Recommendations starts fresh, at James's request: readers come back after finishing a book, with
+  a new question. What was asked isn't stored, and earlier sets aren't reused, only reachable from See your last
+  recommendations. The library, feedback and ratings are what carries over.
 - 2026-12-23: James's structure review. Questions come first, with Submit or Skip, then one
   set of five in their place. This drops the side-by-side comparison and phone tabs; Change
   answers and the other choice show the other set without a new request.

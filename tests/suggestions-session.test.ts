@@ -394,6 +394,7 @@ describe('a session', () => {
     const alone = vi.fn(async () => {})
     const { session, storage } = setup(undefined, { alone })
     storage.saved = { ...blankSaved, showing: 'reading', pools: { reading: newPool({ Artist: 30, Warrior: 40, Philosopher: 30 }, range(1, 3)) } }
+    session.update(current => ({ ...current, showing: 'reading' }))
     session.changed()
     for (let count = 0; count < 5; count++) { session.topUp(); await settled(session) }
     expect(alone).toHaveBeenCalledTimes(1)
@@ -437,6 +438,7 @@ describe('a session', () => {
     const alone = vi.fn<Services['alone']>(async () => {})
     const { session, storage, services } = setup(undefined, { alone })
     storage.saved = { ...blankSaved, showing: 'reading', pools: { reading: newPool({ Artist: 30, Warrior: 40, Philosopher: 30 }, range(1, 4)) } }
+    session.update(current => ({ ...current, showing: 'reading' }))
     session.changed(); session.topUp(); await settled(session)
     expect(services.suggest).not.toHaveBeenCalled()
     alone.mockImplementation((_, work) => work())
@@ -473,6 +475,64 @@ describe('a session', () => {
     const twin = { ...candidate(99), book: { ...book, external_id: 'OL99W' } }
     session.update(current => ({ ...current, pools: { reading: { ...current.pools.reading!, shown: [null, null, null, null, null], candidates: [twin, ...range(20, 5)] } } }))
     expect(storage.saved.pools.reading!.shown).not.toContain('OL99W')
+  })
+
+  describe('on a new visit', () => {
+    const later = () => new Promise(resolve => setTimeout(resolve, 3))
+
+    it('starts blank, and the same answers find new books rather than the last ones', async () => {
+      const { session, services, storage } = setup()
+      answer(session, 'Courage')
+      session.search(); await settled(session)
+      const before = storage.saved.pools.answers!.shown
+      await later(); session.begin(); await later()
+      expect(session.get().saved).toMatchObject({ answers: {}, way: undefined, showing: undefined })
+      vi.mocked(services.suggest).mockResolvedValue(range(30, 15))
+      answer(session, 'Courage')
+      session.search(); await settled(session)
+      expect(services.suggest).toHaveBeenCalledTimes(2)
+      expect(vi.mocked(services.suggest).mock.lastCall![0].avoid).toHaveLength(5)
+      expect(storage.saved.pools.answers!.shown.some(id => before.includes(id))).toBe(false)
+    })
+
+    it('can bring back the last books with what was asked, for nothing', async () => {
+      const { session, services } = setup()
+      expect(session.lastVisit()).toBeUndefined()
+      session.choose('prompt'); session.update(current => ({ ...current, prompt: 'Funny' }))
+      session.search(); await settled(session)
+      await later(); session.begin()
+      expect(session.get().saved.prompt).toBeUndefined()
+      session.resume()
+      expect(session.get().saved).toMatchObject({ way: 'prompt', prompt: 'Funny', showing: 'prompt' })
+      expect(currentPool(session.get().saved, 'prompt')).toBeDefined()
+      expect(services.suggest).toHaveBeenCalledTimes(1)
+    })
+
+    it('can pick up a search left running, and hears nothing of one that failed after it was left', async () => {
+      const waiting: { resolve(found: Candidate[]): void; reject(error: Error): void }[] = []
+      const { session } = setup(undefined, { suggest: () => new Promise((resolve, reject) => { waiting.push({ resolve, reject }) }) })
+      answer(session, 'Courage')
+      session.search()
+      await later(); session.begin(); session.resume()
+      expect(session.get().saved).toMatchObject({ answers: { develop: ['Courage'] }, showing: 'answers' })
+      waiting[0].resolve(range(1, 15)); await settled(session)
+      expect(currentPool(session.get().saved, 'answers')).toBeDefined()
+      session.choose('prompt'); session.update(current => ({ ...current, prompt: 'Funny' }))
+      session.search(); await later(); session.begin()
+      waiting[1].reject(new Error('down')); await settled(session)
+      expect(session.get().failure).toBeUndefined()
+    })
+
+    it('in one tab leaves another tab’s alone', async () => {
+      const one = setup()
+      one.session.search(); await settled(one.session)
+      await later()
+      const two = setup(one.storage)
+      two.session.begin()
+      one.session.changed()
+      expect(one.session.get().saved.showing).toBe('reading')
+      expect(currentPool(one.session.get().saved, 'reading')).toBeDefined()
+    })
   })
 
   it('keeps what each search was sent and came back with', async () => {

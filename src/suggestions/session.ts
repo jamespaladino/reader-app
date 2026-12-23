@@ -9,7 +9,7 @@ import { readerSummary } from './reader'
 import { classifyBatch, type Need, type SuggestRequest } from './requests'
 import { linkedWorkId, matchKey } from './match'
 import type { Services } from './services'
-import { wayOf, type Answers, type Candidate, type Classification, type ClassifyOutput, type RunOutput, type Saved, type SearchOutput, type SetId, type SuggestionsModel, type Way, type Why } from './types'
+import { wayOf, type Answers, type Candidate, type Classification, type ClassifyOutput, type Pool, type RunOutput, type Saved, type SearchOutput, type SetId, type SuggestionsModel, type Visit, type Way, type Why } from './types'
 
 export type SessionState = {
   saved: Saved
@@ -34,6 +34,8 @@ export function workIdOf({ book }: Entry, saved: Saved) { return linkedWorkId(bo
 // Shared by the requests of one press of a button. Not crypto.randomUUID, which needs a secure page.
 const newRun = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
 
+const visitOf = ({ answers, prompt, way, showing, began }: Visit): Visit => ({ answers, prompt, way, showing, began })
+
 export function createSession(services: Services) {
   let state: SessionState = { saved: services.load(), classifications: {}, finding: {}, summaries: {}, adding: [], requests: 0 }
   let entries: Entry[] = []
@@ -52,11 +54,20 @@ export function createSession(services: Services) {
 
   const taste = () => ({ entries, classify: classificationOf, adding: state.adding.map(item => item.candidate) })
 
-  // Changes what's saved, starting from storage because another tab may have written since.
-  function update(change: (saved: Saved) => Saved) {
+  // What's in storage, which another tab may have written since, with this tab's own visit.
+  let loaded = services.load()
+  function latest() {
     const stored = services.load()
-    const next = settle(change(stored), taste())
-    if (next !== stored) services.save(next)
+    if (stored === loaded) return state.saved
+    loaded = stored
+    return { ...stored, ...visitOf(state.saved) }
+  }
+
+  // Changes what's saved.
+  function update(change: (saved: Saved) => Saved) {
+    const current = latest()
+    const next = settle(change(current), taste())
+    if (next !== current) { services.save(next); loaded = services.load() }
     if (next !== state.saved) set({ saved: next })
     const adding = state.adding.filter(({ done, candidate }) => !(done && entries.some(entry => duplicate(entry.book, candidate.book))))
     if (adding.length < state.adding.length) set({ adding })
@@ -140,6 +151,7 @@ export function createSession(services: Services) {
 
   async function find(id: SetId, kind: 'set' | 'more') {
     if (state.finding[id]) return
+    const { began } = state.saved
     // Stays false when another tab is already doing it.
     let ran = false
     set({ finding: { ...state.finding, [id]: kind } })
@@ -193,7 +205,8 @@ export function createSession(services: Services) {
       // changed since.
       if (kind === 'more') update(current => dropEmptyPlaces(current, id))
       update(current => setShort(current, id, needsMore(currentPool(current, id))))
-      set({ failure: { message: message(error), from: id, retry: () => {
+      // Nobody's waiting for it once a new visit has begun.
+      if (state.saved.began === began) set({ failure: { message: message(error), from: id, retry: () => {
         choose(wayOf(id))
         const pool = currentPool(state.saved, id)
         if (!pool || (kind === 'set' && !needsMore(pool))) return search()
@@ -285,6 +298,27 @@ export function createSession(services: Services) {
     if (candidate) update(current => undoDecline(current, candidate))
   }
 
+  // A new visit asks a new question, so nothing from the last one is filled in or reused.
+  let left: Visit | undefined
+  function begin() {
+    if (state.saved.showing) left = visitOf(state.saved)
+    set({ failure: undefined })
+    update(current => ({ ...current, answers: {}, prompt: undefined, way: undefined, showing: undefined, began: new Date().toISOString() }))
+  }
+
+  // The visit to pick up again: one left while its books were being found, or the one that made the latest set.
+  function lastVisit(): Visit | undefined {
+    if (left?.showing && state.finding[left.showing] === 'set') return left
+    const [latest] = Object.entries(state.saved.pools).sort(([, a], [, b]) => b.id.localeCompare(a.id))
+    if (!latest) return
+    const [id, { answers = {}, prompt }] = latest as [SetId, Pool]
+    return { answers, prompt, way: wayOf(id), showing: id, began: undefined }
+  }
+  function resume() {
+    const visit = lastVisit()
+    if (visit) update(current => ({ ...current, ...visit }))
+  }
+
   function back() {
     // A set saved before the page was a flow may not say which way it came from.
     update(current => ({ ...current, way: current.showing ? wayOf(current.showing) : current.way, showing: undefined }))
@@ -303,6 +337,6 @@ export function createSession(services: Services) {
     retry() { const failure = state.failure; set({ failure: undefined }); failure?.retry?.() },
     // Another tab saved.
     changed() { elsewhere.clear(); update(current => current); set({}) },
-    update, learn, targetFor, classify, find, topUp, show, choose, search, more, back, act, because, undo,
+    update, learn, targetFor, classify, find, topUp, show, choose, search, more, back, begin, lastVisit, resume, act, because, undo,
   }
 }

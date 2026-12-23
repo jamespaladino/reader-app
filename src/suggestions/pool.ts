@@ -169,13 +169,11 @@ export function upgrade(saved: Saved): Saved {
 
 export const promptOf = (saved: Saved) => saved.prompt?.trim() ?? ''
 
-// Changes the way of asking, bringing back what it was showing.
-
-// The set there is for a kind, if any. One made from other answers, or another prompt, doesn't count.
+// The set there is for a kind, if any. One made from other answers or another prompt, or on an earlier visit, doesn't count.
 export function currentPool(saved: Saved, id: SetId) {
   const pool = saved.pools[id]
   const current = id === 'reading' || (id === 'prompt' ? pool?.prompt === promptOf(saved) : sameAnswers(pool?.answers, saved.answers))
-  return current ? pool : undefined
+  return current && pool && pool.id > (saved.began ?? '') ? pool : undefined
 }
 
 export const needsMore = (pool: Pool | undefined) => !!pool && pool.shown.includes(null)

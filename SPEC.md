@@ -43,7 +43,7 @@ what it develops in a reader, and have no benefits.
 
 | Screen | Purpose | States |
 | --- | --- | --- |
-| Recommendations | Find what to read next | empty, unclassified, classifying, choose, nutrition, suggesting, suggestions, answered, prompt, prompted, replacing, error, unavailable |
+| Recommendations | Find what to read next | empty, unclassified, classifying, choose, returning, nutrition, suggesting, suggestions, answered, prompt, prompted, replacing, error, unavailable |
 | Admin | See what the recommendations are based on and what they cost | insights, runs, rules |
 
 **Recommendations** is a flow of three steps, one on the page at a time, with **Back** above the title of the last two:
@@ -53,7 +53,10 @@ what it develops in a reader, and have no benefits.
 2. **Guide me** or **Ask:** the questions or the message box, with **Search for books**.
 3. **Recommendations:** why these books, then the list.
 
-Reopening the page returns to the step it was left on. The page has no tabs. Errors show at the top.
+Each visit is a new question. It starts at the first step with nothing filled in, and a search always finds new books,
+even for the same answers. Answers and the prompt aren't stored; the books found, what became of them and Not for me
+are, so later recommendations learn from them. Within a visit, **Back** keeps what was entered.
+The page has no tabs. Errors show at the top.
 
 **Admin** has three tabs. **Insights**, which opens first, holds **Reading nutrition**, which may move to
 Holster's own Insights later. **Runs** and **Rules** are for James and only appear on the dev server,
@@ -67,6 +70,8 @@ never in a published build.
   books are classified yet.
 - **classifying:** progress, as books done out of the total.
 - **choose:** the first step. Books are classified, and nothing is sent by choosing.
+- **returning:** the first step when an earlier visit found books. **See your last recommendations** below the two
+  buttons opens them again without a new request, or a search that was left running.
 - **nutrition:** the second step, after **Guide me**. The **Questions**, one
   above the other, all optional. Each of the four has a heading and tappable one-word options that
   wrap onto new lines. Pick any number; tapping one again clears it. Last is **Type**, with
@@ -101,7 +106,7 @@ never in a published build.
   questions, under the summary of why they were chosen. **Back** returns to the questions with the answers kept. The target and what the
   five add up to aren't shown: they're how the suggestions work, not something to read.
 - **answered:** after searching with something chosen. The same, shaped by the answers.
-  Going back and searching the other way shows that set again without a new request, so the
+  In the same visit, going back and searching the other way shows that set again without a new request, so the
   two can be compared.
 - **Show more** is at the end of the list, always. It adds five more below, from
   candidates already found when there are enough, else with a new request. If too few are
@@ -311,6 +316,7 @@ Suggestions
 - A prompt's five books take the place of the box, and Back returns to it as typed.
 - The page starts with Guide me and Ask, and shows one step at a time. Back goes back one step.
 - Going back and searching the other way shows each one's own books again.
+- Coming back to the page starts at the first step with nothing filled in, and the last books can be opened again.
 
 Actions
 - To Read and Reading keep the book in the list and show its new status, which can be changed.
