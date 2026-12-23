@@ -8,6 +8,7 @@ import { contextBlock, fitContext, recentTurns, systemPrompt } from '../src/ai/p
 import type { ChatEvent, ChatRequest, CompanionStatus, UsageSummary } from '../src/ai/types.ts'
 import { BudgetExceeded, createBudget, type Budget } from './budget.ts'
 import { costOf, ratesFor, tiers, worstCaseCost } from './pricing.ts'
+import { classifyJob, suggestJob, type Job } from './suggestions.ts'
 import { anthropicProvider, mockProvider, ProviderError, type ChatProvider } from './providers.ts'
 
 export type CompanionEnv = Record<string, string | undefined>
@@ -148,6 +149,43 @@ export function createCompanion({ env, provider = providerFor(env), budget }: { 
     }
   }
 
+  // Runs one of the Suggestions page's jobs within the same budget, and answers once with checked JSON.
+  async function runJob(req: IncomingMessage, res: ServerResponse, create: (body: unknown) => Job) {
+    if (!provider) return json(res, 503, { error: (await status(req)).message })
+    const job = create(JSON.parse(await readBody(req)))
+    const tier = tiers.batch
+    const model = provider.model ?? tier.model
+    const inputChars = job.system.length + job.message.length + JSON.stringify(job.schema).length
+    const worstCase = () => worstCaseCost(model, inputChars, tier.maxOutputTokens)
+    let settle: Awaited<ReturnType<Budget['reserve']>> | undefined
+    if (!free) {
+      try { settle = await ledger.reserve(worstCase()) }
+      catch (error) {
+        if (error instanceof BudgetExceeded) return json(res, 402, { error: error.message })
+        throw error
+      }
+    }
+    const controller = new AbortController()
+    res.on('close', () => { if (!res.writableFinished) controller.abort() })
+    const started = Date.now()
+    let answer = ''
+    try {
+      const result = await provider.stream({ ...tier, model, system: job.system, messages: [{ role: 'user', content: job.message }],
+        signal: controller.signal, schema: job.schema, mock: job.mock }, text => { answer += text })
+      await settle?.({ model: result.model, feature: job.feature, costUsd: costOf(hasRates(result.model) ? result.model : model, result),
+        inputTokens: result.inputTokens + result.cacheReadTokens + result.cacheWriteTokens, outputTokens: result.outputTokens, durationMs: Date.now() - started })
+      const parsed = job.parse(answer, result.model)
+      if (!parsed.books.length) return json(res, 502, { error: 'The AI’s answer couldn’t be used. Try again.' })
+      return json(res, 200, parsed)
+    } catch (error) {
+      // As in chat, a request stopped or broken after it began may still be billed.
+      await settle?.(answer || controller.signal.aborted ? { model, feature: job.feature, costUsd: worstCase() } : undefined)
+      if (controller.signal.aborted) return
+      if (error instanceof ProviderError) return json(res, error.status, { error: error.message })
+      throw error
+    }
+  }
+
   async function usage(req: IncomingMessage): Promise<UsageSummary> {
     return { ...await ledger.summary(), canEditBudget: isLoopback(req.socket.remoteAddress) }
   }
@@ -176,6 +214,8 @@ export function createCompanion({ env, provider = providerFor(env), budget }: { 
       if (route === '/session') return unlock(req, res)
       if (!allowed(req)) return json(res, 401, { error: 'Enter the access code to use the companion on this device.', locked: true })
       if (route === '/chat') return chat(req, res)
+      if (route === '/classify') return runJob(req, res, classifyJob)
+      if (route === '/suggest') return runJob(req, res, suggestJob)
       if (route === '/budget') return setBudget(req, res)
       return json(res, 404, { error: 'Not found.' })
     }

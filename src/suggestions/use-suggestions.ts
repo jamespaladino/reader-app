@@ -58,8 +58,15 @@ export function useSuggestions(entries: Entry[], services: Services, start?: 'cl
   }, [linked, services, learn])
   useEffect(() => { void load() }, [load])
   useEffect(() => {
-    services.unavailable().then(reason => { if (alive.current) { setUnavailable(reason); setReady(true) } })
-  }, [services])
+    services.status().then(({ unavailable, mock }) => {
+      if (!alive.current) return
+      // Sets made in mock mode don't outlast it. When the server can't be reached there's no telling, so they stay.
+      if (!mock && !unavailable) update(current => ({ ...current, pools: Object.fromEntries(Object.entries(current.pools)
+        .filter(([, pool]) => !pool.candidates.some(candidate => candidate.classification.model === 'mock'))) }))
+      setUnavailable(unavailable)
+      setReady(true)
+    })
+  }, [services, update])
 
   const books = useMemo(() => finished.flatMap(entry => {
     const classification = classifications[workIdOf(entry, saved) ?? '']

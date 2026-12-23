@@ -9,8 +9,8 @@ import { blankSaved, type Candidate, type Classification, type Saved } from './t
 export type Services = {
   load(): Saved
   save(saved: Saved): void
-  // Why AI requests can't be made from here, if they can't.
-  unavailable(): Promise<string | undefined>
+  // Why AI requests can't be made from here, if they can't, and whether answers are made up.
+  status(): Promise<{ unavailable?: string; mock: boolean }>
   // Saved classifications, by work ID.
   classifications(workIds: string[]): Promise<Record<string, Classification>>
   // Classifies up to one batch of books and saves the results.
@@ -57,7 +57,8 @@ const enoughCandidates = 10
 
 export function createServices(account: string, userId: string | undefined, blank: Metadata, addBook: Services['addBook']): Services {
   const key = 'holster-suggestions-v1:' + account
-  const store = createClassificationStore(userId)
+  const status = companionStatus()
+  const store = status.then(({ provider }) => createClassificationStore(userId, provider === 'mock'))
   return {
     load() {
       const stored = localStorage.getItem(key)
@@ -65,17 +66,17 @@ export function createServices(account: string, userId: string | undefined, blan
       return saved.version === 1 ? saved : blankSaved
     },
     save(saved) { localStorage.setItem(key, JSON.stringify(saved)) },
-    async unavailable() {
-      const status = await companionStatus()
-      if (!status.available) return status.message ?? 'The companion server is not running. Start Holster with npm run dev.'
-      if (status.locked) return 'Ask a question on any book’s page and enter the access code there to use suggestions on this device.'
+    async status() {
+      const { available, locked, message, provider } = await status
+      return { mock: provider === 'mock', unavailable: !available ? message ?? 'The companion server is not running. Start Holster with npm run dev.'
+        : locked ? 'Ask a question on any book’s page and enter the access code there to use suggestions on this device.' : undefined }
     },
-    classifications: workIds => store.load(workIds),
+    classifications: async workIds => (await store).load(workIds),
     async classify(books) {
       const { model, books: results } = await postCompanion<ClassifyResponse>('/classify', { books: books.map(({ workId, book }) => ({
         id: workId, title: book.title, authors: book.authors.slice(0, 5), description: book.description?.slice(0, 800) || undefined, genres: book.genres.slice(0, 8),
       })) })
-      return store.save(Object.fromEntries(results.map(({ id, ...result }) => [id, { ...result, model }])))
+      return (await store).save(Object.fromEntries(results.map(({ id, ...result }) => [id, { ...result, model }])))
     },
     async match(entries) {
       const found = await findBooks(entries.map(entry => entry.book))
@@ -91,7 +92,7 @@ export function createServices(account: string, userId: string | undefined, blan
           candidates.set(book.external_id, { workId: book.external_id, book, genres, reason, classification: { weights, benefits, rationale, model } })
       })
       // A work that's already classified keeps its classification.
-      const saved = await store.save(Object.fromEntries([...candidates].map(([id, candidate]) => [id, candidate.classification])))
+      const saved = await (await store).save(Object.fromEntries([...candidates].map(([id, candidate]) => [id, candidate.classification])))
       return [...candidates.values()].map(candidate => ({ ...candidate, classification: saved[candidate.workId] ?? candidate.classification }))
     },
     addBook,

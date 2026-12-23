@@ -1,5 +1,6 @@
 // Classifications shared by every account, one per Open Library work (supabase/migrations/008). The demo keeps its own
-// in the browser. A work that already has a classification keeps it.
+// in the browser, and so does mock mode, so made-up answers never reach the shared table. A work that already has a
+// classification keeps it.
 import { supabase } from '../store'
 import type { Classification } from './types'
 
@@ -9,9 +10,7 @@ export interface ClassificationStore {
   save(items: Record<string, Classification>): Promise<Record<string, Classification>>
 }
 
-const localKey = 'holster-book-classifications-v1'
-
-function createLocal(): ClassificationStore {
+function createLocal(localKey: string): ClassificationStore {
   const read = () => JSON.parse(localStorage.getItem(localKey) ?? '{}') as Record<string, Classification>
   const pick = (all: Record<string, Classification>, ids: string[]) => Object.fromEntries(ids.flatMap(id => all[id] ? [[id, all[id]]] : []))
   return {
@@ -26,9 +25,10 @@ function createLocal(): ClassificationStore {
 
 type Row = { work_id: string; artist: number; warrior: number; philosopher: number; benefits: string[]; rationale: string; model: string }
 
-export function createClassificationStore(userId?: string): ClassificationStore {
+export function createClassificationStore(userId: string | undefined, mock: boolean): ClassificationStore {
   const client = supabase
-  if (!client || !userId) return createLocal()
+  if (mock) return createLocal('holster-mock-classifications-v1')
+  if (!client || !userId) return createLocal('holster-book-classifications-v1')
   const check = (error: { code?: string; message: string } | null) => {
     if (!error) return
     // The table doesn't exist until migration 008 is run.

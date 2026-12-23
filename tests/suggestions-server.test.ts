@@ -1,0 +1,109 @@
+// The Suggestions page's AI jobs, run against mock and test providers only: no request here reaches a paid API.
+import { createServer, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createCompanion, type Middleware } from '../server/companion.ts'
+import { mockProvider, type ChatProvider, type ProviderRequest } from '../server/providers.ts'
+import { checkClassified } from '../server/suggestions.ts'
+
+let dir: string
+let server: Server | undefined
+beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), 'holster-suggestions-')) })
+afterEach(async () => {
+  server?.closeAllConnections()
+  await new Promise(resolve => server ? server.close(resolve) : resolve(undefined))
+  server = undefined
+  await rm(dir, { recursive: true, force: true })
+})
+
+async function serve(middleware: Middleware, { remote = false } = {}) {
+  server = createServer((req, res) => {
+    if (remote) Object.defineProperty(req.socket, 'remoteAddress', { value: '192.168.1.50', configurable: true })
+    middleware(req, res, () => { res.statusCode = 404; res.end() })
+  })
+  await new Promise<void>(resolve => server!.listen(0, '127.0.0.1', resolve))
+  return `http://127.0.0.1:${(server!.address() as AddressInfo).port}/api/companion`
+}
+const post = (url: string, body: unknown) =>
+  fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+
+const answering = (answer: unknown, seen: ProviderRequest[] = []): ChatProvider => ({
+  name: 'test',
+  async stream(request, onText) {
+    seen.push(request)
+    onText(typeof answer === 'string' ? answer : JSON.stringify(answer))
+    return { model: 'claude-haiku-5-5', inputTokens: 1000, outputTokens: 2000, cacheReadTokens: 0, cacheWriteTokens: 0, reasoningTokens: 0 }
+  },
+})
+const good = { artist: 20, warrior: 50, philosopher: 30, benefits: ['Courage', 'empathy', 'judgment'], rationale: 'Because.' }
+const books = ['OL1W', 'OL2W'].map(id => ({ id, title: 'Book ' + id, authors: ['Someone'], genres: [] }))
+const reader = { target: { Artist: 10, Warrior: 60, Philosopher: 30 }, benefits: [], novelty: false, authors: [], genres: [],
+  read: [{ title: 'Endurance' }], toRead: [], interested: [], declined: [], avoid: [] }
+
+describe('checking a classification', () => {
+  it('accepts weights that total 100 and rounds small slips to 5s', () => {
+    expect(checkClassified(good)).toMatchObject({ weights: { Artist: 20, Warrior: 50, Philosopher: 30 }, benefits: ['courage', 'empathy', 'judgment'] })
+    const rounded = checkClassified({ ...good, artist: 33, warrior: 33, philosopher: 34 })!.weights
+    expect(Object.values(rounded).reduce((sum, weight) => sum + weight)).toBe(100)
+    expect(Object.values(rounded).every(weight => weight % 5 === 0)).toBe(true)
+  })
+  it('refuses weights far from 100, too few benefits and missing fields', () => {
+    expect(checkClassified({ ...good, artist: 90 })).toBeNull()
+    expect(checkClassified({ ...good, benefits: ['courage', 'Courage', 'empathy'] })).toBeNull()
+    expect(checkClassified({ ...good, rationale: '' })).toBeNull()
+    expect(checkClassified('nonsense')).toBeNull()
+  })
+  it('keeps at most six benefits', () => {
+    expect(checkClassified({ ...good, benefits: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] })!.benefits).toHaveLength(6)
+  })
+})
+
+describe('the classify and suggest routes', () => {
+  it('returns only valid books that were asked about, and logs the cost by feature', async () => {
+    const seen: ProviderRequest[] = []
+    const provider = answering({ books: [{ id: 'OL1W', ...good }, { id: 'OL1W', ...good }, { id: 'OL9W', ...good }, { id: 'OL2W', ...good, artist: 95 }] }, seen)
+    const url = await serve(createCompanion({ env: { HOLSTER_DATA_DIR: dir }, provider }))
+    const response = await post(url + '/classify', { books })
+    expect(response.status).toBe(200)
+    expect((await response.json()).books.map((book: { id: string }) => book.id)).toEqual(['OL1W'])
+    expect(seen[0].schema).toBeDefined()
+    const ledger = JSON.parse(await readFile(join(dir, 'ai-ledger.json'), 'utf8'))
+    expect(ledger.entries[0]).toMatchObject({ feature: 'classify-books', inputTokens: 1000, outputTokens: 2000 })
+    expect(ledger.entries[0].costUsd).toBeCloseTo(0.0011)
+  })
+
+  it('says so when the answer is unusable, and still counts its cost', async () => {
+    const url = await serve(createCompanion({ env: { HOLSTER_DATA_DIR: dir }, provider: answering('{"books": [') }))
+    expect((await post(url + '/suggest', reader)).status).toBe(502)
+    expect(JSON.parse(await readFile(join(dir, 'ai-ledger.json'), 'utf8')).entries).toHaveLength(1)
+  })
+
+  it('refuses a request the monthly budget cannot cover, without calling the AI', async () => {
+    const seen: ProviderRequest[] = []
+    const url = await serve(createCompanion({ env: { HOLSTER_DATA_DIR: dir, HOLSTER_MONTHLY_BUDGET_USD: '0.001' }, provider: answering({ books: [] }, seen) }))
+    expect((await post(url + '/suggest', reader)).status).toBe(402)
+    expect(seen).toHaveLength(0)
+  })
+
+  it('refuses malformed requests, too many books, and other devices without the access code', async () => {
+    const url = await serve(createCompanion({ env: { HOLSTER_DATA_DIR: dir }, provider: mockProvider({ delayMs: 0 }) }))
+    expect((await post(url + '/classify', { books: [] })).status).toBe(400)
+    expect((await post(url + '/classify', { books: Array(21).fill(books[0]) })).status).toBe(400)
+    expect((await post(url + '/suggest', { ...reader, target: undefined })).status).toBe(400)
+    server!.closeAllConnections(); await new Promise(resolve => server!.close(resolve))
+    const remote = await serve(createCompanion({ env: { HOLSTER_DATA_DIR: dir }, provider: mockProvider({ delayMs: 0 }) }), { remote: true })
+    expect((await post(remote + '/classify', { books })).status).toBe(401)
+  })
+
+  it('answers usefully in mock mode without touching the ledger', async () => {
+    const url = await serve(createCompanion({ env: { HOLSTER_DATA_DIR: dir }, provider: mockProvider({ delayMs: 0 }) }))
+    expect((await (await post(url + '/classify', { books })).json()).books).toHaveLength(2)
+    const suggested = (await (await post(url + '/suggest', reader)).json()).books
+    expect(suggested).toHaveLength(15)
+    expect(suggested.map((book: { title: string }) => book.title)).not.toContain('Endurance')
+    await expect(readFile(join(dir, 'ai-ledger.json'))).rejects.toThrow()
+  })
+})

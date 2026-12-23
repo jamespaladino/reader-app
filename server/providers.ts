@@ -3,7 +3,12 @@ import Anthropic from '@anthropic-ai/sdk'
 import type { ChatTurn } from '../src/ai/types.ts'
 import type { TierConfig } from './pricing.ts'
 
-export type ProviderRequest = TierConfig & { system: string; messages: ChatTurn[]; signal: AbortSignal }
+export type ProviderRequest = TierConfig & { system: string; messages: ChatTurn[]; signal: AbortSignal
+  // Holds the answer to this JSON schema.
+  schema?: Record<string, unknown>
+  // What the mock answers, in place of its usual text.
+  mock?: string
+}
 export type ProviderResult = {
   model: string
   inputTokens: number
@@ -34,7 +39,7 @@ export function anthropicProvider(apiKey: string): ChatProvider {
         const stream = client.messages.stream({
           model: request.model,
           max_tokens: request.maxOutputTokens,
-          output_config: { effort: request.effort },
+          output_config: { effort: request.effort, ...(request.schema && { format: { type: 'json_schema' as const, schema: request.schema } }) },
           system: request.system,
           messages: request.messages,
         }, { signal: request.signal })
@@ -79,11 +84,11 @@ export function mockProvider({ delayMs = 15 }: { delayMs?: number } = {}): ChatP
     model: 'mock',
     async stream(request, onText) {
       const question = request.messages.at(-1)?.content ?? ''
-      const answer = `**Mock answer** (no AI was called).\n\nYou asked: "${question.slice(0, 200)}"\n\n- The reading context had ${request.system.length} characters.\n- ${request.messages.length} turn${request.messages.length === 1 ? '' : 's'} were sent.`
+      const answer = request.mock ?? `**Mock answer** (no AI was called).\n\nYou asked: "${question.slice(0, 200)}"\n\n- The reading context had ${request.system.length} characters.\n- ${request.messages.length} turn${request.messages.length === 1 ? '' : 's'} were sent.`
       const pieces = answer.match(/\S+\s*/g) ?? []
       for (const piece of pieces) {
         if (request.signal.aborted) throw new Anthropic.APIUserAbortError()
-        if (delayMs) await new Promise(resolve => setTimeout(resolve, delayMs))
+        if (delayMs && !request.mock) await new Promise(resolve => setTimeout(resolve, delayMs))
         onText(piece)
       }
       const input = request.system.length + request.messages.reduce((sum, turn) => sum + turn.content.length, 0)

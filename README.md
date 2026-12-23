@@ -23,7 +23,7 @@ The build output is in `dist/`. Serve it over HTTPS for production so clipboard 
 
 ## Enable accounts and sync
 
-1. Create or select a Supabase project. Run the migrations in order in the SQL Editor: [library](supabase/migrations/001_library.sql), [highlights](supabase/migrations/002_highlights.sql), [book annotations](supabase/migrations/003_book_annotations.sql), [notebook](supabase/migrations/004_notebook.sql), [remove notes](supabase/migrations/005_remove_notes.sql), [metadata sources](supabase/migrations/006_metadata_sources.sql), and [batch import](supabase/migrations/007_add_library_books.sql). The notebook migration also creates the private `notebook-assets` storage bucket for passage photos and copies existing highlights and page notes into the Notebook; the original `highlights` table is left unchanged. A linked Supabase CLI project can apply the same migrations.
+1. Create or select a Supabase project. Run the migrations in order in the SQL Editor: [library](supabase/migrations/001_library.sql), [highlights](supabase/migrations/002_highlights.sql), [book annotations](supabase/migrations/003_book_annotations.sql), [notebook](supabase/migrations/004_notebook.sql), [remove notes](supabase/migrations/005_remove_notes.sql), [metadata sources](supabase/migrations/006_metadata_sources.sql), [batch import](supabase/migrations/007_add_library_books.sql), and [book classifications](supabase/migrations/008_book_classifications.sql) (only for Suggestions). The notebook migration also creates the private `notebook-assets` storage bucket for passage photos and copies existing highlights and page notes into the Notebook; the original `highlights` table is left unchanged. A linked Supabase CLI project can apply the same migrations.
 2. Enable the **Email** authentication provider. In Authentication → URL Configuration, set **Site URL** to your public app origin and add your development and deployment URLs as allowed redirects. For the default dev server, add `http://localhost:5173/` or the exact loopback URL you use.
 3. Copy `.env.example` to `.env.local` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` using the project's URL and browser-safe publishable key. A legacy anon key also works. Keep administrative keys out of frontend configuration.
 4. Restart Vite or rebuild the deployment. Create an account, confirm your email if required, and sign in with the same account on both devices. The app refreshes on return to the tab and periodically while open.
@@ -152,6 +152,18 @@ The local server caches the library for a minute.
 Open **Insights** for the books you've marked Read: counts of books read, read this year and authors; a bar chart of books read by year; genres; authors; and reading evolution by year. Selecting a year, genre or author opens those books in Library with the Read filter applied.
 
 Profile data (genres, subjects, author metadata and any saved archetype weights) is stored in a versioned, workspace-scoped local storage record named `holster-reading-profile-v1:<workspace>`, joined to library records by their IDs. The Library's filter and sort menus can still use saved archetype weights. Markdown and JSON exports include the profile. `src/insights/classification.ts`, `statistics.ts` and `export.ts` hold the calculations; `src/insights/store.ts` defines the replaceable storage interface. Insights runs without API credentials or inference.
+
+## Suggestions (experiment)
+
+Open `/suggestions` (it isn't linked from the app) to see what your reading has nourished, as Artist, Warrior and Philosopher, and to get five books to read next. Answering any of four questions adds a second five to compare. [SPEC.md](SPEC.md) describes the page and how every number is worked out.
+
+**Setup.** It uses the reading companion's server, key and monthly budget (see Reading companion), so it needs `npm run dev` or `npm run preview`. With accounts, run [migration 008](supabase/migrations/008_book_classifications.sql) first. `HOLSTER_AI_PROVIDER=mock` gives free made-up answers, which stay in the browser, never reach the shared table and don't need the migration.
+
+**What is sent.** Classifying sends each book's title, authors, genres and the start of its description, up to 20 books at a time, only after you select **Classify**. Suggesting sends the target mix, your favourite authors and genres, up to 60 books you've read with ratings, up to 30 from To Read, and titles you've liked, turned down, are reading or have already been shown. Every suggestion is matched on Open Library before it's shown.
+
+**What is kept.** Classifications are shared by all accounts, one per Open Library work. Answers, suggestions and feedback stay in the browser. Costs are listed under Usage in Settings.
+
+The code is in `src/suggestions/`, with the prompts and checks in `server/suggestions.ts`.
 
 ## Not included in V1
 

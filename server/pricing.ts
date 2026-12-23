@@ -6,7 +6,8 @@ export type Rates = { input: number; output: number; cacheWrite: number; cacheRe
 export type TierConfig = { model: string; maxOutputTokens: number; effort: 'low' | 'medium' | 'high' }
 export type TokenCounts = { inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number }
 
-export const tiers = pricing.tiers as Record<ModelTier, TierConfig>
+// `batch` is for the Suggestions page's jobs, which answer about many books at once.
+export const tiers = pricing.tiers as Record<ModelTier | 'batch', TierConfig>
 const models = pricing.models as Record<string, Rates>
 
 export function ratesFor(model: string) {

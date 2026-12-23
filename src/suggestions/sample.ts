@@ -98,8 +98,8 @@ const setups: Record<string, Setup> = {
   compared: { saved: two },
   replacing: { saved: short, services: { suggest: never } },
   error: { saved: short, services: { suggest: async () => { throw new Error('Open Library is temporarily unavailable. Try again in a moment.') } } },
-  unavailable: { saved: one, services: { unavailable: async () =>
-    'The companion server is not running. Start Holster with npm run dev or npm run preview.' } },
+  unavailable: { saved: one, services: { status: async () => ({ mock: false,
+    unavailable: 'The companion server is not running. Start Holster with npm run dev or npm run preview.' }) } },
 }
 
 export function sampleSetup(state: string) {
@@ -108,7 +108,7 @@ export function sampleSetup(state: string) {
   const services: Services = {
     load: () => saved,
     save: next => { saved = next },
-    unavailable: async () => undefined,
+    status: async () => ({ mock: false }),
     classifications: async ids => Object.fromEntries(ids.flatMap(id => classified[id] ? [[id, classified[id]]] : [])),
     classify: async books => Object.fromEntries(books.map(({ workId }) => [workId, classified[workId]])),
     match: async list => Object.fromEntries(list.map(entry => [entry.id, null])),

@@ -53,6 +53,7 @@ import { authorizationIdFrom, ConnectedAppsSettings, consentRoute, OAuthConsent 
 
 const BookSearch = lazy(() => import('./components/book-search'))
 const Insights = lazy(() => import('./components/insights').then(module => ({ default: module.Insights })))
+const Suggestions = lazy(() => import('./suggestions/suggestions').then(module => ({ default: module.Suggestions })))
 const StylesPage = lazy(() => import('./components/styles-page').then(module => ({ default: module.StylesPage })))
 
 const libraryStatusViews = [
@@ -412,12 +413,14 @@ function Workspace({ session }: { session: Session | null }) {
   const closeSettings = () => { window.location.hash = 'profile' }
   // Not linked from anywhere in the app: it opens at /styles (see public/styles/index.html).
   const isStyles = route === 'styles'
-  const isLibrary = route !== 'settings' && !isProfile && !isInsights && !isHome && !isNotebook && !isImport && !isSearch && !isStyles
+  // Also unlinked: an experiment that opens at /suggestions (see public/suggestions/index.html).
+  const isSuggestions = route === 'suggestions'
+  const isLibrary = route !== 'settings' && !isProfile && !isInsights && !isHome && !isNotebook && !isImport && !isSearch && !isStyles && !isSuggestions
   const view = libraryStatusViews.find(item => item.page === route)
   const previousRoute = useRef(route)
   // The page a book was opened from, where the book page's Back returns. A book opened directly goes back to the Library.
   const [bookOrigin, setBookOrigin] = useState('all')
-  const originLabels: Record<string, string> = { home: 'Home', all: 'Library', notebook: 'Notebook', insights: 'Insights', search: 'Search',
+  const originLabels: Record<string, string> = { home: 'Home', all: 'Library', notebook: 'Notebook', insights: 'Insights', search: 'Search', suggestions: 'Suggestions',
     ...Object.fromEntries(libraryStatusViews.map(item => [item.page, item.label])) }
   const entry = route.startsWith('book/') ? entries.find(item => item.id === route.slice(5)) : undefined
   // Opening a book's page makes it the most recent, for Search library.
@@ -1038,6 +1041,9 @@ function Workspace({ session }: { session: Session | null }) {
             <Insights entries={entries} profile={profile} drill={openInsightBooks} />
           </Suspense>
         </Page> :
+        isSuggestions ? <Suspense fallback={<PageLoader label="Loading suggestions…" />}>
+          <Suggestions key={account} account={account} userId={session?.user.id} entries={entries} add={add} update={updateReading} />
+        </Suspense> :
         isStyles ? <Suspense fallback={<PageLoader label="Loading styles…" />}><StylesPage book={entries.find(item => item.book.cover_url)?.book} /></Suspense> :
         route === 'settings' ? <Page title="Settings" description="Manage your account, appearance, and reading data." width="narrow" className="settings-page">
           {session && <AccountSettings user={session.user} />}
