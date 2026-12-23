@@ -1,9 +1,10 @@
 // What the Suggestions page has saved and is waiting for. One session lasts as long as the app is open, so leaving the
 // page doesn't lose a request that's been paid for, start it twice, or leave an old copy of the feedback behind.
-import { blankReading, localToday, type Entry } from '../library'
+import { blankReading, changeStatus, localToday, type Entry } from '../library'
 import { batchSize } from '../open-library'
 import { answersTarget, readingTarget } from './nutrition'
 import { applyAction, needsMore, newPool, refill, settle, undoDecline } from './pool'
+import { sameAnswers } from './questions'
 import { readerSummary } from './reader'
 import { classifyBatch } from './requests'
 import { linkedWorkId, matchKey, type Services } from './services'
@@ -110,12 +111,20 @@ export function createSession(services: Services) {
     }
   }
 
+  // Shows a kind of set, and finds one only if there isn't one already.
+  function show(id: SetId) {
+    update(current => ({ ...current, showing: id }))
+    const pool = state.saved.pools[id]
+    if (!pool || (id === 'answers' && !sameAnswers(pool.answers, state.saved.answers))) void find(id, 'set')
+  }
+
   const act: SuggestionsModel['act'] = async (id, workId, action, extra) => {
     const pool = state.saved.pools[id]
     const candidate = pool?.candidates.find(item => item.workId === workId)
     if (!pool || !candidate) return
     const index = pool.shown.indexOf(workId)
     if (action === 'read') await services.addBook(candidate.book, { ...blankReading, ...extra, status: 'finished' })
+    if (action === 'reading') await services.addBook(candidate.book, changeStatus(blankReading, 'reading'))
     if (action === 'want') await services.addBook(candidate.book, blankReading)
     update(current => applyAction(current, id, workId, action, extra?.rating))
     if (action === 'no') return () => update(current => undoDecline(current, { set: id, poolId: pool.id, index, candidate }))
@@ -130,6 +139,6 @@ export function createSession(services: Services) {
     open() { if (!state.classifying) set({ classifications: {} }); update(current => current) },
     fail(error: unknown, retry: () => void) { set({ failure: { message: message(error), retry } }) },
     retry() { const failure = state.failure; set({ failure: undefined }); failure?.retry?.() },
-    update, learn, targetFor, classify, find, act,
+    update, learn, targetFor, classify, find, show, act,
   }
 }

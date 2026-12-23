@@ -1,14 +1,12 @@
 // Turns a session (see session.ts) and the library into what the Suggestions page shows.
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { duplicate, type Entry } from '../library'
-import { averageWeights, describeDifference, nutritionRows } from './nutrition'
+import { averageWeights, nutritionRows } from './nutrition'
 import { describeResults, needsMore, setSize } from './pool'
-import { sameAnswers } from './questions'
 import type { Services } from './services'
 import { createSession, workIdOf } from './session'
-import type { SetView, SuggestionsModel } from './types'
+import type { SetId, SetView, SuggestionsModel } from './types'
 
-const setIds = ['reading', 'answers'] as const
 const sessions = new WeakMap<Services, ReturnType<typeof createSession>>()
 function sessionFor(services: Services) {
   const session = sessions.get(services) ?? createSession(services)
@@ -65,8 +63,8 @@ export function useSuggestions(entries: Entry[], services: Services, start?: 'cl
     if (loading) return
     session.update(current => current)
     if (!ready || unavailable || failure) return
-    const short = setIds.find(id => !finding[id] && needsMore(session.get().saved.pools[id]))
-    if (short) void session.find(short, 'more')
+    const id = session.get().saved.showing
+    if (id && !finding[id] && needsMore(session.get().saved.pools[id])) void session.find(id, 'more')
   }, [entries, saved, loading, ready, unavailable, failure, finding, session])
 
   const started = useRef(false)
@@ -74,36 +72,39 @@ export function useSuggestions(entries: Entry[], services: Services, start?: 'cl
     if (loading || !start || started.current) return
     started.current = true
     if (start === 'classify') void session.classify()
-    else void session.find('reading', 'set')
+    else session.show('reading')
   })
 
-  const sets = setIds.flatMap((id): SetView[] => {
-    const pool = saved.pools[id]
-    if (!pool && !finding[id]) return []
-    const starting = finding[id] === 'set' || !pool
-    const shown = starting ? Array<null>(setSize).fill(null)
+  const id = saved.showing
+  const pool = id && saved.pools[id]
+  const starting = !!id && (finding[id] === 'set' || (!!finding[id] && !pool))
+  function view(id: SetId): SetView {
+    const shown = starting || !pool ? Array<null>(setSize).fill(null)
       : pool.shown.map(workId => pool.candidates.find(candidate => candidate.workId === workId) ?? null)
     const present = shown.filter(candidate => candidate !== null)
-    return [{ id, finding: !!finding[id],
-      target: starting ? session.targetFor(id, saved.answers) : pool.target,
+    return { id, finding: !!finding[id],
+      target: starting || !pool ? session.targetFor(id, saved.answers) : pool.target,
       actual: present.length ? averageWeights(present.map(candidate => candidate.classification.weights)) : undefined,
       books: shown.map(candidate => candidate && { candidate,
         onToRead: entries.some(entry => entry.status === 'want' && duplicate(entry.book, candidate.book)) }),
-      results: describeResults(saved.feedback, id) }]
-  })
-  const { reading, answers: wanted } = saved.pools
+      results: describeResults(saved.feedback, id) }
+  }
+  // Without a set to show, such as when the first request failed, the questions come back.
+  const set = id && (starting || pool) ? view(id) : undefined
 
   return {
-    loading, empty: !finished.length, rows, unclassified, unmatched, classifying, unavailable, sets,
+    loading, empty: !finished.length, rows, unclassified, unmatched, classifying, unavailable, set,
+    asking: !set && rows.length > 0 && !unavailable,
     answers: saved.answers,
     answer: (question, answer) => session.update(current => ({ ...current, answers: { ...current.answers, [question]: answer } })),
     clearAnswers: () => session.update(current => ({ ...current, answers: {} })),
-    difference: reading && wanted && !finding.answers ? describeDifference(reading.target, wanted.target, wanted.answers ?? {}) : undefined,
-    canUseAnswers: Object.values(saved.answers).some(Boolean) && !finding.answers && !(wanted && sameAnswers(wanted.answers, saved.answers)),
+    canSubmit: Object.values(saved.answers).some(Boolean),
+    submit: () => session.show('answers'),
+    skip: () => session.show('reading'),
+    changeAnswers: starting || unavailable ? undefined : () => session.update(current => ({ ...current, showing: undefined })),
     error: failure?.message,
     retry: session.retry,
     classify: () => void session.classify(),
-    suggest: set => void session.find(set, 'set'),
     act: session.act,
   }
 }

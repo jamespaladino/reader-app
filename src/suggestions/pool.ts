@@ -26,7 +26,7 @@ export function rank(candidates: Candidate[], target: Weights, feedback: Feedbac
   const described = (entry: Entry) => ({ authors: entry.book.authors, genres: entry.book.genres, benefits: taste.classify(entry)?.benefits ?? [] })
   const liked = traits([
     ...taste.entries.filter(entry => (entry.rating ?? 0) >= 4).map(described),
-    ...feedback.filter(item => item.action === 'want' || (item.rating ?? 0) >= 4),
+    ...feedback.filter(item => item.action === 'want' || item.action === 'reading' || (item.rating ?? 0) >= 4),
   ])
   const disliked = traits(feedback.filter(item => item.action === 'no'))
   const known = traits(taste.entries.map(described))
@@ -42,12 +42,11 @@ export function rank(candidates: Candidate[], target: Weights, feedback: Feedbac
     .map(item => item.candidate)
 }
 
-// Read, reading, turned down, added to To Read from here, or passed over in this pool.
-export function excluded(candidate: Candidate, pool: Pick<Pool, 'passed'> | undefined, saved: Saved, entries: Entry[]) {
+// Read, reading, turned down, or added to To Read from here.
+export function excluded(candidate: Candidate, saved: Saved, entries: Entry[]) {
   return entries.some(entry => entry.status !== 'want' && duplicate(entry.book, candidate.book))
     // Open Library can hold the same book under several work IDs.
     || saved.feedback.some(({ workId, title, authors }) => workId === candidate.workId || duplicate({ ...blankBook, title, authors }, candidate.book))
-    || !!pool?.passed.includes(candidate.workId)
 }
 
 // Clears places whose book no longer belongs and fills every empty place from the pool, leaving the others alone.
@@ -58,7 +57,7 @@ export function settle(saved: Saved, taste: Taste): Saved {
     const pool = pools[id]
     if (!pool) continue
     const other = new Set(pools[id === 'reading' ? 'answers' : 'reading']?.shown)
-    const usable = pool.candidates.filter(candidate => !excluded(candidate, pool, saved, taste.entries))
+    const usable = pool.candidates.filter(candidate => !excluded(candidate, saved, taste.entries))
     const kept = pool.shown.map(workId => usable.some(candidate => candidate.workId === workId) ? workId : null)
     const next = rank(
       usable.filter(({ workId }) => !kept.includes(workId) && !other.has(workId)),
@@ -75,7 +74,7 @@ export function settle(saved: Saved, taste: Taste): Saved {
 export const needsMore = (pool: Pool | undefined) => !!pool && (pool.declines >= declineLimit || pool.shown.includes(null))
 
 export function newPool(target: Weights, candidates: Candidate[], answers?: Pool['answers']): Pool {
-  return { id: new Date().toISOString(), target, candidates, answers, shown: Array(setSize).fill(null), passed: [], declines: 0 }
+  return { id: new Date().toISOString(), target, candidates, answers, shown: Array(setSize).fill(null), declines: 0 }
 }
 
 // New candidates for a pool that ran out: what's showing stays, and the unused rest makes way.
@@ -91,9 +90,8 @@ export function applyAction(saved: Saved, set: SetId, workId: string, action: Ac
   if (!pool || !candidate) return saved
   const next: Pool = { ...pool,
     shown: pool.shown.map(id => id === workId ? null : id),
-    passed: action === 'another' ? [...pool.passed, workId] : pool.passed,
     declines: action === 'no' ? pool.declines + 1 : 0 }
-  const feedback = action === 'another' ? saved.feedback : [...saved.feedback, {
+  const feedback = [...saved.feedback, {
     workId, action, set, at: new Date().toISOString(), title: candidate.book.title, authors: candidate.book.authors,
     genres: candidate.genres, benefits: candidate.classification.benefits, ...(action === 'read' && { rating }),
   }]
@@ -116,10 +114,11 @@ export function undoDecline(saved: Saved, { set, poolId, index, candidate }: Dec
 
 export function describeResults(feedback: Feedback[], set: SetId) {
   const of = (action: Feedback['action']) => feedback.filter(item => item.set === set && item.action === action)
-  const [read, want, no] = [of('read'), of('want'), of('no')]
+  const [read, reading, want, no] = [of('read'), of('reading'), of('want'), of('no')]
   const good = read.filter(item => (item.rating ?? 0) >= 4).length
   const parts = [
     want.length && `${want.length} added to To Read`,
+    reading.length && `${reading.length} added to Reading`,
     read.length && `${read.length} already read${good ? ` (${good} rated 4 or 5)` : ''}`,
     no.length && `${no.length} not interested`,
   ].filter(Boolean)

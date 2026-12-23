@@ -78,18 +78,12 @@ describe('pools', () => {
   it('shows five, and replaces only the book acted on', () => {
     const before = start(range(1, 15))
     expect(shown(before)).toHaveLength(5)
-    for (const action of ['read', 'want', 'no', 'another'] as const) {
+    for (const action of ['want', 'reading', 'read', 'no'] as const) {
       const after = settle(applyAction(before, 'reading', shown(before)[2]!, action), taste())
       expect(shown(after).filter((_, index) => index !== 2)).toEqual(shown(before).filter((_, index) => index !== 2))
       expect(shown(after)[2]).not.toBe(shown(before)[2])
       expect(needsMore(after.pools.reading)).toBe(false)
     }
-  })
-
-  it('records nothing about taste for Suggest another', () => {
-    const before = start(range(1, 15))
-    expect(applyAction(before, 'reading', shown(before)[0]!, 'another').feedback).toEqual([])
-    expect(applyAction(before, 'reading', shown(before)[0]!, 'no').feedback).toHaveLength(1)
   })
 
   it('never shows a book that was read, is being read or was turned down, but may show one from To Read', () => {
@@ -115,19 +109,19 @@ describe('pools', () => {
   it('asks for more only when the pool runs out or after three declines in a row', () => {
     let saved = start(range(1, 5))
     expect(needsMore(saved.pools.reading)).toBe(false)
-    saved = settle(applyAction(saved, 'reading', 'OL1W', 'another'), taste())
+    saved = settle(applyAction(saved, 'reading', 'OL1W', 'want'), taste())
     expect(needsMore(saved.pools.reading)).toBe(true)
 
     const decline = (from: Saved) => settle(applyAction(from, 'reading', shown(from).find(id => id)!, 'no'), taste())
     const two = decline(decline(start(range(1, 15))))
     expect(needsMore(two.pools.reading)).toBe(false)
-    const interrupted = settle(applyAction(two, 'reading', shown(two)[0]!, 'another'), taste())
+    const interrupted = settle(applyAction(two, 'reading', shown(two)[0]!, 'want'), taste())
     expect(needsMore(decline(interrupted).pools.reading)).toBe(false)
     expect(needsMore(decline(two).pools.reading)).toBe(true)
   })
 
   it('keeps what is showing when new candidates arrive', () => {
-    const before = settle(applyAction(start(range(1, 5)), 'reading', 'OL3W', 'another'), taste())
+    const before = settle(applyAction(start(range(1, 5)), 'reading', 'OL3W', 'want'), taste())
     const after = settle({ ...before, pools: { reading: refill(before.pools.reading!, mix(30, 40, 30), range(20, 5)) } }, taste())
     expect(shown(after).filter((_, index) => index !== 2)).toEqual(shown(before).filter((_, index) => index !== 2))
     expect(shown(after)).not.toContain(null)

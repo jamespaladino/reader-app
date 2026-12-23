@@ -1,13 +1,13 @@
 # Holster Suggestions: spec
 
-Status: draft. Nothing is built until this spec and its acceptance tests are approved.
-The brief (the first four sections) was approved on 2026-12-22.
+Approved on 2026-12-22. Changed on 2026-12-23 after James's structure review: one set at a
+time, shown once the questions are submitted or skipped, and two buttons on each book.
 
 ## Goal
 
 An experimental page that shows what your reading has nourished (Artist, Warrior,
-Philosopher) and suggests five books from it. Answering up to four questions adds a
-second five to compare.
+Philosopher) and suggests five books from it. Up to four optional questions shape the
+five.
 
 ## Who it's for
 
@@ -35,25 +35,28 @@ what it develops in a reader, and have no benefits.
 
 | Screen | Purpose | States |
 | --- | --- | --- |
-| Suggestions | See what your reading nourishes and find what to read next | empty, unclassified, classifying, nutrition, suggesting, suggestions, compared, replacing, error, unavailable |
+| Suggestions | See what your reading nourishes and find what to read next | empty, unclassified, classifying, nutrition, suggesting, suggestions, answered, replacing, error, unavailable |
 
-The page has three sections, in this order: **Reading nutrition**, **Questions** and the
-suggestions.
+One sentence under the title says what the Artist, Warrior and Philosopher are. Then come
+**Reading nutrition** and, below it, either **Questions** or the suggestions.
 
 - **empty:** no books marked Read. Says to mark some, with a link to the Library.
 - **unclassified:** some Read books have no classification. **Classify 12 books** starts
-  it. Nothing is sent until then. Once some are classified, the button sits beside the
+  it. Nothing is sent until then. This stays only until books are classified on import,
+  which is separate work. Once some are classified, the button sits beside the
   percentages and counts only the rest.
 - **classifying:** progress, as books done out of the total.
 - **nutrition:** a Lifetime row, then a row per year, newest first. Each has its book count
   and three percentages. Selecting a row lists its books, and selecting a book shows its
   weights, benefits and rationale. One line says how many books were left out for having
-  no Open Library match. **Suggest five books** starts the first set.
+  no Open Library match. Below are the
+  four **Questions**, with **Submit**, available once one is answered, and **Skip**.
 - **suggesting:** says it's finding books. The rest of the page stays usable.
-- **suggestions:** one set, **From your reading**, with its target, what the five add up
-  to, and five books. **Suggest with my answers** is available once a question is answered.
-- **compared:** a second set, **With your answers**. The two sit side by side, or in tabs
-  on small screens, with a sentence on how they differ. No book is in both.
+- **suggestions:** after Skip. One set, **From your reading**, in place of the questions,
+  with its target, what the five add up to, and five books. **Change answers** goes back to
+  the questions.
+- **answered:** after Submit. The same, as **With your answers**. Going back and choosing
+  the other shows that set again without a new request, so the two can be compared.
 - **replacing:** one book's place says it's finding another. The other four stay put.
 - **error:** what went wrong, and **Try again**. Everything already loaded stays.
 - **unavailable:** no AI server, or this device needs the access code. Says what to do.
@@ -62,19 +65,17 @@ suggestions.
 ### A suggested book
 
 Cover, title, author, three weights, 3 to 6 benefits, and one or two sentences on why it
-suits you, naming a book you've read where that helps. Four actions:
+suits you, naming a book you've read where that helps. Two buttons:
 
-| Action | What happens |
+| Button | What happens |
 | --- | --- |
-| Already read | Asks for a rating and a year or date, both optional, then adds it to the library as Read |
-| Add to To Read | Adds it to the library as To Read, and counts as interest |
+| Add to library | A menu of To Read, Reading and Read. To Read and Reading add it there and count as interest. Read first asks for a rating and a year or date, both optional |
 | Not interested | Never suggested again, and similar books rank lower. The message offers Undo |
-| Suggest another | Not suggested again from this pool. Says nothing about your taste |
 
 Every action brings one replacement and leaves the other four where they are. Doing
 nothing is never treated as feedback.
 
-Once you've acted on a book, a line under each set counts the results. Books already read
+Once you've acted on a book, a line under the set counts the results. Books already read
 and rated 4 or 5 show the taste is right. Books added to To Read are discoveries.
 
 ## Data
@@ -89,7 +90,7 @@ ties give two or three. The demo keeps its classifications in the browser.
 A Read book with no work ID is looked up on Open Library when you press Classify. The match
 is remembered for this page only and doesn't change the book.
 
-**Suggestions**, in this browser per account: your answers, both pools, what's showing, and
+**Suggestions**, in this browser per account: your answers, a pool for each kind of set, what's showing, and
 each action with its set, date and any rating.
 
 ### How the numbers work
@@ -104,10 +105,10 @@ Everything here is plain code, with no AI.
   least 10%, scaled to total 100 and rounded to 5s. Recent reading of 50 / 10 / 40 gives
   a target of about 15 / 55 / 30. An equal split is a starting point, not a verdict.
 - **Answers target:** the average of the weights below, skipping answers marked –.
-- **Second set's target:** 40% reading target and 60% answers target. If every answer given
+- **Target with answers:** 40% reading target and 60% answers target. If every answer given
   is –, it's the reading target.
 - **Ranking a pool:** closeness to the target first, then shared benefits, authors and
-  genres with books you rated 4 or 5 or added to To Read, less those shared with books you
+  genres with books you rated 4 or 5 or added to To Read or Reading, less those shared with books you
   turned down.
 
 | Question | Answer | Artist / Warrior / Philosopher | Benefits |
@@ -146,11 +147,11 @@ Usage in Settings. Both return JSON, which the server checks before using.
 
 Every candidate is matched on Open Library first. Unmatched books, books in your library as
 Read or Reading, and books you turned down are dropped. A To Read book can be suggested; it
-shows that it's already on your list and has no Add to To Read action. A work that already
+shows that it's already on your list, and its menu leaves out To Read. A work that already
 has a classification keeps it.
 
 Another 15 are requested only when a pool runs out, after three Not interested in a row in
-that set, or when you change your answers and ask again.
+that set, or when you submit different answers.
 
 ## Stack
 
@@ -170,6 +171,7 @@ AI answers. The sample library has 9 Read books: 3 in 2026, 2 in 2025, 1 in 2024
 
 Opening it
 - The page opens at `/suggestions` and isn't in the sidebar.
+- It says what the Artist, Warrior and Philosopher are.
 - With no Read books, it says to mark some and links to the Library.
 
 Reading nutrition
@@ -186,14 +188,15 @@ Suggestions
 - While finding books, it says so and the percentages stay.
 - A set has five books, each with weights totalling 100, 3 to 6 benefits and a reason.
 - A set shows its target and what the five add up to.
-- There's no second set until a question is answered. One answer is enough.
+- No suggestions show until the questions are submitted or skipped. Skip shows five from your
+  reading, and one answer is enough to submit.
 - All four questions can be left blank or cleared.
-- Two sets show side by side with how they differ, and share no book.
-- On a phone, the two sets are in tabs.
+- Submitting shows one set, with your answers, in place of the questions.
+- Change answers goes back to the questions with the answers kept.
 
 Actions
-- Add to To Read, Not interested and Suggest another each replace that book only.
-- Already read asks for a rating and completion year, and saves with both left blank.
+- To Read, Reading and Not interested each replace that book only.
+- Read asks for a rating and completion year, and saves with both left blank.
 - Undo after Not interested brings the book back.
 - While a replacement is being found, the other four stay.
 

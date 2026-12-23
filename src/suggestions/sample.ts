@@ -81,10 +81,10 @@ const [readingIdeas, answersIdeas, moreIdeas] = [candidates(forReading, 101), ca
 const matches = Object.fromEntries(entries.filter(entry => entry.id === 'sample-8').map(entry => [matchKey(entry.book), null]))
 const base: Saved = { ...blankSaved, matches }
 const target = { Artist: 10, Warrior: 55, Philosopher: 35 }
-const one: Saved = { ...base, pools: { reading: newPool(target, readingIdeas) } }
+const one: Saved = { ...base, showing: 'reading', pools: { reading: newPool(target, readingIdeas) } }
 const answers = { develop: 'Courage and confidence', experience: 'To be challenged into action' }
-const two: Saved = { ...base, answers, pools: { ...one.pools, answers: newPool({ Artist: 10, Warrior: 70, Philosopher: 20 }, answersIdeas, answers) } }
-const short: Saved = { ...base, pools: { reading: newPool(target, readingIdeas.slice(0, 4)) } }
+const answered: Saved = { ...base, showing: 'answers', answers, pools: { ...one.pools, answers: newPool({ Artist: 10, Warrior: 70, Philosopher: 20 }, answersIdeas, answers) } }
+const short: Saved = { ...base, showing: 'reading', pools: { reading: newPool(target, readingIdeas.slice(0, 4)) } }
 
 const never = () => new Promise<never>(() => {})
 type Setup = { saved?: Saved; entries?: Entry[]; services?: Partial<Services>; start?: 'classify' | 'suggest' }
@@ -95,7 +95,7 @@ const setups: Record<string, Setup> = {
   nutrition: {},
   suggesting: { services: { suggest: never }, start: 'suggest' },
   suggestions: { saved: one },
-  compared: { saved: two },
+  answered: { saved: answered },
   replacing: { saved: short, services: { suggest: never } },
   error: { saved: short, services: { suggest: async () => { throw new Error('Open Library is temporarily unavailable. Try again in a moment.') } } },
   unavailable: { saved: one, services: { status: async () => ({ mock: false,

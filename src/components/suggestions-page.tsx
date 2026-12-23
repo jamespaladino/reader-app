@@ -9,15 +9,22 @@ import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } f
 import { Progress } from '@/components/ui/progress'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Spinner } from '@/components/ui/spinner'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { archetypes } from '@/insights/classification'
 import { cn } from '@/lib/utils'
 import { questions } from '@/suggestions/questions'
-import { setNames, type NutritionRow, type SetId, type Action, type Candidate, type SetView, type SuggestionsModel, type Weights } from '@/suggestions/types'
+import { setNames, type NutritionRow, type Candidate, type SetView, type SuggestionsModel, type Weights } from '@/suggestions/types'
 import { ArchetypeWeightRows } from './archetype-weights'
 import { errorMessage } from './book-forms'
-import { BlankState, Cover, ListCard, Modal, Page, PageLoader, usePhone } from './common'
-import { AlreadyRead, Benefits, greyscale, SuggestedBook, useBookActions } from './suggested-book'
+import { BlankState, Cover, ListCard, Modal, Page, PageLoader } from './common'
+import { Benefits, greyscale, ReadDialog, SuggestedBook, useBookActions, type ButtonAction } from './suggested-book'
+
+const about = 'Books feed three capacities: the Artist feels and expresses, the Warrior acts, and the Philosopher understands.'
+
+// The heading of Questions or of the suggestions, which take each other's place. Focus moves to whichever arrives.
+const sectionHeading = {
+  'data-section-heading': true, tabIndex: -1,
+  className: 'scroll-mt-4 rounded-sm text-2xl outline-none focus-visible:ring-1 focus-visible:ring-ring',
+}
 
 const count = (n: number) => n + (n === 1 ? ' book' : ' books')
 
@@ -31,18 +38,25 @@ function Mix({ weights, className }: { weights: Weights; className?: string }) {
 }
 
 export function SuggestionsPage({ model }: { model: SuggestionsModel }) {
-  const phone = usePhone()
-  const [tab, setTab] = useState<SetId>('reading')
   const books = useBookActions(model.act)
-  // The book whose Already read dialog is open. Held here, so the dialog outlasts the switch between tabs and columns.
-  const [asking, setAsking] = useState<{ set: SetId; index: number; candidate: Candidate }>()
-  // The book last passed over with Suggest another, so its replacement can be announced.
-  const [passed, setPassed] = useState<{ set: SetId; index: number; workId: string }>()
-  const askedAt = useRef<string>(undefined)
+  // The book whose Read dialog is open, and the place it was opened from.
+  const [asking, setAsking] = useState<{ index: number; candidate: Candidate }>()
+  const askedAt = useRef<number>(undefined)
+  // Submit, Skip or Change answers has been pressed, so focus follows the section that arrives.
+  const swapped = useRef(false)
+  const section = model.asking ? 'questions' : model.set ? 'set' : undefined
+
+  // The pressed button leaves with its section, as does a set whose first request fails.
+  useEffect(() => {
+    if (!swapped.current || document.activeElement !== document.body) return
+    const heading = document.querySelector<HTMLElement>('[data-section-heading]')
+    heading?.focus({ preventScroll: true })
+    heading?.scrollIntoView({ block: 'nearest' })
+  }, [section])
 
   // Closing the dialog puts focus back in the place it was opened from.
   useEffect(() => {
-    if (asking || !askedAt.current) return
+    if (asking || askedAt.current === undefined) return
     // After the dialog has finished handing focus back.
     const timer = setTimeout(() => {
       const place = document.querySelector<HTMLElement>(`[data-place="${askedAt.current}"]`)
@@ -52,38 +66,16 @@ export function SuggestionsPage({ model }: { model: SuggestionsModel }) {
     return () => clearTimeout(timer)
   }, [asking])
 
-  if (model.loading) return <Page title="Suggestions"><PageLoader label="Loading your reading…" /></Page>
-  if (model.empty) return <Page title="Suggestions">
+  if (model.loading) return <Page title="Suggestions" description={about}><PageLoader label="Loading your reading…" /></Page>
+  if (model.empty) return <Page title="Suggestions" description={about}>
     <BlankState title="No books read yet" description="Mark some books as Read to see what your reading nourishes.">
       <Button asChild><a href="#all">Go to Library</a></Button>
     </BlankState>
   </Page>
 
-  const reading = model.sets.find(set => set.id === 'reading')
-  // Nothing to refine until the first set has a book in it, and no use answering without the AI to ask.
-  const refine = reading && !(reading.finding && reading.books.every(book => !book)) && !model.unavailable
-  const tabs = phone && model.sets.length > 1
+  const { set } = model
 
-  const replacement = passed && model.sets.find(set => set.id === passed.set)?.books[passed.index]?.candidate
-  const announcement = replacement && replacement.workId !== passed.workId
-    ? `New suggestion: ${replacement.book.title} by ${replacement.book.authors.join(', ') || 'Unknown author'}` : ''
-
-  const actions: BookActions = {
-    saving: books.saving,
-    press(set, index, candidate, action) {
-      setPassed(action === 'another' ? { set, index, workId: candidate.workId } : undefined)
-      void books.run(set, candidate, action).catch(error => toast.error(errorMessage(error)))
-    },
-    alreadyRead(set, index, candidate) {
-      setPassed(undefined)
-      // On a phone the dialog's set is then the tab showing when it closes.
-      setTab(set)
-      askedAt.current = set + '-' + index
-      setAsking({ set, index, candidate })
-    },
-  }
-
-  return <Page title="Suggestions" className={greyscale}>
+  return <Page title="Suggestions" description={about} className={greyscale}>
     <div className="grid grid-cols-1 gap-10">
       {model.error && <Alert>
         <AlertDescription className="flex flex-wrap items-center justify-between gap-3 text-foreground">
@@ -94,41 +86,23 @@ export function SuggestionsPage({ model }: { model: SuggestionsModel }) {
       {model.unavailable && <Alert role="note"><AlertDescription>{model.unavailable}</AlertDescription></Alert>}
 
       <Nutrition model={model} />
-      {refine && <Questions model={model} submitted={() => setTab('answers')} />}
-
-      {model.sets.length > 0 && <div className="@container grid grid-cols-1 gap-4">
-        {model.difference && <p role="note" aria-label="How they differ" className="text-sm">{model.difference}</p>}
-        {tabs ? <Tabs value={tab} onValueChange={value => setTab(value as SetId)} className="gap-4">
-          <TabsList className="w-full">
-            {model.sets.map(set => <TabsTrigger key={set.id} value={set.id}>{setNames[set.id]}</TabsTrigger>)}
-          </TabsList>
-          {model.sets.map(set => <TabsContent key={set.id} value={set.id}><SuggestionSet set={set} actions={actions} tabbed /></TabsContent>)}
-        </Tabs>
-        : <div className={cn('grid grid-cols-1 gap-x-10 gap-y-10', model.sets.length > 1 && '@2xl:grid-cols-2')}>
-          {model.sets.map(set => <SuggestionSet key={set.id} set={set} actions={actions} paired={model.sets.length > 1} />)}
-        </div>}
-      </div>}
+      {model.asking && <Questions model={model} swap={() => { swapped.current = true }} />}
+      {set && <SuggestionSet set={set} saving={books.saving}
+        changeAnswers={model.changeAnswers && (() => { swapped.current = true; model.changeAnswers?.() })}
+        press={(candidate, action) => void books.run(set.id, candidate, action).catch(error => toast.error(errorMessage(error)))}
+        read={(index, candidate) => { askedAt.current = index; setAsking({ index, candidate }) }} />}
     </div>
-    <p role="status" aria-live="polite" className="sr-only">{announcement}</p>
-    {asking && <AlreadyRead title={asking.candidate.book.title} close={() => setAsking(undefined)}
-      save={reading => books.run(asking.set, asking.candidate, 'read', reading)} />}
+    {set && asking && <ReadDialog title={asking.candidate.book.title} close={() => setAsking(undefined)}
+      save={reading => books.run(set.id, asking.candidate, 'read', reading)} />}
   </Page>
 }
 
-type BookActions = {
-  saving: (set: SetId, workId: string) => boolean
-  press: (set: SetId, index: number, candidate: Candidate, action: Exclude<Action, 'read'>) => void
-  alreadyRead: (set: SetId, index: number, candidate: Candidate) => void
-}
+// The book's first button if there is a book, else the place itself.
+const focusPlace = (place: HTMLElement) => (place.querySelector<HTMLElement>('[aria-label="Add to library"]') ?? place).focus({ preventScroll: true })
 
-// The book's menu if there is a book, else the place itself.
-const focusPlace = (place: HTMLElement) => (place.querySelector<HTMLElement>('[aria-label="More actions"]') ?? place).focus({ preventScroll: true })
-
-// One of a set's five places. It stays while books come and go, so keyboard focus has somewhere to stay. When the
+// One of the five places. It stays while books come and go, so keyboard focus has somewhere to stay. When the
 // focused control goes, such as the whole book while another is found, focus stays in the place.
-function Place({ id, label, content, className, children }: {
-  id: string; label: string; content: string; className?: string; children: ReactNode
-}) {
+function Place({ index, content, children }: { index: number; content: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   // Whether focus was last in this place. A removed control names nowhere it went, so this stays true.
   const held = useRef(false)
@@ -142,8 +116,8 @@ function Place({ id, label, content, className, children }: {
     return () => clearTimeout(timer)
   }, [content])
 
-  return <div ref={ref} data-place={id} role="group" aria-label={label} tabIndex={-1}
-    className={cn('min-w-0 rounded-lg outline-none focus-visible:ring-1 focus-visible:ring-ring', className)}
+  return <div ref={ref} data-place={index} role="group" aria-label={'Suggestion ' + (index + 1)} tabIndex={-1}
+    className="min-w-0 rounded-lg outline-none focus-visible:ring-1 focus-visible:ring-ring"
     onFocus={() => { held.current = true }}
     onBlur={event => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) held.current = false }}>
     {children}
@@ -156,7 +130,6 @@ function Nutrition({ model }: { model: SuggestionsModel }) {
   const row = model.rows.find(item => item.label === open)
   const { classifying, rows, unclassified, unmatched, unavailable } = model
   const canClassify = unclassified > 0 && !classifying && !unavailable
-  const suggest = rows.length > 0 && !model.sets.some(set => set.id === 'reading') && !unavailable
 
   return <section aria-labelledby={heading} className="grid grid-cols-1 gap-3">
     <div className="flex min-h-8 flex-wrap items-center justify-between gap-3">
@@ -192,7 +165,6 @@ function Nutrition({ model }: { model: SuggestionsModel }) {
       : <p className="text-sm text-muted-foreground">{count(unclassified)} not classified yet.</p>)}
     {rows.length > 0 && unavailable && unclassified > 0 && <p className="text-sm text-muted-foreground">{count(unclassified)} not classified yet.</p>}
     {unmatched > 0 && <p className="text-sm text-muted-foreground">{count(unmatched)} left out: no match on Open Library.</p>}
-    {suggest && <Button className="justify-self-start" onClick={() => model.suggest('reading')}>Suggest five books</Button>}
 
     {row && <RowBooks row={row} close={() => setOpen(undefined)} />}
   </section>
@@ -233,15 +205,15 @@ function RowBooks({ row, close }: { row: NutritionRow; close: () => void }) {
   </Modal>
 }
 
-function Questions({ model, submitted }: { model: SuggestionsModel; submitted: () => void }) {
+function Questions({ model, swap }: { model: SuggestionsModel; swap: () => void }) {
   const heading = useId()
   const id = useId()
   const answered = Object.values(model.answers).some(Boolean)
 
   return <section aria-labelledby={heading} className="@container grid grid-cols-1 gap-4">
     <div className="flex flex-wrap items-baseline gap-x-3">
-      <h2 id={heading} className="text-2xl">Questions</h2>
-      <p className="text-sm text-muted-foreground">Optional. Answer any to get a second five.</p>
+      <h2 id={heading} {...sectionHeading}>Questions</h2>
+      <p className="text-sm text-muted-foreground">Optional.</p>
     </div>
     {/* Each question and its answers share two rows, so the answers line up across columns. */}
     <div className="grid grid-cols-1 gap-x-6 @xl:grid-cols-2 @4xl:grid-cols-4">
@@ -257,7 +229,8 @@ function Questions({ model, submitted }: { model: SuggestionsModel; submitted: (
       </div>)}
     </div>
     <div className="-mt-4 flex flex-wrap gap-2">
-      <Button disabled={!model.canUseAnswers} onClick={() => { submitted(); model.suggest('answers') }}>Suggest with my answers</Button>
+      <Button disabled={!model.canSubmit} onClick={() => { swap(); model.submit() }}>Submit</Button>
+      <Button variant="outline" onClick={() => { swap(); model.skip() }}>Skip</Button>
       {answered && <Button variant="ghost" onClick={model.clearAnswers}>Clear answers</Button>}
     </div>
   </section>
@@ -276,15 +249,18 @@ function Finding({ label, className }: { label: string; className?: string }) {
   </div>
 }
 
-// Two sets side by side share their rows, so each place lines up with the one beside it.
-function SuggestionSet({ set, actions, tabbed, paired }: { set: SetView; actions: BookActions; tabbed?: boolean; paired?: boolean }) {
+function SuggestionSet({ set, saving, changeAnswers, press, read }: {
+  set: SetView; saving: (workId: string) => boolean; changeAnswers?: () => void
+  press: (candidate: Candidate, action: ButtonAction) => void; read: (index: number, candidate: Candidate) => void
+}) {
   const heading = useId()
   const starting = set.finding && set.books.every(book => !book)
 
-  // The heading, the totals, five places and the results: eight rows.
-  return <section aria-labelledby={heading} className={cn('grid min-w-0 grid-cols-1 content-start', paired && 'row-span-8 grid-rows-subgrid gap-y-0')}>
-    {/* In tabs, the tab already shows the name. */}
-    <h2 id={heading} className={tabbed ? 'sr-only' : 'pb-3 text-2xl'}>{setNames[set.id]}</h2>
+  return <section aria-labelledby={heading} className="grid min-w-0 grid-cols-1">
+    <div className="flex min-h-8 flex-wrap items-center justify-between gap-3 pb-3">
+      <h2 id={heading} {...sectionHeading}>{setNames[set.id]}</h2>
+      {changeAnswers && <Button variant="outline" onClick={changeAnswers}>Change answers</Button>}
+    </div>
     <div className="@container pb-3">
       <div className="grid max-w-xl gap-1">
         <Total label="Target" weights={set.target} />
@@ -292,14 +268,12 @@ function SuggestionSet({ set, actions, tabbed, paired }: { set: SetView; actions
         {set.actual && <div className={cn(!set.books.every(Boolean) && 'invisible')}><Total label="These five" weights={set.actual} /></div>}
       </div>
     </div>
-    {set.books.map((item, index) => <Place key={index} id={set.id + '-' + index} label={'Suggestion ' + (index + 1)}
-      content={item ? item.candidate.workId + ' ' + item.onToRead : ''} className={paired ? 'grid' : undefined}>
-      {item ? <SuggestedBook candidate={item.candidate} onToRead={item.onToRead} saving={actions.saving(set.id, item.candidate.workId)}
-          press={action => actions.press(set.id, index, item.candidate, action)}
-          alreadyRead={() => actions.alreadyRead(set.id, index, item.candidate)} />
+    {set.books.map((item, index) => <Place key={index} index={index} content={item ? item.candidate.workId + ' ' + item.onToRead : ''}>
+      {item ? <SuggestedBook candidate={item.candidate} onToRead={item.onToRead} saving={saving(item.candidate.workId)}
+          press={action => press(item.candidate, action)} read={() => read(index, item.candidate)} />
         : starting ? index === 0 && <Finding label="Finding books…" className="border-t py-6" />
         : set.finding && <Finding label="Finding another book…" className="border-t py-6" />}
     </Place>)}
-    <div>{set.results && <p className="border-t pt-3 text-sm text-muted-foreground">{set.results}</p>}</div>
+    {set.results && <p className="border-t pt-3 text-sm text-muted-foreground">{set.results}</p>}
   </section>
 }

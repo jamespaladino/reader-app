@@ -1,7 +1,7 @@
 // Reading nutrition and targets. Plain arithmetic; the rules are in SPEC.md under "How the numbers work".
 import { archetypes } from '../insights/classification.ts'
 import type { Entry } from '../library.ts'
-import { chosenOptions, wantedBenefits } from './questions.ts'
+import { chosenOptions } from './questions.ts'
 import type { Answers, Classification, NutritionRow, Weights } from './types.ts'
 
 export const recentYears = 3
@@ -53,17 +53,4 @@ export function answersTarget(reading: Weights, answers: Answers): Weights {
   if (!weighted.length) return reading
   const wanted = mean(weighted)
   return toHundred(combine(name => 0.4 * reading[name] + 0.6 * wanted[name]), 5)
-}
-
-const list = (items: string[]) => items.length < 2 ? items.join('') : items.slice(0, -1).join(', ') + ' and ' + items.at(-1)
-
-// How the second set differs from the first, from their targets and the answers.
-export function describeDifference(reading: Weights, wanted: Weights, answers: Answers) {
-  const changes = archetypes.map(name => ({ name, by: wanted[name] - reading[name] }))
-  const more = changes.filter(change => change.by > 0).sort((a, b) => b.by - a.by).map(change => change.name)
-  const less = changes.filter(change => change.by < 0).sort((a, b) => a.by - b.by).map(change => change.name)
-  const benefits = wantedBenefits(answers).slice(0, 3)
-  const mix = more.length ? `Your answers ask for more ${list(more)} and less ${list(less)} than your reading alone.`
-    : 'Your answers keep the same mix as your reading alone.'
-  return mix + (benefits.length ? ` They favour books that build ${list(benefits)}.` : '')
 }

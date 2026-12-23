@@ -56,6 +56,23 @@ describe('a session', () => {
     expect(services.suggest).toHaveBeenCalledTimes(1)
   })
 
+  it('shows a set it already has without asking again, and asks when the answers change', async () => {
+    const { session, services, storage } = setup()
+    const settled = () => vi.waitFor(() => expect(Object.values(session.get().finding).some(Boolean)).toBe(false))
+    const answer = (develop: string) => session.update(current => ({ ...current, answers: { develop } }))
+    session.show('reading'); await settled()
+    session.show('reading'); await settled()
+    expect(services.suggest).toHaveBeenCalledTimes(1)
+    answer('Courage and confidence')
+    session.show('answers'); await settled()
+    session.show('reading'); session.show('answers'); await settled()
+    expect(services.suggest).toHaveBeenCalledTimes(2)
+    answer('Clarity and understanding')
+    session.show('answers'); await settled()
+    expect(services.suggest).toHaveBeenCalledTimes(3)
+    expect(storage.saved.showing).toBe('answers')
+  })
+
   it('undoes Not interested after the page has been left and opened again', async () => {
     const { session, storage } = setup()
     await session.find('reading', 'set')

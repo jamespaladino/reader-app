@@ -5,18 +5,18 @@ import type { Weights } from '../insights/classification.ts'
 export type { Weights }
 export type Classification = { weights: Weights; benefits: string[]; rationale: string; model: string }
 
-// The two sets: from reading alone, and from reading and the answers to the questions.
+// The two kinds of set, shown one at a time: from reading alone, and from reading and the answers to the questions.
 export type SetId = 'reading' | 'answers'
 export const setNames: Record<SetId, string> = { reading: 'From your reading', answers: 'With your answers' }
 
 // `genres` are the AI's, used only for ranking. A book added to the library gets Open Library's.
 export type Candidate = { workId: string; book: Metadata; genres: string[]; classification: Classification; reason: string }
 
-// read: Already read. want: Add to To Read. no: Not interested. another: Suggest another.
-export type Action = 'read' | 'want' | 'no' | 'another'
+// want, reading, read: added to the library there. no: Not interested.
+export type Action = 'want' | 'reading' | 'read' | 'no'
 export type Feedback = {
   workId: string; title: string; authors: string[]; genres: string[]; benefits: string[]
-  action: Exclude<Action, 'another'>; set: SetId; at: string; rating?: number | null
+  action: Action; set: SetId; at: string; rating?: number | null
 }
 
 export type Answers = Partial<Record<QuestionId, string>>
@@ -28,8 +28,6 @@ export type Pool = {
   // The five places on the page, in order. Null while a book is being found for it.
   shown: (string | null)[]
   candidates: Candidate[]
-  // Passed over with Suggest another, for as long as this pool lasts.
-  passed: string[]
   // Not interested in a row. Three asks for new candidates.
   declines: number
   // The answers this set was made from.
@@ -42,6 +40,8 @@ export type Saved = {
   // Work IDs looked up for Read books that aren't linked to Open Library, by matchKey. Null when nothing matched.
   matches: Record<string, string | null>
   pools: Partial<Record<SetId, Pool>>
+  // The set on the page. Missing while the questions are being asked.
+  showing?: SetId
   feedback: Feedback[]
 }
 export const blankSaved: Saved = { version: 1, answers: {}, matches: {}, pools: {}, feedback: [] }
@@ -71,20 +71,24 @@ export type SuggestionsModel = {
   unclassified: number
   unmatched: number
   classifying?: { done: number; total: number }
+  // The questions show until they're submitted or skipped, in place of the set.
+  asking: boolean
   answers: Answers
   answer(question: QuestionId, answer: string): void
   clearAnswers(): void
-  // Sets that exist or are being found, in order.
-  sets: SetView[]
-  difference?: string
-  // False when nothing is answered, or the answers haven't changed since the second set was made.
-  canUseAnswers: boolean
+  // False until something is answered.
+  canSubmit: boolean
+  // Shows five with the answers, or from reading alone. Asks the AI only when there's no such set already.
+  submit(): void
+  skip(): void
+  // Back to the questions. Missing while a set is being found, and when AI requests can't be made.
+  changeAnswers?(): void
+  set?: SetView
   error?: string
   retry(): void
   // Why AI requests can't be made here. The AI buttons are left out when set.
   unavailable?: string
   classify(): void
-  suggest(set: SetId): void
   // Resolves once saved, with a way to take it back after Not interested. Rejects when the book couldn't be added
   // to the library.
   act(set: SetId, workId: string, action: Action, reading?: Pick<Reading, 'rating' | 'finished_at' | 'finished_year'>): Promise<(() => void) | undefined>

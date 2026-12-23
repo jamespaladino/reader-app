@@ -23,8 +23,7 @@ export function readerSummary(entries: Entry[], saved: Saved, target: Weights, a
   const loved = read.filter(entry => (entry.rating ?? 0) >= 4)
   const basis = loved.length >= 5 ? loved : read
   const recent = [...saved.feedback].reverse()
-  const candidates = Object.values(saved.pools).flatMap(pool => pool.candidates.filter(({ workId }) =>
-    pool.shown.includes(workId) || pool.passed.includes(workId)))
+  const candidates = Object.values(saved.pools).flatMap(pool => pool.candidates.filter(({ workId }) => pool.shown.includes(workId)))
   return {
     target,
     benefits: wantedBenefits(answers ?? {}),
@@ -33,7 +32,7 @@ export function readerSummary(entries: Entry[], saved: Saved, target: Weights, a
     genres: mostCommon(basis.flatMap(entry => entry.book.genres), 8),
     read: read.slice(0, readLimit).map(title),
     toRead: entries.filter(entry => entry.status === 'want').slice(0, toReadLimit).map(title),
-    interested: recent.filter(item => item.action === 'want').slice(0, feedbackLimit).map(item => item.title),
+    interested: recent.filter(item => item.action === 'want' || item.action === 'reading').slice(0, feedbackLimit).map(item => item.title),
     declined: recent.filter(item => item.action === 'no').slice(0, feedbackLimit).map(item => item.title),
     avoid: [...new Set([
       ...entries.filter(entry => entry.status === 'reading').map(entry => entry.book.title),
