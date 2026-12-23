@@ -120,5 +120,6 @@ export function useSuggestions(entries: Entry[], services: Services, start?: 'cl
     outputs: session.outputs,
     placeOf: session.placeOf,
     usage: services.usage,
+    setBudget: services.setBudget,
   }
 }

@@ -1,4 +1,4 @@
-import { ArrowDownUp, Book as BookIcon, BookOpen, ChartNoAxesColumn, ChevronDown, Gauge, SunMoon, ChevronsUpDown, Command as CommandIcon, Copy, Diameter, Eye, File, ArrowDownToLine, LayoutGrid, MoreHorizontal, Rows3, House, LibraryBig, List, LogOut, Notebook, Pause, Pen, PenLine, Play, Plus, Search, Settings, Settings2, Star, Trash2, X, CircleCheck, ListChecks, Unplug } from 'lucide-react'
+import { ArrowDownUp, Book as BookIcon, BookOpen, ChartNoAxesColumn, ChevronDown, SunMoon, ChevronsUpDown, Command as CommandIcon, Copy, Diameter, Eye, File, ArrowDownToLine, LayoutGrid, MoreHorizontal, Rows3, House, LibraryBig, List, LogOut, Notebook, Pause, Pen, PenLine, Play, Plus, Search, Settings, Settings2, Star, Trash2, X, CircleCheck, ListChecks, Unplug } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { blankReading, changeStatus, defaults, duplicate, emptyFilters, metadataOf, selectLibrary, sorts, statuses, type Entry, type Metadata, type Preferences, type Reading, type Sort, type Status } from './library'
@@ -16,7 +16,6 @@ import { Home } from './components/home'
 import { BookDetail } from './components/detail'
 import { LibraryContext } from './library-context'
 import { LibraryFilterMenu, type FilterGroup } from './components/library-filters'
-import { AiSpendingSettings } from './components/ai-usage'
 import { archetypes, classification, labels, unclassified, type ProfileData } from './insights/classification'
 import { createProfileStore } from './insights/store'
 import { createImportHistory } from './import-history'
@@ -1051,7 +1050,6 @@ function Workspace({ session }: { session: Session | null }) {
         route === 'settings' ? <Page title="Settings" description="Manage your account, appearance, and reading data." width="narrow" className="settings-page">
           {session && <AccountSettings user={session.user} />}
           {appearanceSettings}
-          <AiSpendingSettings />
           {session && <ConnectedAppsSettings />}
           {dataSettings}
           {activitySettings}
@@ -1224,7 +1222,6 @@ function Workspace({ session }: { session: Session | null }) {
       account={session && <AccountSettings user={session.user} />} signOut={session ? () => void signOut() : undefined}
       groups={[
         [{ id: 'appearance', label: 'Appearance', icon: SunMoon, value: themeLabel, content: appearanceSettings },
-          { id: 'usage', label: 'Usage', icon: Gauge, content: <AiSpendingSettings /> },
           ...session ? [{ id: 'connected-apps', label: 'Connected apps', icon: Unplug, content: <ConnectedAppsSettings /> }] : [],
           { id: 'data', label: 'Import & export', icon: ArrowDownUp, content: dataSettings },
           ...activitySettings ? [{ id: 'activity', label: 'Activity', icon: ArrowDownToLine, content: activitySettings }] : []],

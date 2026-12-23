@@ -104,7 +104,8 @@ const short: Saved = { ...base, showing: 'reading', pools: { reading: newPool(ta
 const run = (id: string, at: string, feature: string, requests: number, costUsd: number, inputTokens: number, outputTokens: number, durationMs: number, stopped = false) =>
   ({ id, at, feature, requests, costUsd, inputTokens, outputTokens, durationMs, stopped })
 const usage: UsageSummary = { limitUsd: 5, todayUsd: 0.0291, monthUsd: 0.0291, totalUsd: 0.0291, requests: 12, conversations: 0, perConversationUsd: 0,
-  byModel: [], byFeature: [], canEditBudget: true, runs: [
+  byModel: [{ name: 'claude-haiku-5-5', costUsd: 0.0291, requests: 12 }],
+  byFeature: [{ name: 'classify-books', costUsd: 0.0186, requests: 9 }, { name: 'suggest-books', costUsd: 0.0105, requests: 3 }], canEditBudget: true, runs: [
     run('4', '2026-12-22T18:42:00', 'suggest-books', 1, 0.0061, 0, 0, 0, true),
     run('3', '2026-12-22T18:40:00', 'suggest-books', 1, 0.0021, 2140, 3790, 24300),
     run('2', '2026-12-22T18:31:00', 'suggest-books', 1, 0.0023, 2095, 4120, 26800),
@@ -168,6 +169,7 @@ export function sampleSetup(state: string) {
     outputs: () => runs,
     keepOutput: output => { runs = keepRun(runs, output) },
     usage: async () => usage,
+    setBudget: async limitUsd => ({ ...usage, limitUsd }),
     ...setup.services,
   }
   return { entries: setup.entries ?? entries, services, start: setup.start }

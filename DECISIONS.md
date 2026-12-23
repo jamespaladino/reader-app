@@ -59,6 +59,8 @@ reverts and anything that was rejected, since git records what changed but not w
 - 2026-12-23: Diagnostics and Usage became one list, Runs, at James's request: each run shows its cost and
   opens to show its output. Outputs are a record of the run, so later feedback doesn't re-rank them. Rules
   isn't about any one run, so it has its own tab.
+- 2026-12-23: Usage moved from Settings to the top of Runs, at James's request. Not a tab of its own, because Runs
+  already showed the month's spending. Like Runs, it's only on the dev server, so a published build has no Usage.
 - 2026-12-23: Over MCP the reader's AI picks the books and Holster ranks them, so it costs nothing and works
   hosted. James chose this over Holster running its own search. Not for me is left out until it's in Supabase.
 - 2026-12-23: Over MCP, Holster says how the answer is laid out: why this list, the books, then ways to refine.

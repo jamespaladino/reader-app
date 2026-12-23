@@ -75,7 +75,9 @@ never in a published build.
   its book count and three percentages. Selecting a row lists its books, and selecting a book
   shows its weights, benefits and rationale. One line says how many books were left out for
   having no Open Library match.
-- **runs:** the Runs tab. This month's spending against the budget, then a row per run, newest first,
+- **runs:** the Runs tab. Spending across all of Holster comes first, moved here from Settings: this month against the
+  budget, today, all time, the average per conversation, by model and by feature, and the monthly budget, which can be
+  changed on the computer running Holster. Then a row per run, newest first,
   up to 50: what it did, what was asked, when, its tokens, how long the AI took and its cost. A run is one press of a
   button, however many requests it takes. A run that stopped early shows the most it could have cost.
   Opening a run shows what it came back with, as it was then. For a search: the summary, the target's
@@ -205,7 +207,7 @@ it limits all five books to Fiction or Nonfiction. With neither chosen, both can
 ### AI requests
 
 Three jobs on the companion server, both within the monthly budget and listed by name under
-Usage in Settings. Classify and Suggest return JSON, which the server checks before using.
+Runs on the Admin page. Classify and Suggest return JSON, which the server checks before using.
 
 - **Classify:** up to 20 books at a time.
 - **Suggest with a prompt:** the same request and ranking, with the prompt in place of answers. The same

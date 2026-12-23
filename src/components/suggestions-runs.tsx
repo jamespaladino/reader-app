@@ -1,4 +1,4 @@
-// The Runs tab of the Admin page: what each run cost, and what it came back with. Settings has the totals and the budget.
+// The Runs tab of the Admin page: spending across Holster and its budget, then what each run cost and came back with.
 import { useEffect, useId, useState, type MouseEvent, type ReactNode } from 'react'
 import type { UsageRun, UsageSummary } from '@/ai/types'
 import { archetypes } from '@/insights/classification'
@@ -9,7 +9,7 @@ import { averageWeights, toHundred } from '@/suggestions/nutrition'
 import { questions } from '@/suggestions/questions'
 import { summaryLimits } from '@/suggestions/reader'
 import { setNames, whys, type Answers, type Classification, type ClassifyOutput, type RunOutput, type SearchOutput, type SuggestionsModel, type Weights } from '@/suggestions/types'
-import { money } from './ai-usage'
+import { AiSpending } from './ai-usage'
 import { ListCard } from './common'
 import { Mix } from './suggested-book'
 import { answersPercent, Facts } from './suggestions-rules'
@@ -159,7 +159,7 @@ function RunRow({ id, at, usage, output, placeOf }: { id: string; at: string; us
 
 // The costs load again whenever a request finishes, here or in another tab.
 export function SuggestionsRuns({ model }: { model: SuggestionsModel }) {
-  const { usage: load, requests, placeOf } = model
+  const { usage: load, setBudget, requests, placeOf } = model
   const outputs = model.outputs()
   const [usage, setUsage] = useState<UsageSummary>()
   const [failed, setFailed] = useState(false)
@@ -197,10 +197,12 @@ export function SuggestionsRuns({ model }: { model: SuggestionsModel }) {
 
   return <section aria-label="Runs" className="grid max-w-3xl grid-cols-1 gap-3">
     {error}
-    {usage && <p className="text-sm">{money(usage.monthUsd)} of {money(usage.limitUsd)} used this month across Holster</p>}
+    {usage && <div className="mb-5 grid gap-1">
+      <AiSpending usage={usage} setBudget={setBudget} saved={setUsage} />
+      <p className="text-sm text-muted-foreground">Everything Holster’s AI does. Estimates from Anthropic’s prices, not your invoice, so set a limit in the Anthropic Console too.</p>
+    </div>}
     {runs.length ? <Accordion type="multiple" className="border-y">
       {runs.map(run => <RunRow key={run.id} {...run} placeOf={placeOf} />)}
     </Accordion> : <p className="text-sm text-muted-foreground">No runs yet. Search for books to see one here.</p>}
-    {paid.length > 0 && <p className="text-sm text-muted-foreground">Estimates from Anthropic’s prices, not your invoice.</p>}
   </section>
 }

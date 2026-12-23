@@ -1,5 +1,5 @@
 // Where the page's data comes from: the companion server, Open Library, the shared classifications and this browser.
-import { companionStatus, companionUsage, postCompanion } from '../ai/client'
+import { companionStatus, companionUsage, postCompanion, setMonthlyBudget } from '../ai/client'
 import type { UsageSummary } from '../ai/types'
 import type { Metadata, Reading } from '../library'
 import { createClassificationStore } from './classification-store'
@@ -35,6 +35,7 @@ export type Services = {
   keepOutput(output: RunOutput): void
   // What requests have cost.
   usage(): Promise<UsageSummary>
+  setBudget(limitUsd: number): Promise<UsageSummary>
 }
 
 // About 25 KB each, and browsers allow around 5 MB.
@@ -147,5 +148,6 @@ export function createServices(account: string, userId: string | undefined, blan
       lastRuns = { stored, runs }
     },
     usage: companionUsage,
+    setBudget: setMonthlyBudget,
   }
 }

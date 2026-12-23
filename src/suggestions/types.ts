@@ -165,6 +165,7 @@ export type SuggestionsModel = {
   undo(set: SetId, workId: string): void
   // What requests have cost so far.
   usage(): Promise<UsageSummary>
+  setBudget(limitUsd: number): Promise<UsageSummary>
   // Resolves when it's done. Rejects when the book couldn't be added, with its status as it was.
   act(set: SetId, workId: string, action: Action, reading?: Pick<Reading, 'rating' | 'finished_at' | 'finished_year'>): Promise<void>
 }

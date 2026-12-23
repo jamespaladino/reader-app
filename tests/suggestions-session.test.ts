@@ -20,7 +20,7 @@ function setup(storage: { saved: Saved } = { saved: blankSaved }, over: Partial<
     load: () => storage.saved, save: saved => { storage.saved = saved }, onChange: () => () => {}, alone: (_, work) => work(),
     status: async () => ({ mock: false }), classifications: async () => ({}), classify: async () => ({}),
     match: async books => Object.fromEntries(books.map(book => [matchKey(book), null])),
-    suggest: vi.fn(async () => range(1, 15)), summarize: vi.fn(async () => 'Quiet books.'), addBook: async () => {}, usage: async () => { throw new Error('unused') },
+    suggest: vi.fn(async () => range(1, 15)), summarize: vi.fn(async () => 'Quiet books.'), addBook: async () => {}, usage: async () => { throw new Error('unused') }, setBudget: async () => { throw new Error('unused') },
     outputs: () => runs, keepOutput: output => { runs = keepRun(runs, output) }, ...over,
   }
   return { storage, services, session: createSession(services) }

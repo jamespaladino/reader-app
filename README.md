@@ -80,7 +80,7 @@ Ask questions about a book, or about a highlight in its Notebook, and keep the c
 
 - `ANTHROPIC_API_KEY`: a key from the [Anthropic Console](https://console.anthropic.com). It stays on the server and never reaches the browser.
 - `HOLSTER_ACCESS_TOKEN`: any long random string. Other devices, such as your phone, enter it once; this computer never needs it.
-- `HOLSTER_MONTHLY_BUDGET_USD`: the most the companion may spend in a calendar month (default 5). Once you change the budget in Settings, that value is used instead.
+- `HOLSTER_MONTHLY_BUDGET_USD`: the most the companion may spend in a calendar month (default 5). Once you change the budget on the Admin page, that value is used instead.
 - `HOLSTER_AI_PROVIDER=mock`: optional, for free canned answers while trying things out.
 
 Restart `npm run dev` (or `npm run build && npm run preview`) after changing them. The companion runs inside the Vite dev and preview servers at `/api/companion`; a static deployment has no companion.
@@ -91,7 +91,7 @@ Restart `npm run dev` (or `npm run build && npm run preview`) after changing the
 
 **Spending limit.** Before each request the server reserves its worst possible cost (every input character counted as a token, plus the full output allowance) and refuses the request if that would exceed the month's budget. When the answer finishes, the reservation is replaced by the cost from the token counts Anthropic reports. A stopped or failed request that had started is counted at its worst case. Every paid request is recorded in `.holster/ai-ledger.json`, which is not committed. These are Holster's estimates, not your Anthropic invoice; also set a spend limit in the Anthropic Console as a second safeguard.
 
-**Usage in Settings.** The **Usage** section in Settings shows this month's spending against the budget, today's, the all-time total, the average per conversation, and spending by model and by feature, all from the server's ledger. The monthly budget can be changed there only on the computer running Holster; an unlocked phone sees it but can't raise it.
+**Usage.** The **Runs** tab at `/admin`, which only appears on the dev server (`npm run dev`), shows this month's spending against the budget, today's, the all-time total, the average per conversation, and spending by model and by feature, all from the server's ledger. The monthly budget can be changed there only on the computer running Holster; an unlocked phone sees it but can't raise it.
 
 **What is sent.** Each question sends the book's title, authors, year and publisher description, the attached passages and notes, the reading angle (when set in Context), the titles of other books you've read (only when library context is on), and the most recent part of the conversation (up to 16 turns or about 16,000 characters). The whole conversation stays in the Notebook. Nothing is sent until you ask a question. Photos are read on your device and never sent.
 
@@ -163,7 +163,7 @@ Open `/recommendations` (it isn't linked from the app) to get five books to read
 
 **What is sent.** Classifying sends each book's title, authors, genres and the start of its description, up to 20 books at a time, only after you select **Classify**. Searching sends two requests, one for the books and one for the summary above them. Both send your prompt or what your answers ask for, the target mix, your favourite authors and genres, up to 60 books you've read with ratings, up to 30 from To Read, and titles you've liked, turned down, are reading or have already been shown. Every suggestion is matched on Open Library before it's shown.
 
-**What is kept.** Classifications are shared by all accounts, one per Open Library work. Answers, suggestions and feedback stay in the browser. Costs are listed under Usage in Settings.
+**What is kept.** Classifications are shared by all accounts, one per Open Library work. Answers, suggestions and feedback stay in the browser. Costs are listed under Runs at `/admin`.
 
 The code is in `src/suggestions/`, with the prompts and checks in `server/suggestions.ts`.
 
