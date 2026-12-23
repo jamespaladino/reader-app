@@ -75,10 +75,11 @@ export function useSuggestions(entries: Entry[], services: Services, start?: 'cl
     else session.show('reading')
   })
 
-  // Without the AI the questions can't be asked, so a set that's already there shows instead.
-  const id = unavailable && !(saved.showing && currentPool(saved, saved.showing))
-    ? (['answers', 'reading'] as const).find(id => currentPool(saved, id)) : saved.showing
-  const pool = id && currentPool(saved, id)
+  // Without the AI the questions can't be asked, so a set that's already there shows instead, even one from earlier answers.
+  const kinds = ['answers', 'reading'] as const
+  const id = !unavailable || (saved.showing && currentPool(saved, saved.showing)) ? saved.showing
+    : kinds.find(id => currentPool(saved, id)) ?? kinds.find(id => saved.pools[id])
+  const pool = id && (currentPool(saved, id) ?? (unavailable ? saved.pools[id] : undefined))
   const starting = !!id && (finding[id] === 'set' || (!!finding[id] && !pool))
   function view(id: SetId): SetView {
     const shown = starting || !pool ? Array<null>(setSize).fill(null)

@@ -7,8 +7,12 @@ import type { Action, Candidate, Classification, Feedback, Pool, Saved, SetId, W
 export const setSize = 5
 export const declineLimit = 3
 
-// `adding`: work IDs on their way to the library, which are no longer suggested.
-export type Taste = { entries: Entry[]; classify(entry: Entry): Classification | undefined; adding?: Set<string> }
+// `adding`: books on their way to the library, which are no longer suggested.
+export type Taste = { entries: Entry[]; classify(entry: Entry): Classification | undefined; adding?: Set<Candidate> }
+
+// Open Library can hold the same book under several work IDs.
+export const isAdding = (adding: Set<Candidate> | undefined, candidate: Candidate) =>
+  [...adding ?? []].some(item => item.workId === candidate.workId || duplicate(item.book, candidate.book))
 
 const distance = (a: Weights, b: Weights) => archetypes.reduce((sum, name) => sum + Math.abs(a[name] - b[name]), 0)
 const keys = (values: string[]) => values.map(normalize).filter(Boolean)
@@ -58,7 +62,7 @@ export function settle(saved: Saved, taste: Taste): Saved {
     const pool = pools[id]
     if (!pool) continue
     const other = new Set(pools[id === 'reading' ? 'answers' : 'reading']?.shown)
-    const usable = pool.candidates.filter(candidate => !taste.adding?.has(candidate.workId) && !excluded(candidate, saved, taste.entries))
+    const usable = pool.candidates.filter(candidate => !isAdding(taste.adding, candidate) && !excluded(candidate, saved, taste.entries))
     const kept = pool.shown.map(workId => usable.some(candidate => candidate.workId === workId) ? workId : null)
     const next = rank(
       usable.filter(({ workId }) => !kept.includes(workId) && !other.has(workId)),
@@ -110,7 +114,8 @@ export type Placed = { set: SetId; poolId: string; index: number; candidate: Can
 // Returns a book to its place, and its replacement to the pool.
 export function putBack(saved: Saved, { set, poolId, index, candidate }: Placed): Saved {
   const pool = saved.pools[set]
-  if (pool?.id !== poolId) return saved
+  // Another tab may have shown it again already.
+  if (pool?.id !== poolId || pool.shown.includes(candidate.workId)) return saved
   return { ...saved, pools: { ...saved.pools, [set]: { ...pool,
     shown: pool.shown.map((id, place) => place === index ? candidate.workId : id),
     candidates: pool.candidates.some(item => item.workId === candidate.workId) ? pool.candidates : [...pool.candidates, candidate],

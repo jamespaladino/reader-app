@@ -3,6 +3,12 @@
 One line per decision, newest first: the date, what was decided and why. Include
 reverts and anything that was rejected, since git records what changed but not why.
 
+- 2026-12-23: Left as they are for the experiment: closing the app while a book is being added
+  loses that add, and two open tabs can briefly disagree about it. Fixing either means saving
+  unfinished adds.
+- 2026-12-23: Reading nutrition moves to an Insights tab on this page, because it may go into
+  Holster's Insights later and doesn't help the experiment. James's rejection of the first
+  structure submission.
 - 2026-12-23: A suggested book is replaced at once and added to the library behind the
   scenes, because adding waits on three lookups. If it fails, the book comes back. James
   asked for this.

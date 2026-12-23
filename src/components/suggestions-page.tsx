@@ -1,5 +1,5 @@
 // The Suggestions page (see SPEC.md). It shows a SuggestionsModel and holds no logic of its own.
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -8,6 +8,7 @@ import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } f
 import { Progress } from '@/components/ui/progress'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Spinner } from '@/components/ui/spinner'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { archetypes } from '@/insights/classification'
 import { cn } from '@/lib/utils'
 import { questions } from '@/suggestions/questions'
@@ -24,6 +25,9 @@ const sectionHeading = {
   className: 'scroll-mt-4 rounded-sm text-2xl outline-none focus-visible:ring-1 focus-visible:ring-ring',
 }
 
+// Not a stop of its own when tabbing, but focus lands here when the Classify button goes.
+const panel = { tabIndex: -1, className: 'rounded-lg text-base focus-visible:ring-1 focus-visible:ring-ring' }
+
 const count = (n: number) => n + (n === 1 ? ' book' : ' books')
 
 // The three named percentages in equal columns, so they can be compared down the page.
@@ -35,7 +39,7 @@ function Mix({ weights, className }: { weights: Weights; className?: string }) {
   </span>
 }
 
-export function SuggestionsPage({ model }: { model: SuggestionsModel }) {
+export function SuggestionsPage({ model, tab = 'suggestions' }: { model: SuggestionsModel; tab?: 'suggestions' | 'insights' }) {
   // The book whose Read dialog is open, and the place it was opened from.
   const [asking, setAsking] = useState<{ set: SetId; index: number; candidate: Candidate }>()
   const askedAt = useRef<number>(undefined)
@@ -73,7 +77,7 @@ export function SuggestionsPage({ model }: { model: SuggestionsModel }) {
   const { set } = model
 
   return <Page title="Suggestions" description={about} className={greyscale}>
-    <div className="grid grid-cols-1 gap-10">
+    <div className="grid grid-cols-1 gap-6">
       {model.error && <Alert>
         <AlertDescription className="flex flex-wrap items-center justify-between gap-3 text-foreground">
           {model.error}
@@ -82,12 +86,29 @@ export function SuggestionsPage({ model }: { model: SuggestionsModel }) {
       </Alert>}
       {model.unavailable && <Alert role="note"><AlertDescription>{model.unavailable}</AlertDescription></Alert>}
 
-      <Nutrition model={model} />
-      {model.asking && <Questions model={model} swap={() => { swapped.current = true }} />}
-      {set && <SuggestionSet set={set}
-        changeAnswers={model.changeAnswers && (() => { swapped.current = true; model.changeAnswers?.() })}
-        press={(candidate, action) => void runAction(model.act, set.id, candidate, action)}
-        read={(index, candidate) => { askedAt.current = index; setAsking({ set: set.id, index, candidate }) }} />}
+      {/* Only what's on screen is mounted. Requests, answers, the set and the Read dialog live outside the tabs. */}
+      <Tabs defaultValue={tab} className="gap-6">
+        <TabsList>
+          <TabsTrigger value="suggestions">Suggestions</TabsTrigger>
+          <TabsTrigger value="insights">Insights</TabsTrigger>
+        </TabsList>
+        <TabsContent value="suggestions" {...panel} className={cn(panel.className, 'grid grid-cols-1 gap-10')}>
+          <Classify model={model} />
+          {model.asking && <Questions model={model} swap={() => { swapped.current = true }} />}
+          {set && <SuggestionSet set={set}
+            changeAnswers={model.changeAnswers && (() => { swapped.current = true; model.changeAnswers?.() })}
+            stuck={!!model.error || !!model.unavailable}
+            press={(candidate, action) => void runAction(model.act, set.id, candidate, action)}
+            read={(index, candidate) => { askedAt.current = index; setAsking({ set: set.id, index, candidate }) }} />}
+          {/* With nothing else to show, say why rather than leave the tab blank. */}
+          {!model.asking && !set && !model.classifying && !model.unclassified && (model.rows.length
+            ? <p className="text-sm text-muted-foreground">No saved suggestions yet.</p>
+            : <LeftOut books={model.unmatched} />)}
+        </TabsContent>
+        <TabsContent value="insights" {...panel}>
+          <Nutrition model={model} />
+        </TabsContent>
+      </Tabs>
     </div>
     {asking && <ReadDialog title={asking.candidate.book.title} close={() => setAsking(undefined)}
       save={reading => void runAction(model.act, asking.set, asking.candidate, 'read', reading)} />}
@@ -121,25 +142,47 @@ function Place({ index, content, children }: { index: number; content: string; c
   </div>
 }
 
+// Starts classifying the Read books that haven't been, and shows how far it has got.
+function Classify({ model }: { model: SuggestionsModel }) {
+  const { classifying, rows, unclassified, unavailable } = model
+  const start = (event: MouseEvent<HTMLElement>) => {
+    event.currentTarget.closest<HTMLElement>('[role="tabpanel"]')?.focus({ preventScroll: true })
+    model.classify()
+  }
+
+  if (classifying) return <div className="grid gap-2">
+    <p className="text-sm">Classifying your books: {classifying.done} of {classifying.total}</p>
+    <Progress aria-label="Classifying books" value={classifying.total ? classifying.done / classifying.total * 100 : 0} />
+  </div>
+  if (!unclassified) return null
+  if (unavailable) return <p className="text-sm text-muted-foreground">{count(unclassified)} not classified yet.</p>
+  // Once some are classified, the rest matter less than the questions and the set.
+  if (rows.length) return <div><Button variant="outline" onClick={start}>Classify {count(unclassified)}</Button></div>
+  return <div className="grid justify-items-start gap-3">
+    <p className="text-sm text-muted-foreground">Classify your books to get suggestions.</p>
+    <Button onClick={start}>Classify {count(unclassified)}</Button>
+  </div>
+}
+
+function LeftOut({ books }: { books: number }) {
+  return books > 0 && <p className="text-sm text-muted-foreground">{count(books)} left out: no match on Open Library.</p>
+}
+
 function Nutrition({ model }: { model: SuggestionsModel }) {
   const heading = useId()
   const [open, setOpen] = useState<string>()
   const row = model.rows.find(item => item.label === open)
-  const { classifying, rows, unclassified, unmatched, unavailable } = model
-  const canClassify = unclassified > 0 && !classifying && !unavailable
+  const { rows, unmatched } = model
+
+  if (!rows.length) return <div className="grid gap-3">
+    <p className="text-sm text-muted-foreground">No books classified yet.</p>
+    <LeftOut books={unmatched} />
+  </div>
 
   return <section aria-labelledby={heading} className="grid grid-cols-1 gap-3">
-    <div className="flex min-h-8 flex-wrap items-center justify-between gap-3">
-      <h2 id={heading} className="text-2xl">Reading nutrition</h2>
-      {canClassify && rows.length > 0 && <Button variant="outline" onClick={model.classify}>Classify {count(unclassified)}</Button>}
-    </div>
+    <h2 id={heading} className="text-2xl">Reading nutrition</h2>
 
-    {classifying && <div className="grid gap-2">
-      <p className="text-sm">Classifying your books: {classifying.done} of {classifying.total}</p>
-      <Progress aria-label="Classifying books" value={classifying.total ? classifying.done / classifying.total * 100 : 0} />
-    </div>}
-
-    {rows.length > 0 && <div className="@container">
+    <div className="@container">
       <ListCard>
         {rows.map(item => <Item asChild key={item.label} className="rounded-none border-0 px-4 py-3 text-left hover:bg-muted focus-visible:bg-muted">
           <button type="button" onClick={() => setOpen(item.label)}>
@@ -152,16 +195,9 @@ function Nutrition({ model }: { model: SuggestionsModel }) {
           </button>
         </Item>)}
       </ListCard>
-    </div>}
+    </div>
 
-    {!rows.length && !classifying && unclassified > 0 && (canClassify
-      ? <div className="grid justify-items-start gap-3">
-        <p className="text-sm text-muted-foreground">Classify your books to see what they nourish.</p>
-        <Button onClick={model.classify}>Classify {count(unclassified)}</Button>
-      </div>
-      : <p className="text-sm text-muted-foreground">{count(unclassified)} not classified yet.</p>)}
-    {rows.length > 0 && unavailable && unclassified > 0 && <p className="text-sm text-muted-foreground">{count(unclassified)} not classified yet.</p>}
-    {unmatched > 0 && <p className="text-sm text-muted-foreground">{count(unmatched)} left out: no match on Open Library.</p>}
+    <LeftOut books={unmatched} />
 
     {row && <RowBooks row={row} close={() => setOpen(undefined)} />}
   </section>
@@ -250,8 +286,8 @@ function Finding({ label, className }: { label: string; className?: string }) {
   </div>
 }
 
-function SuggestionSet({ set, changeAnswers, press, read }: {
-  set: SetView; changeAnswers?: () => void
+function SuggestionSet({ set, stuck, changeAnswers, press, read }: {
+  set: SetView; stuck: boolean; changeAnswers?: () => void
   press: (candidate: Candidate, action: ButtonAction) => void; read: (index: number, candidate: Candidate) => void
 }) {
   const heading = useId()
@@ -273,7 +309,8 @@ function SuggestionSet({ set, changeAnswers, press, read }: {
       {item ? <SuggestedBook candidate={item.candidate} onToRead={item.onToRead}
           press={action => press(item.candidate, action)} read={() => read(index, item.candidate)} />
         : starting ? index === 0 && <Finding label="Finding books…" className="border-t py-6" />
-        : set.finding && <Finding label="Finding another book…" className="border-t py-6" />}
+        : set.finding ? <Finding label="Finding another book…" className="border-t py-6" />
+        : stuck && <p className="border-t py-6 text-sm text-muted-foreground">No replacement yet.</p>}
     </Place>)}
     {set.results && <p className="border-t pt-3 text-sm text-muted-foreground">{set.results}</p>}
   </section>

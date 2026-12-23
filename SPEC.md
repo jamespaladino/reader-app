@@ -1,7 +1,8 @@
 # Holster Suggestions: spec
 
 Approved on 2026-12-22. Changed on 2026-12-23 after James's structure review: one set at a
-time, shown once the questions are submitted or skipped, and two buttons on each book.
+time, shown once the questions are submitted or skipped, and two buttons on each book. Reading
+nutrition then moved to an Insights tab.
 
 ## Goal
 
@@ -35,22 +36,26 @@ what it develops in a reader, and have no benefits.
 
 | Screen | Purpose | States |
 | --- | --- | --- |
-| Suggestions | See what your reading nourishes and find what to read next | empty, unclassified, classifying, nutrition, suggesting, suggestions, answered, replacing, error, unavailable |
+| Suggestions | See what your reading nourishes and find what to read next | empty, unclassified, classifying, nutrition, insights, suggesting, suggestions, answered, replacing, error, unavailable |
 
 One sentence under the title says what the Artist, Warrior and Philosopher are. Then come
-**Reading nutrition** and, below it, either **Questions** or the suggestions.
+two tabs: **Suggestions**, which opens first, holds the **Questions** and then the
+suggestions, and **Insights** holds **Reading nutrition**, which may move to Holster's own
+Insights later. Errors show above the tabs.
 
 - **empty:** no books marked Read. Says to mark some, with a link to the Library.
 - **unclassified:** some Read books have no classification. **Classify 12 books** starts
   it. Nothing is sent until then. This stays only until books are classified on import,
-  which is separate work. Once some are classified, the button sits beside the
-  percentages and counts only the rest.
+  which is separate work. It's in the Suggestions tab. Once some are classified, it stays
+  above the questions or the set and counts only the rest. Until then, Insights says no
+  books are classified yet.
 - **classifying:** progress, as books done out of the total.
-- **nutrition:** a Lifetime row, then a row per year, newest first. Each has its book count
-  and three percentages. Selecting a row lists its books, and selecting a book shows its
-  weights, benefits and rationale. One line says how many books were left out for having
-  no Open Library match. Below are the
-  four **Questions**, with **Submit**, available once one is answered, and **Skip**.
+- **nutrition:** books are classified and nothing has been suggested. The four **Questions**,
+  with **Submit**, available once one is answered, and **Skip**.
+- **insights:** the Insights tab. A Lifetime row, then a row per year, newest first. Each has
+  its book count and three percentages. Selecting a row lists its books, and selecting a book
+  shows its weights, benefits and rationale. One line says how many books were left out for
+  having no Open Library match.
 - **suggesting:** says it's finding books. The rest of the page stays usable.
 - **suggestions:** after Skip. One set, **From your reading**, in place of the questions,
   with its target, what the five add up to, and five books. **Change answers** goes back to
@@ -60,7 +65,7 @@ One sentence under the title says what the Artist, Warrior and Philosopher are. 
 - **replacing:** one book's place says it's finding another. The other four stay put.
 - **error:** what went wrong, and **Try again**. Everything already loaded stays.
 - **unavailable:** no AI server, or this device needs the access code. Says what to do.
-  Saved percentages and suggestions still show.
+  Saved percentages and suggestions still show, even a set from earlier answers.
 
 ### A suggested book
 
@@ -174,6 +179,7 @@ AI answers. The sample library has 9 Read books: 3 in 2026, 2 in 2025, 1 in 2024
 Opening it
 - The page opens at `/suggestions` and isn't in the sidebar.
 - It says what the Artist, Warrior and Philosopher are.
+- It opens on Suggestions, with reading nutrition in the Insights tab.
 - With no Read books, it says to mark some and links to the Library.
 
 Reading nutrition

@@ -136,6 +136,68 @@ describe('a session', () => {
     expect(suggest).toHaveBeenCalledTimes(3)
   })
 
+  it('tries again for new answers when topping up the old set fails', async () => {
+    const waiting: { resolve(found: Candidate[]): void; reject(error: Error): void }[] = []
+    const { session, storage } = setup(undefined, { suggest: () => new Promise((resolve, reject) => { waiting.push({ resolve, reject }) }) })
+    answer(session, 'Courage and confidence')
+    session.show('answers')
+    waiting.shift()!.resolve(range(1, 4))
+    await settled(session)
+    void session.find('answers', 'more')
+    answer(session, 'Clarity and understanding')
+    session.show('answers')
+    waiting.shift()!.reject(new Error('down'))
+    await settled(session)
+    session.retry()
+    await vi.waitFor(() => expect(waiting).toHaveLength(1))
+    waiting.shift()!.resolve(range(20, 15))
+    await settled(session)
+    expect(storage.saved.pools.answers!.answers).toEqual({ develop: 'Clarity and understanding' })
+  })
+
+  it('can still add a book whose place was taken back by one that failed', async () => {
+    const fail: (() => void)[] = []
+    const addBook = vi.fn<Services['addBook']>(async () => {}).mockImplementationOnce(() => new Promise((_, reject) => { fail.push(() => reject(new Error('offline'))) }))
+    const { session, storage } = setup(undefined, { addBook })
+    await session.find('reading', 'set')
+    const first = storage.saved.pools.reading!.shown[0]!
+    const adding = session.act('reading', first, 'want')
+    const second = storage.saved.pools.reading!.shown[0]!
+    fail[0]()
+    await expect(adding).rejects.toThrow('offline')
+    expect(storage.saved.pools.reading!.shown[0]).toBe(first)
+    await session.act('reading', second, 'read', { rating: 4, finished_at: null, finished_year: null })
+    expect(storage.saved.feedback).toMatchObject([{ workId: second, rating: 4 }])
+    expect(storage.saved.pools.reading!.shown[0]).toBe(first)
+    await expect(session.act('reading', second, 'want')).rejects.toThrow('already been replaced')
+  })
+
+  it('doesn’t replace a book being added with the same book under another work ID', async () => {
+    const { session, storage } = setup(undefined, { addBook: () => new Promise(() => {}) })
+    await session.find('reading', 'set')
+    const id = storage.saved.pools.reading!.shown[0]!
+    const { book } = storage.saved.pools.reading!.candidates.find(item => item.workId === id)!
+    const twin = { ...candidate(99), book: { ...book, external_id: 'OL99W' } }
+    session.update(current => ({ ...current, pools: { reading: { ...current.pools.reading!,
+      candidates: [twin, ...current.pools.reading!.candidates.filter(item => current.pools.reading!.shown.includes(item.workId))] } } }))
+    void session.act('reading', id, 'want')
+    expect(storage.saved.pools.reading!.shown).toContain(null)
+    expect(storage.saved.pools.reading!.shown).not.toContain('OL99W')
+  })
+
+  it('doesn’t show a book twice when its add fails after another tab showed it again', async () => {
+    let fail = () => {}
+    const one = setup(undefined, { addBook: () => new Promise((_, reject) => { fail = () => reject(new Error('offline')) }) })
+    await one.session.find('reading', 'set')
+    const id = one.storage.saved.pools.reading!.shown[0]!
+    const adding = one.session.act('reading', id, 'want')
+    const { saved } = one.storage
+    one.storage.saved = { ...saved, pools: { reading: { ...saved.pools.reading!, shown: saved.pools.reading!.shown.map((item, place) => place === 3 ? id : item) } } }
+    fail()
+    await expect(adding).rejects.toThrow('offline')
+    expect(one.storage.saved.pools.reading!.shown.filter(item => item === id)).toHaveLength(1)
+  })
+
   it('undoes Not interested after the page has been left and opened again', async () => {
     const { session, storage } = setup()
     await session.find('reading', 'set')

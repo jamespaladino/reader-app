@@ -3,7 +3,7 @@
 import { blankReading, changeStatus, localToday, type Entry } from '../library'
 import { batchSize } from '../open-library'
 import { answersTarget, readingTarget } from './nutrition'
-import { clearPlace, currentPool, needsMore, newPool, putBack, recordFeedback, refill, settle, undoDecline } from './pool'
+import { clearPlace, currentPool, excluded, isAdding, needsMore, newPool, putBack, recordFeedback, refill, settle, undoDecline } from './pool'
 import { readerSummary } from './reader'
 import { classifyBatch } from './requests'
 import { linkedWorkId, matchKey, type Services } from './services'
@@ -26,7 +26,7 @@ export function createSession(services: Services) {
   let state: SessionState = { saved: services.load(), classifications: {}, finding: {} }
   let entries: Entry[] = []
   // Books being added to the library. Kept in memory only: if the app closes first, the book can be suggested again.
-  const adding = new Set<string>()
+  const adding = new Set<Candidate>()
   const listeners = new Set<() => void>()
   const set = (change: Partial<SessionState>) => { state = { ...state, ...change }; listeners.forEach(listener => listener()) }
 
@@ -108,8 +108,11 @@ export function createSession(services: Services) {
         if (needsMore(state.saved.pools[id])) throw new Error("Couldn't find enough new books. Try again.")
       })
     } catch (error) {
-      // A set that's short asks for more by itself once the error clears.
-      set({ failure: { message: message(error), retry: kind === 'more' || needsMore(currentPool(state.saved, id)) ? undefined : () => void find(id, kind) } })
+      // A set that's short asks for more by itself once the error clears. If different answers were submitted while
+      // this was topping up the old set, trying again finds one for them.
+      const pool = currentPool(state.saved, id)
+      const wanted = kind === 'set' || (!pool && state.saved.showing === id)
+      set({ failure: { message: message(error), retry: wanted && !needsMore(pool) ? () => void find(id, 'set') : undefined } })
     } finally {
       set({ finding: { ...state.finding, [id]: undefined } })
     }
@@ -130,23 +133,24 @@ export function createSession(services: Services) {
     const pool = state.saved.pools[id]
     const candidate = pool?.candidates.find(item => item.workId === workId)
     const index = pool?.shown.indexOf(workId) ?? -1
-    if (!pool || !candidate || index < 0) throw new Error('This suggestion has already been replaced.')
+    // A book that has left its place can still be added, such as when an earlier one came back while its dialog was open.
+    if (!pool || !candidate || isAdding(adding, candidate) || excluded(candidate, state.saved, entries)) throw new Error('This suggestion has already been replaced.')
     const placed = { set: id, poolId: pool.id, index, candidate }
     if (action === 'no') {
       update(current => recordFeedback(clearPlace(current, id, workId, true), id, candidate, 'no'))
       return () => update(current => undoDecline(current, placed))
     }
-    adding.add(workId)
+    adding.add(candidate)
     update(current => clearPlace(current, id, workId))
     try {
       await services.addBook(candidate.book, action === 'read' ? { ...blankReading, ...extra, status: 'finished' }
         : changeStatus(blankReading, action))
     } catch (error) {
-      adding.delete(workId)
+      adding.delete(candidate)
       update(current => putBack(current, placed))
       throw error
     }
-    adding.delete(workId)
+    adding.delete(candidate)
     update(current => recordFeedback(current, id, candidate, action, extra?.rating))
   }
 
