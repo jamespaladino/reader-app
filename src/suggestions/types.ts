@@ -7,10 +7,15 @@ import type { SuggestRequest } from './requests.ts'
 export type { Weights }
 export type Classification = { weights: Weights; benefits: string[]; rationale: string; model: string }
 
-// The two kinds of set, shown one at a time: from reading alone, and from reading and the answers to the questions.
-export type SetId = 'reading' | 'answers'
+// The kinds of set, shown one at a time: from reading alone, from reading and the answers to the questions, and from
+// reading and the reader's own prompt.
+export type SetId = 'reading' | 'answers' | 'prompt'
+// The two ways to ask, being compared. Each keeps its own set. Books can be in both, so neither way is held back by the
+// other having found one first.
+export type Way = 'questions' | 'prompt'
+export const wayOf = (id: SetId): Way => id === 'prompt' ? 'prompt' : 'questions'
 // Names for screen readers; neither shows on the page.
-export const setNames: Record<SetId, string> = { reading: 'From your reading', answers: 'With your answers' }
+export const setNames: Record<SetId, string> = { reading: 'From your reading', answers: 'With your answers', prompt: 'From your prompt' }
 
 // `genres` are the AI's, used only for ranking. A book added to the library gets Open Library's.
 export type Candidate = { workId: string; book: Metadata; genres: string[]; classification: Classification; reason: string }
@@ -26,7 +31,7 @@ export type Feedback = {
 export const whys = { author: 'Not this author', subject: 'Not this subject', later: 'Not right now', known: 'Already know it' }
 export type Why = keyof typeof whys
 
-export type Answers = Partial<Record<QuestionId, string>>
+export type Answers = Partial<Record<QuestionId, string[]>>
 export type QuestionId = 'develop' | 'lacking' | 'energy' | 'experience' | 'type'
 
 // How the latest request for a set was made, for the Diagnostics tab.
@@ -52,10 +57,12 @@ export type Pool = {
   // The places on the page, in order: five, and five more for each search from the end of the list. Null while a book is being found for it.
   shown: (string | null)[]
   candidates: Candidate[]
-  // Not for me in a row. After three, Search for books asks for new candidates.
+  // Not for me in a row. After three, Show more asks for new candidates.
   declines: number
   // The answers this set was made from.
   answers?: Answers
+  // Or the prompt it was made from.
+  prompt?: string
   // The last request failed or found too few, so only a button asks again, not reopening the page.
   short?: boolean
   // Missing on sets saved before Diagnostics.
@@ -70,6 +77,11 @@ export type Saved = {
   pools: Partial<Record<SetId, Pool>>
   // The set on the page. Missing while the questions are being asked.
   showing?: SetId
+  // Which way of asking is on the page: the questions unless set. `aside` is what the other way was showing.
+  way?: Way
+  aside?: SetId
+  // As typed.
+  prompt?: string
   feedback: Feedback[]
 }
 export const blankSaved: Saved = { version: 1, answers: {}, matches: {}, pools: {}, feedback: [] }
@@ -103,15 +115,21 @@ export type SuggestionsModel = {
   unclassified: number
   unmatched: number
   classifying?: { done: number; total: number }
-  // The questions show until Search for books is pressed, in place of the set.
+  // The questions or the prompt show until Search for books is pressed, in place of the set.
   asking: boolean
   answers: Answers
-  // An empty answer clears it.
-  answer(question: QuestionId, answer: string): void
-  // Shows five with the answers, or from reading alone when nothing is answered. Asks the AI only when there's no such
+  // The options now chosen for a question, if any.
+  answer(question: QuestionId, chosen: string[]): void
+  // Asking with the questions or with a prompt. Changing it shows that way's own set, or its form when it has none.
+  way: Way
+  choose(way: Way): void
+  prompt: string
+  write(prompt: string): void
+  // Shows five with the answers, or from reading alone when nothing is answered. With a prompt, five that fit it, and
+  // nothing happens while it's blank. Asks the AI only when there's no such
   // set already.
   search(): void
-  // Back to the questions. A request already on its way carries on. Missing when AI requests can't be made.
+  // Back to the questions or the prompt. A request already on its way carries on. Missing when AI requests can't be made.
   back?(): void
   set?: SetView
   error?: string

@@ -3,7 +3,7 @@ import { useId, type ReactNode } from 'react'
 import { archetypes } from '@/insights/classification'
 import { answersPart, averageWeights, recentMinimum, recentYears, targetMinimum, toHundred } from '@/suggestions/nutrition'
 import { declineLimit, laterDays, likedRating, setSize, tastePoints } from '@/suggestions/pool'
-import { classifySystem, suggestSystem } from '@/suggestions/prompts'
+import { classifySystem, promptRule, suggestSystem } from '@/suggestions/prompts'
 import { questions, surprise } from '@/suggestions/questions'
 import { lovedMinimum, summaryLimits } from '@/suggestions/reader'
 import { candidateCount } from '@/suggestions/requests'
@@ -50,7 +50,8 @@ const rules = (): { title: string; content: ReactNode }[] => [
   { title: 'Target', content: <Facts facts={[
     ['Recent reading', `The average of classified books finished in the last ${recentYears} calendar years, counting this one, or of all classified Read books when that’s fewer than ${recentMinimum}. Every book counts equally.`],
     ['Reading target', `For each archetype, 66.7 minus its share of recent reading, and at least ${targetMinimum}. Then scaled to total 100 and rounded to 5s. With no classified books, an equal split.`],
-    ['Answers', 'The average of the weights of the answers chosen. Answers without weights are skipped.'],
+    ['Answers', 'Each question’s chosen answers are averaged, then the questions, so every question counts the same. Answers without weights are skipped.'],
+    ['Prompt', 'Takes the place of the answers, so the final target is the reading target.'],
     ['Final target', `${100 - answersPercent}% reading target, ${answersPercent}% answers, rounded to 5s. With no weighted answers, the reading target.`],
   ]} /> },
   { title: 'Answers', content: <div className="grid gap-5">
@@ -61,14 +62,14 @@ const rules = (): { title: string; content: ReactNode }[] => [
         ? `${archetypes.map(name => weights[name]).join(' / ')} · ${benefits.join(', ')}`
         : label === surprise ? 'No weights. Prefers new authors and genres' : 'No weights'])} />
     </div>)}
-    <p>Fiction or Nonfiction limits every book to that type and doesn’t change the target.</p>
+    <p>Fiction or Nonfiction limits every book to that type and doesn’t change the target. Choosing both is the same as neither.</p>
   </div> },
   { title: 'Sent to the AI', content: <Facts facts={[
     ['Read', `Up to ${summaryLimits.read} titles with ratings, highest rated first, then most recent.`],
     ['To Read', `Up to ${summaryLimits.toRead} titles. The AI may suggest them.`],
     ['Favourites', `The ${summaryLimits.favourites} most common authors and genres among books rated ${likedRating} or 5, or among all Read books when fewer than ${lovedMinimum} are.`],
     ['Feedback', `The latest ${summaryLimits.feedback} suggestions added to To Read or Reading, and the latest ${summaryLimits.feedback} turned down, except Not right now and Already know it.`],
-    ['Not to suggest', `Up to ${summaryLimits.avoid} titles: books being read, suggestions showing now, and suggestions already added or turned down.`],
+    ['Not to suggest', `Up to ${summaryLimits.avoid} titles: books being read, suggestions showing now, and suggestions already added or turned down. The prompt and the questions each count only their own showing suggestions, so both can find the same books.`],
   ]} /> },
   { title: 'Ranking', content: <Facts facts={[
     ['First', 'Closest to the target. 5 and 10 points away count the same, as do 15 and 20.'],
@@ -79,12 +80,16 @@ const rules = (): { title: string; content: ReactNode }[] => [
     [surprise, `Instead of points for liked books, +${tastePoints.newAuthor} for a new author and +${tastePoints.newGenre} when every genre is new.`],
   ]} /> },
   { title: 'Finding books', content: <Facts facts={[
-    ['Each request', `${candidateCount} candidates, ${setSize} shown. The rest wait for Search for books at the end of the list.`],
+    ['Each request', `${candidateCount} candidates, ${setSize} shown. The rest wait for Show more.`],
     ['Dropped', 'Books not found on Open Library, of the wrong type, already Read or Reading, or turned down. Also any whose weights don’t total about 100, or with fewer than 3 benefits.'],
     ['Not right now', `Can come back after ${laterDays} days.`],
-    ['Asks again', `Only when Search for books is pressed: when candidates run out, when the answers have changed, or after ${declineLimit} Not for me in a row, which drops the unused candidates. Not right now and Already know it don’t count.`],
+    ['Asks again', `Only when Search for books or Show more is pressed: when candidates run out, when the answers or the prompt have changed, or after ${declineLimit} Not for me in a row, which drops the unused candidates. Not right now and Already know it don’t count.`],
   ]} /> },
-  { title: 'AI instructions: suggesting', content: <p className="whitespace-pre-wrap">{suggestSystem}</p> },
+  { title: 'AI instructions: suggesting', content: <div className="grid gap-3">
+    <p className="whitespace-pre-wrap">{suggestSystem}</p>
+    <h3 className="text-sm font-medium">Added with a prompt</h3>
+    <p className="whitespace-pre-wrap">{promptRule}</p>
+  </div> },
   { title: 'AI instructions: classifying', content: <p className="whitespace-pre-wrap">{classifySystem}</p> },
 ]
 
@@ -133,9 +138,10 @@ export function SuggestionsDiagnostics({ diagnose }: { diagnose: () => Diagnosis
     </Part>
 
     <Part title="Sent to the AI" note={made && (made.kept ? `Latest request, for more candidates · ${when.format(new Date(made.at))}. ` : '')
-      + 'With the final target. Answers are turned into these, not sent as they are.'}>
+      + 'With the final target.' + (sent?.prompt ? '' : ' Answers are turned into these, not sent as they are.')}>
       {sent ? <Facts facts={[
         ...made?.took ? [['Took', `${duration(made.took.ms)}: AI ${duration(made.took.aiMs)}, finding and saving the books ${duration(made.took.ms - made.took.aiMs)}`] as [string, string]] : [],
+        ...sent.prompt ? [['Prompt', <span className="whitespace-pre-wrap">{sent.prompt}</span>] as [string, ReactNode]] : [],
         ['Benefits wanted', list(sent.benefits)],
         ['Favourite authors', list(sent.authors)],
         ['Favourite genres', list(sent.genres)],

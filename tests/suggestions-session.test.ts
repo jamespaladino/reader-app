@@ -57,18 +57,97 @@ describe('a session', () => {
     expect(services.suggest).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps a set for the questions and one for the prompt, and asks again only when the prompt changes', async () => {
+    const { session, services, storage } = setup()
+    const settled = () => vi.waitFor(() => expect(Object.values(session.get().finding).some(Boolean)).toBe(false))
+    const write = (prompt: string) => session.update(current => ({ ...current, prompt }))
+    session.search(); await settled()
+    session.choose('prompt')
+    expect(storage.saved.showing).toBeUndefined()
+    session.search()
+    expect(services.suggest).toHaveBeenCalledTimes(1)
+    write('Something funny '); session.search(); await settled()
+    expect(vi.mocked(services.suggest).mock.lastCall![0]).toMatchObject({ prompt: 'Something funny', avoid: [] })
+    session.choose('questions')
+    expect(storage.saved.showing).toBe('reading')
+    session.choose('prompt')
+    expect(storage.saved.showing).toBe('prompt')
+    session.back(); write('Something funny'); session.search(); await settled()
+    expect(services.suggest).toHaveBeenCalledTimes(2)
+    session.back(); write('Something sad'); session.search(); await settled()
+    expect(services.suggest).toHaveBeenCalledTimes(3)
+    expect(storage.saved.pools.prompt!.prompt).toBe('Something sad')
+  })
+
+  describe('with requests answered by hand', () => {
+    const write = (session: ReturnType<typeof setup>['session'], prompt: string) => session.update(current => ({ ...current, prompt }))
+    const search = (session: ReturnType<typeof setup>['session'], prompt: string) => { session.choose('prompt'); write(session, prompt); session.search() }
+    function byHand() {
+      const requests: { prompt?: string; answer(books: Candidate[]): void; fail(): void }[] = []
+      const suggest = vi.fn<Services['suggest']>(({ prompt }) => new Promise((resolve, reject) => { requests.push({ prompt, answer: resolve, fail: () => reject(new Error('No.')) }) }))
+      return { ...setup(undefined, { suggest }), requests }
+    }
+    const idle = (session: ReturnType<typeof setup>['session'], id: 'prompt' | 'reading') => vi.waitFor(() => expect(session.get().finding[id]).toBeUndefined())
+
+    it('never sends a prompt that is only being typed', async () => {
+      const { session, requests } = byHand()
+      search(session, 'Funny')
+      write(session, 'Funny b')
+      requests[0].answer(range(1, 15)); await idle(session, 'prompt')
+      expect(requests).toHaveLength(1)
+      // Typing the first one again doesn't bring its books up mid-word.
+      write(session, 'Funny')
+      expect(session.get().saved.showing).toBeUndefined()
+    })
+
+    it('sends a prompt searched for during another request, even when the other way failed meanwhile', async () => {
+      const { session, requests } = byHand()
+      session.search()
+      search(session, 'A')
+      session.back(); search(session, 'B')
+      requests[0].fail(); await idle(session, 'reading')
+      requests[1].answer(range(1, 15))
+      await vi.waitFor(() => expect(requests.map(request => request.prompt)).toEqual([undefined, 'A', 'B']))
+      expect(session.get().failure?.from).toBe('reading')
+    })
+
+    it('Try again after Back brings the short set back and asks for the rest', async () => {
+      const { session, requests } = byHand()
+      search(session, 'Funny')
+      session.back()
+      requests[0].answer(range(1, 3)); await idle(session, 'prompt')
+      session.choose('questions')
+      session.retry()
+      expect(session.get().saved.showing).toBe('prompt')
+      expect(requests).toHaveLength(2)
+    })
+  })
+
+  it('tries the way of asking that failed again, after the other was chosen', async () => {
+    const suggest = vi.fn(async () => range(1, 15)).mockRejectedValueOnce(new Error('No.'))
+    const { session, storage } = setup(undefined, { suggest })
+    session.choose('prompt')
+    session.update(current => ({ ...current, prompt: 'Funny' }))
+    session.search()
+    session.choose('questions')
+    await vi.waitFor(() => expect(session.get().failure).toBeDefined())
+    session.retry()
+    await vi.waitFor(() => expect(storage.saved.pools.prompt).toBeDefined())
+    expect(storage.saved).toMatchObject({ way: 'prompt', showing: 'prompt' })
+  })
+
   it('shows a set it already has without asking again, and asks when the answers change', async () => {
     const { session, services, storage } = setup()
     const settled = () => vi.waitFor(() => expect(Object.values(session.get().finding).some(Boolean)).toBe(false))
-    const answer = (develop: string) => session.update(current => ({ ...current, answers: { develop } }))
+    const answer = (develop: string) => session.update(current => ({ ...current, answers: { develop: [develop] } }))
     session.show('reading'); await settled()
     session.show('reading'); await settled()
     expect(services.suggest).toHaveBeenCalledTimes(1)
-    answer('Courage and confidence')
+    answer('Courage')
     session.show('answers'); await settled()
     session.show('reading'); session.show('answers'); await settled()
     expect(services.suggest).toHaveBeenCalledTimes(2)
-    answer('Clarity and understanding')
+    answer('Clarity')
     session.show('answers'); await settled()
     expect(services.suggest).toHaveBeenCalledTimes(3)
     expect(storage.saved.showing).toBe('answers')
@@ -136,25 +215,25 @@ describe('a session', () => {
     expect(storage.saved.pools.reading!.shown).not.toContain(null)
   })
 
-  const answer = (session: ReturnType<typeof setup>['session'], develop: string) => session.update(current => ({ ...current, answers: { develop } }))
+  const answer = (session: ReturnType<typeof setup>['session'], develop: string) => session.update(current => ({ ...current, answers: { develop: [develop] } }))
   const settled = (session: ReturnType<typeof setup>['session']) => vi.waitFor(() => expect(Object.values(session.get().finding).some(Boolean)).toBe(false))
 
   it('finds a set for new answers submitted while the old one was being topped up', async () => {
     const waiting: ((found: Candidate[]) => void)[] = []
     const { session, storage } = setup(undefined, { suggest: () => new Promise(resolve => { waiting.push(resolve) }) })
-    answer(session, 'Courage and confidence')
+    answer(session, 'Courage')
     session.show('answers')
     waiting.shift()!(range(1, 4))
     await settled(session)
     session.retry()
     void session.find('answers', 'more')
-    answer(session, 'Clarity and understanding')
+    answer(session, 'Clarity')
     session.show('answers')
     waiting.shift()!(range(20, 10))
     await vi.waitFor(() => expect(waiting).toHaveLength(1))
     waiting.shift()!(range(40, 15))
     await settled(session)
-    expect(storage.saved.pools.answers!.answers).toEqual({ develop: 'Clarity and understanding' })
+    expect(storage.saved.pools.answers!.answers).toEqual({ develop: ['Clarity'] })
   })
 
   it('never passes off a set made from other answers, and drops an old error when another set is shown', async () => {
@@ -162,10 +241,10 @@ describe('a session', () => {
     const suggest = vi.fn(async () => { if (down) throw new Error('down'); return range(1, 15) })
     const { session } = setup(undefined, { suggest })
     session.show('reading'); await settled(session)
-    answer(session, 'Courage and confidence')
+    answer(session, 'Courage')
     session.show('answers'); await settled(session)
     down = true
-    answer(session, 'Clarity and understanding')
+    answer(session, 'Clarity')
     session.show('answers'); await settled(session)
     expect(currentPool(session.get().saved, 'answers')).toBeUndefined()
     expect(session.get().failure?.retry).toBeDefined()
@@ -177,12 +256,12 @@ describe('a session', () => {
   it('tries again for new answers when topping up the old set fails', async () => {
     const waiting: { resolve(found: Candidate[]): void; reject(error: Error): void }[] = []
     const { session, storage } = setup(undefined, { suggest: () => new Promise((resolve, reject) => { waiting.push({ resolve, reject }) }) })
-    answer(session, 'Courage and confidence')
+    answer(session, 'Courage')
     session.show('answers')
     waiting.shift()!.resolve(range(1, 4))
     await settled(session)
     void session.find('answers', 'more')
-    answer(session, 'Clarity and understanding')
+    answer(session, 'Clarity')
     session.show('answers')
     waiting.shift()!.reject(new Error('down'))
     await settled(session)
@@ -190,7 +269,7 @@ describe('a session', () => {
     await vi.waitFor(() => expect(waiting).toHaveLength(1))
     waiting.shift()!.resolve(range(20, 15))
     await settled(session)
-    expect(storage.saved.pools.answers!.answers).toEqual({ develop: 'Clarity and understanding' })
+    expect(storage.saved.pools.answers!.answers).toEqual({ develop: ['Clarity'] })
   })
 
   it('tries again with the answers as they are now', async () => {
@@ -198,7 +277,7 @@ describe('a session', () => {
     const suggest = vi.fn<Services['suggest']>(async () => { if (down) throw new Error('down'); return range(1, 15) })
     const { session, storage } = setup(undefined, { suggest })
     session.search(); await settled(session)
-    session.update(current => ({ ...current, answers: { type: 'Fiction' } }))
+    session.update(current => ({ ...current, answers: { type: ['Fiction'] } }))
     down = false
     session.retry(); await settled(session)
     expect(suggest.mock.lastCall![0].type).toBe('fiction')

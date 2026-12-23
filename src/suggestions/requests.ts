@@ -3,6 +3,7 @@ import type { Weights } from '../insights/classification.ts'
 
 export const classifyBatch = 20
 export const candidateCount = 15
+export const promptLimit = 500
 
 export type ClassifyRequest = {
   books: { id: string; title: string; authors: string[]; description?: string; genres: string[] }[]
@@ -13,6 +14,8 @@ export type ClassifyResponse = { model: string; books: (Classified & { id: strin
 type Title = { title: string; author?: string; rating?: number }
 export type SuggestRequest = {
   target: Weights
+  // What the reader asked for in their own words, in place of the questions.
+  prompt?: string
   benefits: string[]
   // Prefer authors and genres that are new to the reader.
   novelty: boolean

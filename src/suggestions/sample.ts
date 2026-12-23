@@ -86,9 +86,12 @@ const base: Saved = { ...blankSaved, matches }
 const read = entries.flatMap(entry => { const found = classified[entry.book.external_id ?? '']; return found ? [{ entry, classification: found }] : [] })
 const target = readingTarget(read, 2026)
 const one: Saved = { ...base, showing: 'reading', pools: { reading: newPool(target, readingIdeas) } }
-const answers = { develop: 'Courage and confidence', experience: 'To be challenged into action' }
+const answers = { develop: ['Courage'], experience: ['Action'] }
 const answered: Saved = { ...base, showing: 'answers', answers, pools: { ...one.pools, answers: { ...newPool(answersTarget(target, answers), answersIdeas, answers),
   made: { ...recentShare(read, 2026), took: { ms: 31400, aiMs: 24300 }, at: new Date().toISOString(), reading: target, wanted: answersMix(answers), sent: readerSummary(entries, base, answersTarget(target, answers), answers) } } } }
+const prompt = 'Something funny about getting older, not too heavy'
+const prompted: Saved = { ...answered, way: 'prompt', aside: 'answers', showing: 'prompt', prompt, pools: { ...answered.pools, prompt: { ...newPool(target, [...moreIdeas, ...readingIdeas], undefined, prompt),
+  made: { ...recentShare(read, 2026), took: { ms: 29800, aiMs: 23100 }, at: new Date().toISOString(), reading: target, sent: readerSummary(entries, base, target, undefined, prompt) } } } }
 const short: Saved = { ...base, showing: 'reading', pools: { reading: newPool(target, readingIdeas.slice(0, 4)) } }
 
 const run = (id: string, at: string, feature: string, requests: number, costUsd: number, inputTokens: number, outputTokens: number, durationMs: number, stopped = false) =>
@@ -111,6 +114,8 @@ const setups: Record<string, Setup> = {
   suggesting: { services: { suggest: never }, start: 'suggest' },
   suggestions: { saved: one },
   answered: { saved: answered },
+  prompt: { saved: { ...base, way: 'prompt' } },
+  prompted: { saved: prompted },
   diagnostics: { saved: answered },
   replacing: { saved: short, services: { suggest: never } },
   error: { saved: short, services: { suggest: async () => { throw new Error('Open Library is temporarily unavailable. Try again in a moment.') } } },
@@ -130,7 +135,7 @@ export function sampleSetup(state: string) {
     onChange: () => () => {},
     alone: (_, work) => work(),
     match: async books => Object.fromEntries(books.map(book => [matchKey(book), null])),
-    suggest: async ({ avoid }) => [...readingIdeas, ...answersIdeas, ...moreIdeas].filter(({ book }) => !avoid.includes(book.title))
+    suggest: async ({ avoid, prompt }) => (prompt ? [...moreIdeas, ...answersIdeas, ...readingIdeas] : [...readingIdeas, ...answersIdeas, ...moreIdeas]).filter(({ book }) => !avoid.includes(book.title))
       .slice(avoid.length ? 10 : 0).slice(0, 15),
     addBook: async () => {},
     usage: async () => usage,

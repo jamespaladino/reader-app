@@ -13,6 +13,16 @@ reverts and anything that was rejected, since git records what changed but not w
   for, and Search for books at the end adds five more. Usage and Diagnostics show how long a search took.
 - 2026-12-22: A Diagnostics tab shows why each book was suggested, so James can tune the archetypes
   and decide what readers see. It and Usage only appear on the dev server.
+- 2026-12-23: The button at the end of the list says Show more, not Search for books. James asked
+  for this.
+- 2026-12-23: A second way to ask, Your own prompt, beside the Questions, so James can compare
+  their results. He asked for this. Everything but the asking is shared: reading target, taste,
+  feedback and ranking. A switch flips between them and each keeps its own books. The two can
+  suggest the same book, because keeping them apart would handicap whichever searched second.
+- 2026-12-23: Question options are one word, and a question takes more than one. James asked for
+  this. Nothing in particular and A fairly balanced mix are cut, because they did the same as
+  leaving the question blank. Each question counts the same however many answers it has. Answers
+  saved with the old labels are cleared, with the set made from them; feedback is kept.
 - 2026-12-23: A Usage tab shows what each run cost, while James tests the real API. Settings keeps
   the totals. It reads the server's existing cost log.
 - 2026-12-23: The "So far" line counting results is gone from the page, at James's request. The

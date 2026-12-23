@@ -3,11 +3,12 @@
 import { blankReading, changeStatus, duplicate, localToday, type Entry, type Status } from '../library'
 import { batchSize } from '../open-library'
 import { answersMix, answersTarget, readingTarget, recentShare } from './nutrition'
-import { addPlaces, countDecline, currentPool, diagnose, dropEmptyPlaces, giveReason, keepGoing, needsMore, newPool, recordFeedback, refill, setShort, settle, undoDecline } from './pool'
+import { addPlaces, countDecline, currentPool, diagnose, dropEmptyPlaces, giveReason, keepGoing, needsMore, newPool, promptOf, recordFeedback, refill, setShort, settle, takeWay, undoDecline } from './pool'
+import { answered } from './questions'
 import { readerSummary } from './reader'
 import { classifyBatch } from './requests'
 import { linkedWorkId, matchKey, type Services } from './services'
-import type { Answers, Candidate, Classification, Saved, SetId, SuggestionsModel, Why } from './types'
+import { wayOf, type Answers, type Candidate, type Classification, type Saved, type SetId, type SuggestionsModel, type Way, type Why } from './types'
 
 export type SessionState = {
   saved: Saved
@@ -19,7 +20,8 @@ export type SessionState = {
   adding: { candidate: Candidate; status: Status; done: boolean }[]
   // AI requests finished since the app opened, whether or not they worked.
   requests: number
-  failure?: { message: string; retry?: () => void }
+  // `from` is the set it was for.
+  failure?: { message: string; retry?: () => void; from?: SetId }
 }
 
 export const message = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong. Try again.'
@@ -115,11 +117,16 @@ export function createSession(services: Services) {
     topUp()
   }
 
+  // Searches pressed while an earlier one for the same kind of set was running, with what was asked. One runs once that
+  // finishes, unless the answers or the prompt are being changed again: only a button sends a request.
+  const queued = new Map<SetId, string>()
+  const asked = () => JSON.stringify([state.saved.answers, promptOf(state.saved)])
+
   async function find(id: SetId, kind: 'set' | 'more') {
     if (state.finding[id]) return
     // Stays false when another tab is already doing it.
     let ran = false
-    set({ failure: undefined, finding: { ...state.finding, [id]: kind } })
+    set({ finding: { ...state.finding, [id]: kind } })
     try {
       await services.alone(id, async () => {
         ran = true
@@ -128,14 +135,15 @@ export function createSession(services: Services) {
         // Another tab may have just filled it.
         if (kind === 'more' && !needsMore(currentPool(before, id))) return
         const answers = id === 'answers' ? kind === 'set' ? before.answers : before.pools.answers?.answers ?? {} : undefined
+        const prompt = id === 'prompt' ? kind === 'set' ? promptOf(before) : before.pools.prompt?.prompt : undefined
         const { target, ...steps } = targetFor(answers)
-        const sent = readerSummary(entries, before, target, answers)
+        const sent = readerSummary(entries, before, target, answers, prompt)
         let took = { ms: 0, aiMs: 0 }
         const candidates: Candidate[] = await counted(services.suggest(sent, (aiMs, restMs) => { took = { ms: aiMs + restMs, aiMs } }))
         update(current => {
           const pool = current.pools[id]
           return { ...current, pools: { ...current.pools,
-            [id]: { ...kind === 'more' && pool ? refill(pool, target, candidates) : newPool(target, candidates, answers),
+            [id]: { ...kind === 'more' && pool ? refill(pool, target, candidates) : newPool(target, candidates, answers, prompt),
               made: { ...steps, sent, took, at: new Date().toISOString(), kept: kind === 'more' ? pool?.shown.filter(id => id !== null) : undefined } } } }
         })
         if (needsMore(state.saved.pools[id])) throw new Error("Couldn't find enough new books. Try again.")
@@ -145,26 +153,45 @@ export function createSession(services: Services) {
       // changed since.
       if (kind === 'more') update(current => dropEmptyPlaces(current, id))
       update(current => setShort(current, id, needsMore(currentPool(current, id))))
-      const pool = currentPool(state.saved, id)
-      const wanted = kind === 'set' || (!pool && state.saved.showing === id)
-      set({ failure: { message: message(error), retry: needsMore(pool) ? askAgain : wanted ? search : more } })
+      set({ failure: { message: message(error), from: id, retry: () => {
+        choose(wayOf(id))
+        const pool = currentPool(state.saved, id)
+        if (!pool || (kind === 'set' && !needsMore(pool))) return search()
+        // Back may have been pressed since.
+        update(current => ({ ...current, showing: id }))
+        if (needsMore(pool)) askAgain()
+        else more()
+      } } })
     } finally {
       set({ finding: { ...state.finding, [id]: undefined } })
     }
     if (!ran) elsewhere.add(id)
-    // Different answers were submitted in the meantime.
-    if (ran && !state.failure && state.saved.showing === id && !currentPool(state.saved, id)) void find(id, 'set')
+    const next = queued.get(id)
+    queued.delete(id)
+    if (!ran || currentPool(state.saved, id)) return
+    // After a failure of its own it waits for Try again. One from the other way of asking doesn't stop it.
+    if (next === asked() && state.failure?.from !== id) void find(id, 'set')
+    // Nothing to show, so back to asking. Otherwise typing an earlier prompt would bring its set up mid-word.
+    else update(current => currentPool(current, id) ? current : { ...current,
+      showing: current.showing === id ? undefined : current.showing, aside: current.aside === id ? undefined : current.aside })
   }
 
+  const choose = (way: Way) => update(current => takeWay(current, way))
+
   // With nothing answered, five from reading alone.
-  const search = () => show(Object.values(state.saved.answers).some(Boolean) ? 'answers' : 'reading')
+  function search() {
+    if (state.saved.way !== 'prompt') show(answered(state.saved.answers) ? 'answers' : 'reading')
+    else if (promptOf(state.saved)) show('prompt')
+  }
 
   // Shows a kind of set, and finds one only if there isn't one already.
   function show(id: SetId) {
     elsewhere.delete(id)
     set({ failure: undefined })
-    update(current => ({ ...current, showing: id }))
-    if (!currentPool(state.saved, id)) void find(id, 'set')
+    update(current => ({ ...takeWay(current, wayOf(id)), showing: id }))
+    if (currentPool(state.saved, id)) return
+    if (state.finding[id]) queued.set(id, asked())
+    else void find(id, 'set')
   }
 
   // Five more at the end of the list, or another try at the ones still missing. Asks the AI once the pool runs out.
@@ -210,11 +237,11 @@ export function createSession(services: Services) {
   const shownBook = (id: SetId, workId: string) => state.saved.pools[id]?.candidates.find(item => item.workId === workId)
   function because(id: SetId, workId: string, why: Why) {
     const candidate = shownBook(id, workId)
-    if (candidate) update(current => giveReason(current, id, candidate, why))
+    if (candidate) update(current => giveReason(current, candidate, why))
   }
   function undo(id: SetId, workId: string) {
     const candidate = shownBook(id, workId)
-    if (candidate) update(current => undoDecline(current, id, candidate))
+    if (candidate) update(current => undoDecline(current, candidate))
   }
 
   function back() {
@@ -233,6 +260,6 @@ export function createSession(services: Services) {
     retry() { const failure = state.failure; set({ failure: undefined }); failure?.retry?.() },
     // Another tab saved.
     changed() { elsewhere.clear(); update(current => current) },
-    update, learn, targetFor, classify, find, topUp, show, search, more, back, act, because, undo,
+    update, learn, targetFor, classify, find, topUp, show, choose, search, more, back, act, because, undo,
   }
 }

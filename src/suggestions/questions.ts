@@ -1,48 +1,57 @@
-// The optional questions, and what each answer stands for. The numbers are in SPEC.md. An answer without weights says
+// The optional questions, any number of answers to each, and what each answer stands for. The numbers are in SPEC.md. An answer without weights says
 // nothing about the mix.
 import type { Answers, QuestionId, Weights } from './types.ts'
 
 type Option = { label: string; weights?: Weights; benefits: string[] }
 const mix = (Artist: number, Warrior: number, Philosopher: number): Weights => ({ Artist, Warrior, Philosopher })
-export const surprise = 'Surprise me'
+export const surprise = 'Surprise'
 
 export const questions: { id: QuestionId; text: string; options: Option[] }[] = [
   { id: 'develop', text: 'What would you most like to develop right now?', options: [
-    { label: 'Creativity and self-expression', weights: mix(80, 5, 15), benefits: ['creativity', 'self-expression', 'imagination'] },
-    { label: 'Courage and confidence', weights: mix(10, 80, 10), benefits: ['courage', 'confidence', 'assertiveness'] },
-    { label: 'Clarity and understanding', weights: mix(5, 10, 85), benefits: ['clarity', 'judgment', 'perspective'] },
-    { label: 'Deeper relationships and connection', weights: mix(70, 10, 20), benefits: ['empathy', 'intimacy', 'connection'] },
-    { label: 'Discipline and execution', weights: mix(5, 85, 10), benefits: ['discipline', 'execution', 'resilience'] },
+    { label: 'Creativity', weights: mix(80, 5, 15), benefits: ['creativity', 'self-expression', 'imagination'] },
+    { label: 'Courage', weights: mix(10, 80, 10), benefits: ['courage', 'confidence', 'assertiveness'] },
+    { label: 'Clarity', weights: mix(5, 10, 85), benefits: ['clarity', 'judgment', 'perspective'] },
+    { label: 'Connection', weights: mix(70, 10, 20), benefits: ['empathy', 'intimacy', 'connection'] },
+    { label: 'Discipline', weights: mix(5, 85, 10), benefits: ['discipline', 'execution', 'resilience'] },
   ] },
   { id: 'lacking', text: 'What feels most lacking in your everyday life?', options: [
-    { label: 'Beauty, play and inspiration', weights: mix(80, 10, 10), benefits: ['beauty', 'play', 'inspiration'] },
-    { label: 'Challenge, momentum and adventure', weights: mix(10, 80, 10), benefits: ['agency', 'courage', 'adventure'] },
-    { label: 'Direction, perspective and meaning', weights: mix(10, 15, 75), benefits: ['meaning', 'perspective', 'wisdom'] },
-    { label: 'Emotional openness and intimacy', weights: mix(80, 5, 15), benefits: ['emotional depth', 'intimacy', 'sensitivity'] },
-    { label: 'Nothing in particular', benefits: [] },
+    { label: 'Beauty', weights: mix(80, 10, 10), benefits: ['beauty', 'play', 'inspiration'] },
+    { label: 'Adventure', weights: mix(10, 80, 10), benefits: ['agency', 'courage', 'adventure'] },
+    { label: 'Meaning', weights: mix(10, 15, 75), benefits: ['meaning', 'perspective', 'wisdom'] },
+    { label: 'Intimacy', weights: mix(80, 5, 15), benefits: ['emotional depth', 'intimacy', 'sensitivity'] },
   ] },
   // Leans away from where the energy already goes.
   { id: 'energy', text: 'Where do you already invest most of your energy?', options: [
-    { label: 'Creating, expressing and connecting', weights: mix(15, 45, 40), benefits: ['discipline', 'judgment'] },
-    { label: 'Working, training and achieving', weights: mix(45, 10, 45), benefits: ['imagination', 'meaning'] },
-    { label: 'Thinking, studying and reflecting', weights: mix(45, 45, 10), benefits: ['self-expression', 'courage'] },
-    { label: 'A fairly balanced mix', benefits: [] },
+    { label: 'Creating', weights: mix(15, 45, 40), benefits: ['discipline', 'judgment'] },
+    { label: 'Working', weights: mix(45, 10, 45), benefits: ['imagination', 'meaning'] },
+    { label: 'Thinking', weights: mix(45, 45, 10), benefits: ['self-expression', 'courage'] },
   ] },
   { id: 'experience', text: 'What kind of experience do you want from your next book?', options: [
-    { label: 'To be moved', weights: mix(80, 5, 15), benefits: ['emotional depth', 'empathy'] },
-    { label: 'To be challenged into action', weights: mix(5, 85, 10), benefits: ['agency', 'discipline'] },
-    { label: 'To have my worldview challenged', weights: mix(10, 10, 80), benefits: ['perspective', 'reasoning'] },
-    { label: 'To discover something about myself', weights: mix(40, 10, 50), benefits: ['self-knowledge', 'self-awareness'] },
+    { label: 'Emotion', weights: mix(80, 5, 15), benefits: ['emotional depth', 'empathy'] },
+    { label: 'Action', weights: mix(5, 85, 10), benefits: ['agency', 'discipline'] },
+    { label: 'Perspective', weights: mix(10, 10, 80), benefits: ['perspective', 'reasoning'] },
+    { label: 'Reflection', weights: mix(40, 10, 50), benefits: ['self-knowledge', 'self-awareness'] },
     { label: surprise, benefits: [] },
   ] },
   // Limits every book in the set, rather than shaping the mix.
   { id: 'type', text: 'Type', options: [{ label: 'Fiction', benefits: [] }, { label: 'Nonfiction', benefits: [] }] },
 ]
 
+// The options chosen for each question that has any.
 export function chosenOptions(answers: Answers) {
-  return questions.flatMap(question => question.options.filter(option => option.label === answers[question.id]))
+  return questions.map(question => question.options.filter(option => answers[question.id]?.includes(option.label))).filter(options => options.length)
 }
-export const wantedBenefits = (answers: Answers) => [...new Set(chosenOptions(answers).flatMap(option => option.benefits))]
-export const wantedType = (answers: Answers) => answers.type === 'Fiction' ? 'fiction' : answers.type === 'Nonfiction' ? 'nonfiction' : undefined
-export const wantsNovelty = (answers: Answers) => answers.experience === surprise
-export const sameAnswers = (a: Answers = {}, b: Answers = {}) => questions.every(({ id }) => a[id] === b[id])
+// Both types is the same as neither.
+const plain = (answers: Answers): Answers => ({ ...answers, type: answers.type?.length === 1 ? answers.type : [] })
+export const answered = (answers: Answers) => Object.values(plain(answers)).some(labels => labels.length)
+export const wantedBenefits = (answers: Answers) => [...new Set(chosenOptions(answers).flat().flatMap(option => option.benefits))]
+export function wantedType(answers: Answers) {
+  const [type] = plain(answers).type ?? []
+  return type === 'Fiction' ? 'fiction' : type === 'Nonfiction' ? 'nonfiction' : undefined
+}
+export const wantsNovelty = (answers: Answers) => !!answers.experience?.includes(surprise)
+// Whatever order they were chosen in.
+export function sameAnswers(a: Answers = {}, b: Answers = {}) {
+  const [one, two] = [plain(a), plain(b)]
+  return questions.every(({ id, options }) => options.every(({ label }) => !!one[id]?.includes(label) === !!two[id]?.includes(label)))
+}

@@ -2,9 +2,12 @@
 import { archetypes } from '../insights/classification.ts'
 import { blankBook, duplicate, normalize, type Entry } from '../library.ts'
 import { sameAnswers, wantsNovelty } from './questions.ts'
-import type { Action, Candidate, Classification, Diagnosis, Feedback, Pool, Ranked, Saved, SetId, Weights, Why } from './types.ts'
+import type { Action, Answers, Candidate, Classification, Diagnosis, Feedback, Pool, Ranked, Saved, SetId, Way, Weights, Why } from './types.ts'
 
 export const setSize = 5
+const setIds = ['reading', 'answers', 'prompt'] as const
+// What a set's books are kept out of: the questions' two sets differ from each other, and the prompt's stands alone.
+const otherShown = (pools: Saved['pools'], id: SetId) => id === 'prompt' ? [] : pools[id === 'reading' ? 'answers' : 'reading']?.shown ?? []
 export const declineLimit = 3
 // How long a book that's not right now stays away.
 export const laterDays = 30
@@ -31,7 +34,7 @@ function traits(items: { authors: string[]; genres: string[]; benefits: string[]
 }
 
 // Closest to the target first, in steps of 10 points. Within a step, books that share more with what the reader liked
-// and less with what they turned down. With "Surprise me", new authors and genres count in place of familiar ones.
+// and less with what they turned down. With "Surprise", new authors and genres count in place of familiar ones.
 export function explainRank(candidates: Candidate[], target: Weights, feedback: Feedback[], taste: Taste, novelty = false): Ranked[] {
   const described = (entry: Entry) => ({ authors: entry.book.authors, genres: entry.book.genres, benefits: taste.classify(entry)?.benefits ?? [] })
   // A book added or turned down here doesn't count towards its own score.
@@ -72,10 +75,10 @@ export const rank = (...of: Parameters<typeof explainRank>) => explainRank(...of
 
 // The set on the page, or the latest one, with every candidate that's showing or still could, in the order they rank now.
 export function diagnose(saved: Saved, taste: Taste, onPage?: SetId): Diagnosis | undefined {
-  const set = onPage ?? (['answers', 'reading'] as const).filter(id => saved.pools[id]).sort((a, b) => saved.pools[b]!.id.localeCompare(saved.pools[a]!.id))[0]
+  const set = onPage ?? setIds.filter(id => saved.pools[id]).sort((a, b) => saved.pools[b]!.id.localeCompare(saved.pools[a]!.id))[0]
   const pool = set && saved.pools[set]
   if (!pool) return
-  const other = saved.pools[set === 'reading' ? 'answers' : 'reading']?.shown ?? []
+  const other = otherShown(saved.pools, set)
   const usable = pool.candidates.filter(candidate => pool.shown.includes(candidate.workId)
     || (!isAdding(taste.adding, candidate) && !excluded(candidate, saved, taste.entries)))
   return { set, at: pool.id, target: pool.target, answers: pool.answers, made: pool.made,
@@ -103,10 +106,10 @@ export function excluded(candidate: Candidate, saved: Saved, entries: Entry[]) {
 export function settle(saved: Saved, taste: Taste): Saved {
   const pools = { ...saved.pools }
   let changed = false
-  for (const id of ['reading', 'answers'] as const) {
+  for (const id of setIds) {
     const pool = pools[id]
     if (!pool) continue
-    const other = new Set(pools[id === 'reading' ? 'answers' : 'reading']?.shown)
+    const other = new Set(otherShown(pools, id))
     const showing = pool.candidates.filter(candidate => pool.shown.includes(candidate.workId))
     const kept = pool.shown.map(workId => showing.some(candidate => candidate.workId === workId) ? workId : null)
     const next = !kept.includes(null) ? [] : rank(
@@ -145,16 +148,32 @@ export function dropEmptyPlaces(saved: Saved, set: SetId): Saved {
   return length === pool.shown.length ? saved : { ...saved, pools: { ...saved.pools, [set]: { ...pool, shown: pool.shown.slice(0, length) } } }
 }
 
-// The set there is for a kind, if any. One made from other answers doesn't count.
+// Answers saved before a question could have several were single, longer labels that no longer exist. They're cleared, along
+// with the set made from them. Feedback stays.
+export function upgrade(saved: Saved): Saved {
+  const old = (answers: Answers = {}) => Object.values(answers).some(answer => typeof answer === 'string')
+  const { answers: set, ...pools } = saved.pools
+  return !old(saved.answers) && !old(set?.answers) ? saved
+    : { ...saved, answers: old(saved.answers) ? {} : saved.answers, pools, showing: saved.showing === 'answers' ? undefined : saved.showing }
+}
+
+export const promptOf = (saved: Saved) => saved.prompt?.trim() ?? ''
+
+// Changes the way of asking, bringing back what it was showing.
+export const takeWay = (saved: Saved, way: Way): Saved =>
+  way === (saved.way ?? 'questions') ? saved : { ...saved, way, showing: saved.aside, aside: saved.showing }
+
+// The set there is for a kind, if any. One made from other answers, or another prompt, doesn't count.
 export function currentPool(saved: Saved, id: SetId) {
   const pool = saved.pools[id]
-  return pool && (id === 'reading' || sameAnswers(pool.answers, saved.answers)) ? pool : undefined
+  const current = id === 'reading' || (id === 'prompt' ? pool?.prompt === promptOf(saved) : sameAnswers(pool?.answers, saved.answers))
+  return current ? pool : undefined
 }
 
 export const needsMore = (pool: Pool | undefined) => !!pool && pool.shown.includes(null)
 
-export function newPool(target: Weights, candidates: Candidate[], answers?: Pool['answers']): Pool {
-  return { id: new Date().toISOString(), target, candidates, answers, shown: Array(setSize).fill(null), declines: 0 }
+export function newPool(target: Weights, candidates: Candidate[], answers?: Pool['answers'], prompt?: string): Pool {
+  return { id: new Date().toISOString(), target, candidates, answers, ...(prompt && { prompt }), shown: Array(setSize).fill(null), declines: 0 }
 }
 
 // New candidates for a pool that ran out: what's showing stays, and the unused rest makes way.
@@ -174,26 +193,29 @@ export function keepGoing(saved: Saved, set: SetId): Saved {
   return pool ? { ...saved, pools: { ...saved.pools, [set]: { ...pool, declines: 0 } } } : saved
 }
 
-// The latest action on a book replaces an earlier one, such as when it moves from To Read to Reading.
+// The latest action on a book replaces an earlier one, such as when it moves from To Read to Reading. The set it was first
+// added from keeps the credit, since the questions and the prompt can both show it.
 export function recordFeedback(saved: Saved, set: SetId, { workId, book, genres, classification }: Candidate, action: Action, rating: number | null = null): Saved {
-  return { ...saved, feedback: [...saved.feedback.filter(item => item.workId !== workId), { workId, action, set, at: new Date().toISOString(), title: book.title, authors: book.authors,
+  const before = saved.feedback.find(item => item.workId === workId && item.action !== 'no')
+  return { ...saved, feedback: [...saved.feedback.filter(item => item.workId !== workId), { workId, action, set: before?.set ?? set, at: new Date().toISOString(), title: book.title, authors: book.authors,
     genres, benefits: classification.benefits, ...(action === 'read' && { rating }) }] }
 }
 
 // A book that's only not right now, or already known, says nothing about the suggestions, so it isn't one of those in a row.
 const inARow = (why?: Why) => why === 'later' || why === 'known' ? 0 : 1
 
-// Says why a book was turned down, or changes the reason.
-export function giveReason(saved: Saved, set: SetId, candidate: Candidate, why: Why): Saved {
+// Says why a book was turned down, or changes the reason. It counts for the set it was turned down in, which may not be the
+// one on the page.
+export function giveReason(saved: Saved, candidate: Candidate, why: Why): Saved {
   const declined = declineOf(candidate, saved)
   if (!declined) return saved
   return countDecline({ ...saved, feedback: saved.feedback.map(item => item === declined ? { ...item, why } : item) },
-    set, inARow(why) - inARow(declined.why))
+    declined.set, inARow(why) - inARow(declined.why))
 }
 
 // Takes back a Not for me.
-export function undoDecline(saved: Saved, set: SetId, candidate: Candidate): Saved {
+export function undoDecline(saved: Saved, candidate: Candidate): Saved {
   const declined = declineOf(candidate, saved)
   if (!declined) return saved
-  return countDecline({ ...saved, feedback: saved.feedback.filter(item => !(item.action === 'no' && about(candidate)(item))) }, set, -inARow(declined.why))
+  return countDecline({ ...saved, feedback: saved.feedback.filter(item => !(item.action === 'no' && about(candidate)(item))) }, declined.set, -inARow(declined.why))
 }

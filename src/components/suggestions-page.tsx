@@ -6,14 +6,16 @@ import { Button } from '@/components/ui/button'
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item'
 import { Progress } from '@/components/ui/progress'
 import { Spinner } from '@/components/ui/spinner'
+import { Textarea } from '@/components/ui/textarea'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
 import { setSize } from '@/suggestions/pool'
 import { questions } from '@/suggestions/questions'
-import { setNames, type NutritionRow, type Candidate, type SetId, type SetView, type SuggestionsModel, type Why } from '@/suggestions/types'
+import { promptLimit } from '@/suggestions/requests'
+import { setNames, type NutritionRow, type Candidate, type SetId, type SetView, type SuggestionsModel, type Way, type Why } from '@/suggestions/types'
 import { ArchetypeWeightRows } from './archetype-weights'
-import { BlankState, Cover, ListCard, Modal, Page, PageLoader } from './common'
+import { BlankState, Cover, FormField, ListCard, Modal, Page, PageLoader } from './common'
 import { SuggestionsDiagnostics } from './suggestions-diagnostics'
 import { SuggestionsUsage } from './suggestions-usage'
 import { Benefits, greyscale, Mix, ReadDialog, runAction, SuggestedBook, type ButtonAction } from './suggested-book'
@@ -23,8 +25,8 @@ const about = 'Books feed three capacities: the Artist feels and expresses, the 
 // Diagnostics and Usage are for whoever runs the experiment, so a published build leaves them out.
 const testing = import.meta.env.DEV
 
-// The questions and the suggestions take each other's place, and focus moves to whichever arrives. Neither has a heading
-// on screen, so each is named for screen readers.
+// A form (the questions or the prompt) and its suggestions take each other's place, and focus moves to whichever arrives.
+// None has a heading on screen, so each is named for screen readers.
 const section = (label: string) => ({ 'data-section': true, tabIndex: -1, 'aria-label': label })
 const sectionStyle = 'scroll-mt-4 rounded-lg outline-none focus-visible:ring-1 focus-visible:ring-ring'
 
@@ -39,7 +41,8 @@ export function SuggestionsPage({ model, tab = 'suggestions' }: { model: Suggest
   const askedAt = useRef<number>(undefined)
   // Search for books or Back has been pressed, so focus follows the section that arrives.
   const swapped = useRef(false)
-  const showing = model.asking ? 'questions' : model.set ? 'set' : undefined
+  const showing = model.asking ? 'form' : model.set ? 'set' : undefined
+  const swap = () => { swapped.current = true }
 
   // The pressed button leaves with its section, as does a set whose first request fails.
   useEffect(() => {
@@ -70,6 +73,11 @@ export function SuggestionsPage({ model, tab = 'suggestions' }: { model: Suggest
   </Page>
 
   const { set } = model
+  // Changing the way of asking leaves focus on the switch. Safari doesn't focus a clicked button, so say not to follow.
+  const choose = (way: Way) => {
+    swapped.current = false
+    model.choose(way)
+  }
 
   return <Page title="Suggestions" description={about} className={greyscale}>
     <div className="grid grid-cols-1 gap-6">
@@ -90,10 +98,12 @@ export function SuggestionsPage({ model, tab = 'suggestions' }: { model: Suggest
             <TabsTrigger value="usage">Usage</TabsTrigger></>}
         </TabsList>
         <TabsContent value="suggestions" {...panel} className={cn(panel.className, 'grid grid-cols-1 gap-10')}>
+          {model.rows.length > 0 && <WaySwitch way={model.way} choose={choose} />}
           <Classify model={model} />
-          {model.asking && <Questions model={model} swap={() => { swapped.current = true }} />}
-          {set && <SuggestionSet set={set} more={model.more}
-            back={model.back && (() => { swapped.current = true; model.back?.() })}
+          {model.asking && (model.way === 'prompt' ? <Prompt model={model} swap={swap} /> : <Questions model={model} swap={swap} />)}
+          {/* Each way has its own set, and nothing held for one carries to the other. */}
+          {set && <SuggestionSet key={set.id} set={set} more={model.more}
+            back={model.back && (() => { swap(); model.back?.() })}
             because={(candidate, why) => model.because(set.id, candidate.workId, why)} undo={candidate => model.undo(set.id, candidate.workId)}
             press={(candidate, action, moved) => void runAction(model.act, set.id, candidate, action, { moved })}
             read={(index, candidate, moved) => { askedAt.current = index; setAsking({ set: set.id, index, candidate, moved }) }} />}
@@ -241,6 +251,33 @@ function RowBooks({ row, close }: { row: NutritionRow; close: () => void }) {
   </Modal>
 }
 
+// The two ways of asking, being compared. One is always chosen.
+function WaySwitch({ way, choose }: { way: Way; choose: (way: Way) => void }) {
+  return <ToggleGroup type="single" variant="outline" role="radiogroup" aria-label="Way of asking"
+    value={way} onValueChange={chosen => { if (chosen) choose(chosen as Way) }}>
+    <ToggleGroupItem value="questions">Questions</ToggleGroupItem>
+    <ToggleGroupItem value="prompt">Your own prompt</ToggleGroupItem>
+  </ToggleGroup>
+}
+
+// A way of asking: its fields, then Search for books.
+function AskForm({ label, disabled, search, children }: { label: string; disabled?: boolean; search: () => void; children: ReactNode }) {
+  return <section {...section(label)} className={cn(sectionStyle, 'grid max-w-xl grid-cols-1 gap-6')}>
+    {children}
+    {/* On phones the button stays just above the navigation bar, whose height and safe area the offset repeats. */}
+    <div className="sticky bottom-[calc(47px+.26rem+max(.26rem,env(safe-area-inset-bottom)))] border-t bg-background py-3 md:static md:border-0 md:py-0">
+      <Button className="w-full md:w-auto" disabled={disabled} onClick={search}>Search for books</Button>
+    </div>
+  </section>
+}
+
+function Prompt({ model, swap }: { model: SuggestionsModel; swap: () => void }) {
+  return <AskForm label="Your own prompt" disabled={!model.prompt.trim()} search={() => { swap(); model.search() }}>
+    <FormField label="What do you want to read?">{id => <Textarea id={id} maxLength={promptLimit}
+      placeholder="Something funny about getting older" value={model.prompt} onChange={event => model.write(event.target.value)} />}</FormField>
+  </AskForm>
+}
+
 // A chosen option is filled solid, also under the pointer. Its border still changes when focused. The bottom scroll
 // margin keeps a focused option clear of the phone's Search button and navigation.
 const option = 'h-auto min-h-8 max-w-full shrink scroll-mb-32 py-1.5 whitespace-normal md:scroll-mb-0 '
@@ -250,26 +287,22 @@ const option = 'h-auto min-h-8 max-w-full shrink scroll-mb-32 py-1.5 whitespace-
 function Questions({ model, swap }: { model: SuggestionsModel; swap: () => void }) {
   const id = useId()
 
-  return <section {...section('Questions')} className={cn(sectionStyle, 'grid max-w-xl grid-cols-1 gap-6')}>
+  return <AskForm label="Questions" search={() => { swap(); model.search() }}>
     {questions.map(question => {
       // Type is two large tiles side by side; the others are pills that wrap. A toggle rises when focused, so each
       // group is isolated to keep it under the Search button and the navigation.
       const tiles = question.id === 'type'
       return <div key={question.id} className="grid gap-3">
         <h2 id={id + question.id} className="text-base leading-snug font-medium">{question.text}</h2>
-        <ToggleGroup type="single" variant="outline" role="radiogroup" aria-labelledby={id + question.id}
+        <ToggleGroup type="multiple" variant="outline" role="group" aria-labelledby={id + question.id}
           className={cn('isolate w-full', tiles ? 'grid grid-cols-2' : 'flex-wrap')}
-          value={model.answers[question.id] ?? ''} onValueChange={answer => model.answer(question.id, answer)}>
+          value={model.answers[question.id] ?? []} onValueChange={chosen => model.answer(question.id, chosen)}>
           {question.options.map(({ label }) => <ToggleGroupItem key={label} value={label}
             className={cn(option, tiles ? 'min-h-24 text-base' : 'rounded-full px-3')}>{label}</ToggleGroupItem>)}
         </ToggleGroup>
       </div>
     })}
-    {/* On phones the button stays just above the navigation bar, whose height and safe area the offset repeats. */}
-    <div className="sticky bottom-[calc(47px+.26rem+max(.26rem,env(safe-area-inset-bottom)))] border-t bg-background py-3 md:static md:border-0 md:py-0">
-      <Button className="w-full md:w-auto" onClick={() => { swap(); model.search() }}>Search for books</Button>
-    </div>
-  </section>
+  </AskForm>
 }
 
 function Finding({ label, className }: { label: string; className?: string }) {
@@ -315,7 +348,7 @@ function SuggestionSet({ set, back, more, press, read, because, undo }: {
         if (firstMissing >= 0) focusAt(firstMissing)
         else asked.current = places
         more()
-      }}>Search for books</Button>
+      }}>Show more</Button>
     </div>}
   </section>
 }

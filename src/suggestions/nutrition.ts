@@ -59,7 +59,11 @@ export function readingTarget(books: { entry: Entry; classification: Classificat
 
 // What the answers ask for by themselves. Undefined when none of them says anything about the mix.
 export function answersMix(answers: Answers): Weights | undefined {
-  const weighted = chosenOptions(answers).flatMap(option => option.weights ?? [])
+  // Each question counts the same, however many of its answers are chosen.
+  const weighted = chosenOptions(answers).flatMap(options => {
+    const weights = options.flatMap(option => option.weights ?? [])
+    return weights.length ? [mean(weights)] : []
+  })
   return weighted.length ? mean(weighted) : undefined
 }
 

@@ -3,8 +3,8 @@
 import { z } from 'zod'
 import { archetypes } from '../src/insights/classification.ts'
 import { toHundred } from '../src/suggestions/nutrition.ts'
-import { classifySystem, suggestSystem } from '../src/suggestions/prompts.ts'
-import { candidateCount, classifyBatch, type Classified, type ClassifyResponse, type SuggestResponse } from '../src/suggestions/requests.ts'
+import { classifySystem, suggestInstructions } from '../src/suggestions/prompts.ts'
+import { candidateCount, classifyBatch, promptLimit, type Classified, type ClassifyResponse, type SuggestResponse } from '../src/suggestions/requests.ts'
 import { mockCandidates } from './suggestions-mock.ts'
 
 const text = (max: number) => z.string().max(max)
@@ -18,7 +18,7 @@ const classifyInput = z.object({
   })).min(1).max(classifyBatch),
 })
 const suggestInput = z.object({
-  target: weightsSchema, benefits: z.array(text(60)).max(20), novelty: z.boolean(), type: z.enum(['fiction', 'nonfiction']).optional(),
+  target: weightsSchema, prompt: z.string().trim().min(1).max(promptLimit).optional(), benefits: z.array(text(60)).max(50), novelty: z.boolean(), type: z.enum(['fiction', 'nonfiction']).optional(),
   authors: z.array(text(200)).max(8), genres: z.array(text(100)).max(8), read: titles(60), toRead: titles(30),
   interested: z.array(text(500)).max(20), avoid: z.array(text(500)).max(60),
   declined: z.array(z.object({ title: text(500), dislikes: z.enum(['author', 'subject']).optional() })).max(20),
@@ -107,15 +107,17 @@ const suggestedShape = z.object({
 export function suggestJob(body: unknown): Job {
   const input = suggestInput.parse(body)
   const known = new Set([...input.read.map(book => book.title), ...input.declined.map(book => book.title), ...input.avoid].map(title => title.toLowerCase()))
-  // Closest to the target first, so the mock's two sets differ too.
+  // The mock puts books sharing a word with the prompt first, then the closest to the target, so its sets differ too.
+  const words = input.prompt?.toLowerCase().match(/\p{L}{4,}/gu) ?? []
+  const fits = (book: (typeof mockCandidates)[number]) => words.some(word => JSON.stringify(book).toLowerCase().includes(word)) ? 0 : 1
   const allowed = (fiction: boolean) => !input.type || fiction === (input.type === 'fiction')
   const mock = mockCandidates.map(book => ({ ...book, fiction: book.genres.some(genre => /fiction/i.test(genre)) }))
     .filter(book => !known.has(book.title.toLowerCase()) && allowed(book.fiction))
     .map(book => ({ book, gap: archetypes.reduce((sum, name) => sum + Math.abs(book[name.toLowerCase() as 'artist' | 'warrior' | 'philosopher'] - input.target[name]), 0) }))
-    .sort((a, b) => a.gap - b.gap).slice(0, candidateCount)
+    .sort((a, b) => fits(a.book) - fits(b.book) || a.gap - b.gap).slice(0, candidateCount)
     .map(({ book }) => ({ ...book, rationale: 'A mock classification. No AI was called.', reason: 'A mock reason. No AI was called.' }))
   return {
-    feature: 'suggest-books', system: suggestSystem, message: JSON.stringify(input),
+    feature: 'suggest-books', system: suggestInstructions(input.prompt), message: JSON.stringify(input),
     schema: listOf({ title: string, author: string, fiction: { type: 'boolean' }, genres: strings, reason: string }),
     mock: JSON.stringify({ books: mock }),
     parse(answer, model): SuggestResponse {

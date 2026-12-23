@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { archetypes } from '../src/insights/classification.ts'
 import { blankBook, blankReading, type Entry, type Status } from '../src/library.ts'
-import { answersTarget, averageWeights, nutritionRows, readingTarget, recentShare, toHundred } from '../src/suggestions/nutrition.ts'
-import { addPlaces, countDecline, declineOf, diagnose, explainRank, giveReason, keepGoing, needsMore, newPool, rank, recordFeedback, refill, settle, undoDecline } from '../src/suggestions/pool.ts'
-import { questions } from '../src/suggestions/questions.ts'
+import { answersMix, answersTarget, averageWeights, nutritionRows, readingTarget, recentShare, toHundred } from '../src/suggestions/nutrition.ts'
+import { addPlaces, countDecline, declineOf, diagnose, explainRank, giveReason, keepGoing, needsMore, newPool, rank, recordFeedback, refill, settle, undoDecline, upgrade } from '../src/suggestions/pool.ts'
+import { answered, questions, sameAnswers } from '../src/suggestions/questions.ts'
 import { readerSummary } from '../src/suggestions/reader.ts'
 import { tidyNames } from '../src/suggestions/services.ts'
 import { blankSaved, type Action, type Candidate, type Classification, type Saved, type Weights } from '../src/suggestions/types.ts'
@@ -99,9 +99,11 @@ describe('nutrition', () => {
 
   it('blends 40% reading with 60% answers, and ignores answers that say nothing about the mix', () => {
     const reading = mix(20, 50, 30)
-    expect(answersTarget(reading, { develop: 'Courage and confidence' })).toEqual(toHundred(mix(14, 68, 18), 5))
-    expect(answersTarget(reading, { type: 'Fiction' })).toEqual(reading)
-    expect(answersTarget(reading, { lacking: 'Nothing in particular', experience: 'Surprise me' })).toEqual(reading)
+    expect(answersTarget(reading, { develop: ['Courage'] })).toEqual(toHundred(mix(14, 68, 18), 5))
+    expect(answersTarget(reading, { type: ['Fiction'] })).toEqual(reading)
+    // Two answers to one question count as much together as one answer to another.
+    expect(answersMix({ develop: ['Courage', 'Discipline'], experience: ['Emotion'] })).toEqual(mix(43.75, 43.75, 12.5))
+    expect(answersTarget(reading, { experience: ['Surprise'] })).toEqual(reading)
   })
 
   it('gives every answer weights that total 100, or none', () => {
@@ -190,17 +192,17 @@ describe('pools', () => {
     const declined = recordFeedback(countDecline(before, 'reading'), 'reading', book, 'no')
     const score = (saved: Saved) => explainRank([other], mix(30, 40, 30), saved.feedback, taste())[0].score
     expect(score(declined)).toBe(-4.5)
-    expect(score(giveReason(declined, 'reading', book, 'author'))).toBe(-2)
-    expect(score(giveReason(declined, 'reading', book, 'subject'))).toBe(-1)
+    expect(score(giveReason(declined, book, 'author'))).toBe(-2)
+    expect(score(giveReason(declined, book, 'subject'))).toBe(-1)
     for (const why of ['later', 'known'] as const) {
-      const saved = giveReason(declined, 'reading', book, why)
+      const saved = giveReason(declined, book, why)
       expect(score(saved)).toBe(0)
       expect(saved.pools.reading!.declines).toBe(0)
       expect(shown(settle({ ...saved, pools: { reading: newPool(mix(30, 40, 30), range(1, 15)) } }, taste()))).not.toContain('OL1W')
     }
-    expect(giveReason(declined, 'reading', book, 'author').pools.reading!.declines).toBe(1)
+    expect(giveReason(declined, book, 'author').pools.reading!.declines).toBe(1)
     // A reason can be changed.
-    const changed = giveReason(giveReason(declined, 'reading', book, 'later'), 'reading', book, 'subject')
+    const changed = giveReason(giveReason(declined, book, 'later'), book, 'subject')
     expect(changed.pools.reading!.declines).toBe(1)
     expect(declineOf(book, changed)!.why).toBe('subject')
   })
@@ -220,10 +222,10 @@ describe('pools', () => {
     const [first, second] = before.pools.reading!.candidates.filter(({ workId }) => shown(before).includes(workId))
     let saved = settle(applyAction(before, 'reading', first.workId, 'no'), taste())
     saved = settle(applyAction(saved, 'reading', second.workId, 'want'), taste())
-    saved = settle(undoDecline(saved, 'reading', first), taste())
+    saved = settle(undoDecline(saved, first), taste())
     expect(shown(saved)).toEqual(shown(before))
     expect(saved.feedback.map(item => item.action)).toEqual(['want'])
-    expect(undoDecline(saved, 'reading', second)).toBe(saved)
+    expect(undoDecline(saved, second)).toBe(saved)
   })
 
   it('never shows a book in both sets', () => {
@@ -232,13 +234,46 @@ describe('pools', () => {
     expect(new Set([...saved.pools.reading!.shown, ...saved.pools.answers!.shown]).size).toBe(10)
   })
 
+  it('lets the prompt and the questions find the same books', () => {
+    const pool = range(1, 5)
+    const saved = settle({ ...blankSaved, pools: { answers: newPool(mix(30, 40, 30), pool), prompt: newPool(mix(30, 40, 30), pool, undefined, 'Funny') } }, taste())
+    expect(saved.pools.prompt!.shown).toEqual(saved.pools.answers!.shown)
+    const avoid = (prompt?: string) => readerSummary([], saved, mix(30, 40, 30), undefined, prompt).avoid
+    expect(avoid('Funny')).toHaveLength(5)
+    expect(readerSummary([], { ...saved, pools: { answers: saved.pools.answers } }, mix(30, 40, 30), undefined, 'Funny')).toMatchObject({ prompt: 'Funny', avoid: [] })
+  })
+
+  it('counts a decline and an added book for the way they came from, when both show the book', () => {
+    const both = settle({ ...blankSaved, pools: { answers: newPool(mix(30, 40, 30), range(1, 5)), prompt: newPool(mix(30, 40, 30), range(1, 5), undefined, 'Funny') } }, taste())
+    const no = recordFeedback(countDecline(both, 'answers'), 'answers', candidate(1), 'no')
+    expect(undoDecline(no, candidate(1)).pools).toMatchObject({ answers: { declines: 0 }, prompt: { declines: 0 } })
+    const moved = recordFeedback(recordFeedback(both, 'answers', candidate(1), 'want'), 'prompt', candidate(1), 'reading')
+    expect(moved.feedback).toMatchObject([{ set: 'answers', action: 'reading' }])
+  })
+
+  it('treats both types as neither', () => {
+    const type = ['Fiction', 'Nonfiction']
+    expect(answered({ type })).toBe(false)
+    expect(sameAnswers({ develop: ['Courage'], type }, { develop: ['Courage'] })).toBe(true)
+    expect(sameAnswers({ type: ['Fiction'] }, { type })).toBe(false)
+  })
+
+  it('clears answers saved as single labels, and keeps feedback', () => {
+    const old = recordFeedback({ ...blankSaved, showing: 'answers', answers: { develop: 'Courage and confidence' as unknown as string[] },
+      pools: { reading: newPool(mix(30, 40, 30), range(1, 5)), answers: newPool(mix(30, 40, 30), range(6, 5), { develop: 'Courage and confidence' as unknown as string[] }) } }, 'reading', candidate(1), 'no')
+    expect(upgrade(old)).toMatchObject({ answers: {}, showing: undefined, feedback: old.feedback })
+    expect(Object.keys(upgrade(old).pools)).toEqual(['reading'])
+    const now = { ...blankSaved, answers: { develop: ['Courage'] } }
+    expect(upgrade(now)).toBe(now)
+  })
+
   it('ranks closeness to the target first, then taste', () => {
     const far = candidate(1, mix(90, 5, 5), { book: { ...blankBook, title: 'Far', authors: ['Loved Author'] } })
     const near = candidate(2, mix(10, 80, 10))
     const liked = candidate(3, mix(10, 80, 10), { genres: ['History'] })
     const loved = entry(9, { rating: 5 }, { authors: ['Loved Author'], genres: ['History'] })
     expect(rank([far, near, liked], mix(10, 80, 10), [], taste([loved])).map(item => item.workId)).toEqual(['OL3W', 'OL2W', 'OL1W'])
-    // Surprise me puts the unfamiliar genre first.
+    // Surprise puts the unfamiliar genre first.
     expect(rank([liked, near], mix(10, 80, 10), [], taste([loved]), true)[0].workId).toBe('OL2W')
   })
 })
@@ -252,7 +287,8 @@ describe('the reader summary', () => {
     ]
     const summary = readerSummary(entries, blankSaved, mix(30, 40, 30))
     expect(summary.type).toBeUndefined()
-    expect(readerSummary(entries, blankSaved, mix(30, 40, 30), { type: 'Nonfiction' }).type).toBe('nonfiction')
+    expect(readerSummary(entries, blankSaved, mix(30, 40, 30), { type: ['Nonfiction'] }).type).toBe('nonfiction')
+    expect(readerSummary(entries, blankSaved, mix(30, 40, 30), { type: ['Nonfiction', 'Fiction'] }).type).toBeUndefined()
     expect(summary.read).toHaveLength(60)
     expect(summary.read[0].rating).toBe(5)
     expect(summary.toRead).toHaveLength(30)

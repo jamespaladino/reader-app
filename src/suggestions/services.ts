@@ -4,6 +4,7 @@ import type { UsageSummary } from '../ai/types'
 import { normalize, type Metadata, type Reading } from '../library'
 import { batchSize, bestMatch, findMatch, searchMany } from '../open-library'
 import { createClassificationStore } from './classification-store'
+import { upgrade } from './pool'
 import type { ClassifyResponse, SuggestRequest, SuggestResponse } from './requests'
 import { blankSaved, type Candidate, type Classification, type Saved } from './types'
 
@@ -101,7 +102,7 @@ export function createServices(account: string, userId: string | undefined, blan
       const stored = localStorage.getItem(key)
       if (stored !== last.stored) {
         const saved = stored ? JSON.parse(stored) as Saved : blankSaved
-        last = { stored, saved: saved.version === 1 ? saved : blankSaved }
+        last = { stored, saved: saved.version === 1 ? upgrade(saved) : blankSaved }
       }
       return last.saved
     },

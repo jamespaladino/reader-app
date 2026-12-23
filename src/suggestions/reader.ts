@@ -16,7 +16,7 @@ function mostCommon(values: string[], count: number) {
   return [...totals].sort((a, b) => b[1] - a[1]).slice(0, count).map(([value]) => value)
 }
 
-export function readerSummary(entries: Entry[], saved: Saved, target: Weights, answers?: Answers): SuggestRequest {
+export function readerSummary(entries: Entry[], saved: Saved, target: Weights, answers?: Answers, prompt?: string): SuggestRequest {
   const title = ({ book, rating }: Entry) => ({ title: book.title, author: book.authors[0], ...(rating && { rating }) })
   const read = entries.filter(entry => entry.status === 'finished')
     .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || (completionYear(b) ?? 0) - (completionYear(a) ?? 0))
@@ -24,9 +24,11 @@ export function readerSummary(entries: Entry[], saved: Saved, target: Weights, a
   const loved = read.filter(entry => (entry.rating ?? 0) >= likedRating)
   const basis = loved.length >= lovedMinimum ? loved : read
   const recent = [...saved.feedback].reverse()
-  const candidates = Object.values(saved.pools).flatMap(pool => pool.candidates.filter(({ workId }) => pool.shown.includes(workId)))
+  // Only this way's own books, so the prompt and the questions can find the same ones.
+  const candidates = Object.entries(saved.pools).filter(([id]) => (id === 'prompt') === !!prompt).flatMap(([, pool]) => pool.candidates.filter(({ workId }) => pool.shown.includes(workId)))
   return {
     target,
+    ...(prompt && { prompt }),
     benefits: wantedBenefits(answers ?? {}),
     novelty: wantsNovelty(answers ?? {}),
     type: wantedType(answers ?? {}),

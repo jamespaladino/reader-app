@@ -4,11 +4,14 @@ Approved on 2026-12-22. Changed on 2026-12-23 after James's structure review: on
 time, and two buttons on each book. Reading nutrition then moved to an Insights tab, and the
 questions became tappable options with Fiction or Nonfiction and one Search for books button.
 Tabs for Usage and Diagnostics were added on 2026-12-22, for James while he runs the experiment.
+On 2026-12-23 James asked for a second way to ask, his own prompt, to compare with the questions,
+and for one-word options with more than one answer per question.
 
 ## Goal
 
 An experimental page that shows what your reading has nourished (Artist, Warrior,
-Philosopher) and suggests five books from it. Optional questions shape the five.
+Philosopher) and suggests five books from it. Optional questions, or the reader's own prompt, shape the five.
+The experiment compares the two.
 
 ## Who it's for
 
@@ -36,11 +39,11 @@ what it develops in a reader, and have no benefits.
 
 | Screen | Purpose | States |
 | --- | --- | --- |
-| Suggestions | See what your reading nourishes and find what to read next | empty, unclassified, classifying, nutrition, insights, diagnostics, usage, suggesting, suggestions, answered, replacing, error, unavailable |
+| Suggestions | See what your reading nourishes and find what to read next | empty, unclassified, classifying, nutrition, insights, diagnostics, usage, suggesting, suggestions, answered, prompt, prompted, replacing, error, unavailable |
 
 One sentence under the title says what the Artist, Warrior and Philosopher are. Then come
-these tabs: **Suggestions**, which opens first, holds the **Questions** and then the
-suggestions, and **Insights** holds **Reading nutrition**, which may move to Holster's own
+these tabs: **Suggestions**, which opens first, holds the **Questions**, or
+**Your own prompt**, and then the suggestions, and **Insights** holds **Reading nutrition**, which may move to Holster's own
 Insights later. **Diagnostics** and **Usage** are for James and only appear on the dev server,
 never in a published build. Errors show above the tabs.
 
@@ -52,10 +55,16 @@ never in a published build. Errors show above the tabs.
   books are classified yet.
 - **classifying:** progress, as books done out of the total.
 - **nutrition:** books are classified and nothing has been suggested. The **Questions**, one
-  above the other, all optional. Each of the four has a heading and tappable options that wrap
-  onto new lines. Pick one per question; tapping it again clears it. Last is **Type**, with
-  Fiction and Nonfiction as two large tiles. **Search for books** is the only button and
+  above the other, all optional. Each of the four has a heading and tappable one-word options that
+  wrap onto new lines. Pick any number; tapping one again clears it. Last is **Type**, with
+  Fiction and Nonfiction as two large tiles. Choosing both is the same as neither. **Search for books** is the only button and
   always works. On a phone it stays at the bottom of the screen.
+- **prompt:** a switch at the top of the Suggestions tab, **Questions** or **Your own prompt**,
+  shows one way of asking at a time. The prompt is a message box, up to 500 characters, with
+  **Search for books**, which works once something is typed.
+- **prompted:** five books for the prompt, in place of the message box. The same list as for the
+  questions, and **Back** returns to the prompt as typed. The switch stays, and each way keeps
+  its own set, so flipping it compares the two without a new request.
 - **insights:** the Insights tab. A Lifetime row, then a row per year, newest first. Each has
   its book count and three percentages. Selecting a row lists its books, and selecting a book
   shows its weights, benefits and rationale. One line says how many books were left out for
@@ -81,7 +90,7 @@ never in a published build. Errors show above the tabs.
 - **answered:** after searching with something chosen. The same, shaped by the answers.
   Going back and searching the other way shows that set again without a new request, so the
   two can be compared.
-- **Search for books** is also at the end of the list, always. It adds five more below, from
+- **Show more** is at the end of the list, always. It adds five more below, from
   candidates already found when there are enough, else with a new request. If too few are
   found, it says so and keeps the ones it has.
 - **replacing:** a search found too few, and its empty place says it's finding another. The others stay put.
@@ -97,7 +106,7 @@ book you've read where that helps. Its weights aren't shown. Two buttons:
 | Button | What happens |
 | --- | --- |
 | Add to library | A menu of To Read, Reading and Read. To Read and Reading add it there and count as interest. Read first asks for a rating and a year or date, both optional. The book stays in the list, and the button then shows its status and can change it |
-| Not for me | The book stays where it is with its details faded, and isn't suggested again. Nothing replaces it: new books come only from Search for books. Its buttons become **Why?**, a menu of reasons, and **Undo**. The button goes once the book has been added |
+| Not for me | The book stays where it is with its details faded, and isn't suggested again. Nothing replaces it: new books come only from Show more. Its buttons become **Why?**, a menu of reasons, and **Undo**. The button goes once the book has been added |
 
 The reasons are optional, and can be changed:
 
@@ -116,7 +125,8 @@ Adding a book, changing its status or turning it down moves nothing on the page.
 library behind the scenes. If that fails, the status goes back and a message says so. Doing
 nothing is never treated as feedback.
 
-Each action is saved with its set and any rating, so results can be looked up later. The page
+Each action is saved with its set and any rating, so results can be looked up later. A book both
+ways suggested counts for the one it was first added from. The page
 doesn't show them.
 
 ## Data
@@ -147,6 +157,8 @@ Everything here is plain code, with no AI.
   least 10%, scaled to total 100 and rounded to 5s. Recent reading of 50 / 10 / 40 gives
   a target of about 15 / 55 / 30. An equal split is a starting point, not a verdict.
 - **Answers target:** the average of the weights below, skipping answers marked –.
+- **Answers:** any number per question. Each question's chosen answers are averaged first, so
+  every question counts the same.
 - **Target with answers:** 40% reading target and 60% answers target. If every answer given
   is –, it's the reading target.
 - **Ranking a pool:** closeness to the target first, then shared benefits, authors and
@@ -155,25 +167,23 @@ Everything here is plain code, with no AI.
 
 | Question | Answer | Artist / Warrior / Philosopher | Benefits |
 | --- | --- | --- | --- |
-| 1. What would you most like to develop right now? | Creativity and self-expression | 80 / 5 / 15 | creativity, self-expression, imagination |
-| | Courage and confidence | 10 / 80 / 10 | courage, confidence, assertiveness |
-| | Clarity and understanding | 5 / 10 / 85 | clarity, judgment, perspective |
-| | Deeper relationships and connection | 70 / 10 / 20 | empathy, intimacy, connection |
-| | Discipline and execution | 5 / 85 / 10 | discipline, execution, resilience |
-| 2. What feels most lacking in your everyday life? | Beauty, play and inspiration | 80 / 10 / 10 | beauty, play, inspiration |
-| | Challenge, momentum and adventure | 10 / 80 / 10 | agency, courage, adventure |
-| | Direction, perspective and meaning | 10 / 15 / 75 | meaning, perspective, wisdom |
-| | Emotional openness and intimacy | 80 / 5 / 15 | emotional depth, intimacy, sensitivity |
-| | Nothing in particular | – | |
-| 3. Where do you already invest most of your energy? | Creating, expressing and connecting | 15 / 45 / 40 | discipline, judgment |
-| | Working, training and achieving | 45 / 10 / 45 | imagination, meaning |
-| | Thinking, studying and reflecting | 45 / 45 / 10 | self-expression, courage |
-| | A fairly balanced mix | – | |
-| 4. What kind of experience do you want from your next book? | To be moved | 80 / 5 / 15 | emotional depth, empathy |
-| | To be challenged into action | 5 / 85 / 10 | agency, discipline |
-| | To have my worldview challenged | 10 / 10 / 80 | perspective, reasoning |
-| | To discover something about myself | 40 / 10 / 50 | self-knowledge, self-awareness |
-| | Surprise me | – | Favours authors and genres new to you |
+| 1. What would you most like to develop right now? | Creativity | 80 / 5 / 15 | creativity, self-expression, imagination |
+| | Courage | 10 / 80 / 10 | courage, confidence, assertiveness |
+| | Clarity | 5 / 10 / 85 | clarity, judgment, perspective |
+| | Connection | 70 / 10 / 20 | empathy, intimacy, connection |
+| | Discipline | 5 / 85 / 10 | discipline, execution, resilience |
+| 2. What feels most lacking in your everyday life? | Beauty | 80 / 10 / 10 | beauty, play, inspiration |
+| | Adventure | 10 / 80 / 10 | agency, courage, adventure |
+| | Meaning | 10 / 15 / 75 | meaning, perspective, wisdom |
+| | Intimacy | 80 / 5 / 15 | emotional depth, intimacy, sensitivity |
+| 3. Where do you already invest most of your energy? | Creating | 15 / 45 / 40 | discipline, judgment |
+| | Working | 45 / 10 / 45 | imagination, meaning |
+| | Thinking | 45 / 45 / 10 | self-expression, courage |
+| 4. What kind of experience do you want from your next book? | Emotion | 80 / 5 / 15 | emotional depth, empathy |
+| | Action | 5 / 85 / 10 | agency, discipline |
+| | Perspective | 10 / 10 / 80 | perspective, reasoning |
+| | Reflection | 40 / 10 / 50 | self-knowledge, self-awareness |
+| | Surprise | – | Favours authors and genres new to you |
 
 Question 3 leans away from where your energy already goes. **Type** doesn't change the target:
 it limits all five books to Fiction or Nonfiction. With neither chosen, both can appear.
@@ -184,6 +194,10 @@ Two jobs on the companion server, both within the monthly budget and listed by n
 Usage in Settings. Both return JSON, which the server checks before using.
 
 - **Classify:** up to 20 books at a time.
+- **Suggest with a prompt:** the same request and ranking, with the reading target and the prompt
+  in place of answers. Every book must fit the prompt; the target and taste choose among those
+  that do. Only what kind of books it asks for is followed. The prompt and the questions can find
+  the same books, so neither is held back by the other having searched first.
 - **Suggest:** 15 candidates per set, already classified. Sends the target, wanted benefits,
   the type if one is chosen,
   top authors and genres, up to 60 titles with ratings (highest rated and most recent
@@ -195,7 +209,7 @@ Read or Reading, and books you turned down are dropped. A To Read book can be su
 button says To Read. A work that already
 has a classification keeps it.
 
-Another 15 are requested only when you press Search for books, or Try again after a search that found too few: when the pool has run out,
+Another 15 are requested only when you press Search for books or Show more, or Try again after a search that found too few: when the pool has run out,
 when the answers are different, or after three Not for me in a row in that set (not counting any
 answered Not right now or Already know it), which also drops the candidates not yet shown.
 
@@ -241,18 +255,21 @@ Suggestions
 - No suggestions show until you search. With nothing chosen, Search for books shows five from
   your reading in place of the questions.
 - One answer is enough to get a set with your answers.
-- Every question is optional, takes one answer, and clears when tapped again. There's no Skip
+- Every question is optional, takes any number of one-word answers, and each clears when tapped again. There's no Skip
   or Clear answers.
 - On a phone, Search for books is on screen without scrolling.
 - Fiction or Nonfiction alone is enough to search with, and is kept after going Back.
 - Back returns to the questions with the answers kept.
+- Your own prompt shows a message box, and Search for books works once something is typed.
+- A prompt's five books take the place of the box, and Back returns to it as typed.
+- Switching between Questions and Your own prompt shows each one's own books again.
 
 Actions
 - To Read and Reading keep the book in the list and show its new status, which can be changed.
 - Not for me fades the book where it is, and nothing replaces it or moves.
 - It asks why. Giving a reason is optional, and it can be changed.
 - Read asks for a rating and completion year, and saves with both left blank.
-- Search for books at the end of the list adds five more, as often as you like.
+- Show more at the end of the list adds five more, as often as you like.
 - Undo after Not for me brings the book back.
 - While a missing book is being found, the other four stay.
 

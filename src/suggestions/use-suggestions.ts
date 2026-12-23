@@ -5,7 +5,7 @@ import { nutritionRows } from './nutrition'
 import { currentPool, declineOf, setSize } from './pool'
 import type { Services } from './services'
 import { createSession, workIdOf } from './session'
-import type { SetId, SetView, SuggestionsModel } from './types'
+import { wayOf, type SetId, type SetView, type SuggestionsModel } from './types'
 
 const sessions = new WeakMap<Services, ReturnType<typeof createSession>>()
 function sessionFor(services: Services) {
@@ -74,7 +74,8 @@ export function useSuggestions(entries: Entry[], services: Services, start?: 'cl
   })
 
   // Without the AI the questions can't be asked, so a set that's already there shows instead, even one from earlier answers.
-  const kinds = ['answers', 'reading'] as const
+  const way = saved.way ?? 'questions'
+  const kinds = (['answers', 'reading', 'prompt'] as const).filter(id => wayOf(id) === way)
   const id = !unavailable || (saved.showing && currentPool(saved, saved.showing)) ? saved.showing
     : kinds.find(id => currentPool(saved, id)) ?? kinds.find(id => saved.pools[id])
   const pool = id && (currentPool(saved, id) ?? (unavailable ? saved.pools[id] : undefined))
@@ -94,14 +95,18 @@ export function useSuggestions(entries: Entry[], services: Services, start?: 'cl
           canDecline: !status || (status === 'want' && !added && !saved.feedback.some(item => item.workId === candidate.workId && item.action !== 'no')) }
       }) }
   }
-  // Without a set to show, such as when the first request failed, the questions come back.
+  // Without a set to show, such as when the first request failed, the questions or the prompt come back.
   const set = id && (starting || pool) ? view(id) : undefined
 
   return {
     loading, empty: !finished.length, rows, unclassified, unmatched, classifying, unavailable, set,
     asking: !set && rows.length > 0 && !unavailable,
     answers: saved.answers,
-    answer: (question, answer) => session.update(current => ({ ...current, answers: { ...current.answers, [question]: answer || undefined } })),
+    answer: (question, chosen) => session.update(current => ({ ...current, answers: { ...current.answers, [question]: chosen } })),
+    way,
+    choose: session.choose,
+    prompt: saved.prompt ?? '',
+    write: prompt => session.update(current => ({ ...current, prompt })),
     search: session.search,
     more: unavailable ? undefined : session.more,
     back: unavailable ? undefined : session.back,

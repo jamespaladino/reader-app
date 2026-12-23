@@ -12,8 +12,13 @@ Rewritten at the end of every session, so the next one starts where this one sto
   five more, searches show how long they took, and Not interested became Not for me with four
   optional reasons. Reviewed twice. Since the last review: its fixes, Rules in Diagnostics, and Not
   for me fading the book in place with nothing replacing it.
+- On 2026-12-23 James asked for a second way to ask, Your own prompt, to compare with the
+  Questions, for one-word options with several answers each, and for Show more at the end of
+  the list. All built and reviewed once; the six findings are fixed and have unit tests. The fixes
+  themselves haven't been reviewed.
+- Not tried yet: a prompt with the real AI. Usage lists both ways as Search for books.
 - `.review/new-tests.patch` holds the updated acceptance tests. They wait for James to install
-  and approve them. Five locked tests fail until then, because they describe the old behaviour.
+  and approve them. Nine locked tests fail until then, because they describe the old behaviour.
 
 ## Next, once the structure pass is approved
 

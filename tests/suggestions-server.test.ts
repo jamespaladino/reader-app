@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createCompanion, type Middleware } from '../server/companion.ts'
 import { mockProvider, type ChatProvider, type ProviderRequest } from '../server/providers.ts'
 import { checkClassified } from '../server/suggestions.ts'
+import { promptRule } from '../src/suggestions/prompts.ts'
 
 let dir: string
 let server: Server | undefined
@@ -122,6 +123,16 @@ describe('the classify and suggest routes', () => {
     expect(await titles('nonfiction')).toEqual(['A memoir'])
     expect(await titles()).toEqual(['A novel', 'A memoir'])
     expect((await post(url + '/suggest', { ...reader, type: 'poetry' })).status).toBe(400)
+  })
+
+  it('sends a prompt with its own instruction, and refuses a blank or very long one', async () => {
+    const seen: ProviderRequest[] = []
+    const url = await serve(createCompanion({ env: { HOLSTER_DATA_DIR: dir }, provider: answering({ books: [{ title: 'A novel', author: 'Someone', fiction: true, genres: [], reason: 'Because.', ...good }] }, seen) }))
+    await post(url + '/suggest', reader)
+    expect((await post(url + '/suggest', { ...reader, prompt: 'Something funny' })).status).toBe(200)
+    expect(seen.map(request => request.system.includes(promptRule))).toEqual([false, true])
+    expect(JSON.stringify(seen[1])).toContain('Something funny')
+    for (const prompt of [' ', 'a'.repeat(501)]) expect((await post(url + '/suggest', { ...reader, prompt })).status).toBe(400)
   })
 
   it('answers usefully in mock mode without touching the ledger', async () => {
