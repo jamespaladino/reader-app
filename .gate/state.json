@@ -1,7 +1,33 @@
 {
   "project": "holster-reading-library",
-  "stage": "spec",
+  "stage": "structure",
   "status": "working",
   "submitted": null,
-  "history": []
+  "history": [
+    {
+      "date": "2026-12-23T01:18:08.296Z",
+      "stage": "spec",
+      "event": "submit",
+      "what": "Spec and 24 acceptance tests for the Suggestions page. Read SPEC.md; the tests are listed there in plain words. All 24 fail for now because the page doesn't exist.",
+      "review": null,
+      "commit": "c893a26"
+    },
+    {
+      "date": "2026-12-23T01:20:32.226Z",
+      "stage": "spec",
+      "event": "ok",
+      "note": null
+    },
+    {
+      "date": "2026-12-23T01:20:32.229Z",
+      "stage": "spec",
+      "event": "tests-locked",
+      "files": [
+        "tests/acceptance/helpers.ts",
+        "tests/acceptance/suggestions.spec.ts"
+      ]
+    }
+  ],
+  "review": null,
+  "acceptanceHash": "57d039b4c4d8bf1ed810faa175d5362d84eecb6f99182e7bd8cb209e0d6bc126"
 }
