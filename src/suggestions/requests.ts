@@ -16,6 +16,8 @@ export type SuggestRequest = {
   benefits: string[]
   // Prefer authors and genres that are new to the reader.
   novelty: boolean
+  // Only this type of book. Missing for either.
+  type?: 'fiction' | 'nonfiction'
   authors: string[]
   genres: string[]
   read: Title[]

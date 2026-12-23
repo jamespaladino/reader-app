@@ -2,7 +2,7 @@
   "project": "holster-reading-library",
   "stage": "structure",
   "status": "working",
-  "submitted": "Structure pass of the Suggestions page, with your review decisions built in. Try it at /#suggestions, or see every state at /preview.html. Open: errors show at the top of the page; Open Library's cover server isn't answering, so covers stay grey; the last fixes are tested but not reviewed again.",
+  "submitted": "Reading nutrition is now in an Insights tab, and the page opens on the questions. Try it at /#suggestions, or see every state at /preview.html. Open: errors show at the top of the page; closing the app mid-add loses that add; two open tabs can briefly disagree about a book being added; if two adds in one place both fail, only one comes back into view; the last review's fixes are tested but not reviewed again.",
   "history": [
     {
       "date": "2026-12-23T01:18:08.296Z",
@@ -60,8 +60,22 @@
         "tests/acceptance/helpers.ts",
         "tests/acceptance/suggestions.spec.ts"
       ]
+    },
+    {
+      "date": "2026-12-23T02:59:49.273Z",
+      "stage": "structure",
+      "event": "submit",
+      "what": "Reading nutrition is now in an Insights tab, and the page opens on the questions. Try it at /#suggestions, or see every state at /preview.html. Open: errors show at the top of the page; closing the app mid-add loses that add; two open tabs can briefly disagree about a book being added; if two adds in one place both fail, only one comes back into view; the last review's fixes are tested but not reviewed again.",
+      "review": "/Users/jamespaladino/dev/lifestyle-app/.gate/shots/structure-3/index.html",
+      "commit": "2c24a11"
+    },
+    {
+      "date": "2026-12-23T03:02:47.419Z",
+      "stage": "structure",
+      "event": "no",
+      "reason": "Restructure the questions like the Mood Search reference: tappable options, everything optional, add Fiction / Nonfiction, one Search for books button, and remove Skip and Clear answers."
     }
   ],
-  "review": "/Users/jamespaladino/dev/lifestyle-app/.gate/shots/structure-2/index.html",
+  "review": "/Users/jamespaladino/dev/lifestyle-app/.gate/shots/structure-3/index.html",
   "acceptanceHash": "51999be271917e6b9a9287248f352e6e4bd243103648872dfa612c04c24dc2ac"
 }

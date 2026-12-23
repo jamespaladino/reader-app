@@ -129,16 +129,3 @@ export function undoDecline(saved: Saved, placed: Placed): Saved {
   const pools = pool?.id === placed.poolId ? { ...saved.pools, [placed.set]: { ...pool, declines: Math.max(0, pool.declines - 1) } } : saved.pools
   return putBack({ ...saved, feedback, pools }, placed)
 }
-
-export function describeResults(feedback: Feedback[], set: SetId) {
-  const of = (action: Feedback['action']) => feedback.filter(item => item.set === set && item.action === action)
-  const [read, reading, want, no] = [of('read'), of('reading'), of('want'), of('no')]
-  const good = read.filter(item => (item.rating ?? 0) >= 4).length
-  const parts = [
-    want.length && `${want.length} added to To Read`,
-    reading.length && `${reading.length} added to Reading`,
-    read.length && `${read.length} already read${good ? ` (${good} rated 4 or 5)` : ''}`,
-    no.length && `${no.length} not interested`,
-  ].filter(Boolean)
-  return parts.length ? 'So far: ' + parts.join(', ') + '.' : undefined
-}

@@ -98,6 +98,17 @@ describe('the classify and suggest routes', () => {
     expect((await post(remote + '/classify', { books })).status).toBe(401)
   })
 
+  it('returns only the type of book that was asked for', async () => {
+    const suggested = (title: string, fiction: boolean) => ({ title, author: 'Someone', fiction, genres: [], reason: 'Because.', ...good })
+    const provider = answering({ books: [suggested('A novel', true), suggested('A memoir', false)] })
+    const url = await serve(createCompanion({ env: { HOLSTER_DATA_DIR: dir }, provider }))
+    const titles = async (type?: string) => (await (await post(url + '/suggest', { ...reader, type })).json()).books.map((book: { title: string }) => book.title)
+    expect(await titles('fiction')).toEqual(['A novel'])
+    expect(await titles('nonfiction')).toEqual(['A memoir'])
+    expect(await titles()).toEqual(['A novel', 'A memoir'])
+    expect((await post(url + '/suggest', { ...reader, type: 'poetry' })).status).toBe(400)
+  })
+
   it('answers usefully in mock mode without touching the ledger', async () => {
     const url = await serve(createCompanion({ env: { HOLSTER_DATA_DIR: dir }, provider: mockProvider({ delayMs: 0 }) }))
     expect((await (await post(url + '/classify', { books })).json()).books).toHaveLength(2)

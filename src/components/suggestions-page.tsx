@@ -3,12 +3,11 @@ import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } f
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { FieldLabel, Field } from '@/components/ui/field'
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item'
 import { Progress } from '@/components/ui/progress'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Spinner } from '@/components/ui/spinner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { archetypes } from '@/insights/classification'
 import { cn } from '@/lib/utils'
 import { questions } from '@/suggestions/questions'
@@ -19,11 +18,10 @@ import { Benefits, greyscale, ReadDialog, runAction, SuggestedBook, type ButtonA
 
 const about = 'Books feed three capacities: the Artist feels and expresses, the Warrior acts, and the Philosopher understands.'
 
-// The heading of Questions or of the suggestions, which take each other's place. Focus moves to whichever arrives.
-const sectionHeading = {
-  'data-section-heading': true, tabIndex: -1,
-  className: 'scroll-mt-4 rounded-sm text-2xl outline-none focus-visible:ring-1 focus-visible:ring-ring',
-}
+// The questions and the suggestions take each other's place, and focus moves to whichever arrives. Neither has a heading
+// on screen, so each is named for screen readers.
+const section = (label: string) => ({ 'data-section': true, tabIndex: -1, 'aria-label': label })
+const sectionStyle = 'scroll-mt-4 rounded-lg outline-none focus-visible:ring-1 focus-visible:ring-ring'
 
 // Not a stop of its own when tabbing, but focus lands here when the Classify button goes.
 const panel = { tabIndex: -1, className: 'rounded-lg text-base focus-visible:ring-1 focus-visible:ring-ring' }
@@ -43,17 +41,18 @@ export function SuggestionsPage({ model, tab = 'suggestions' }: { model: Suggest
   // The book whose Read dialog is open, and the place it was opened from.
   const [asking, setAsking] = useState<{ set: SetId; index: number; candidate: Candidate }>()
   const askedAt = useRef<number>(undefined)
-  // Submit, Skip or Change answers has been pressed, so focus follows the section that arrives.
+  // Search for books or Back has been pressed, so focus follows the section that arrives.
   const swapped = useRef(false)
-  const section = model.asking ? 'questions' : model.set ? 'set' : undefined
+  const showing = model.asking ? 'questions' : model.set ? 'set' : undefined
 
   // The pressed button leaves with its section, as does a set whose first request fails.
   useEffect(() => {
     if (!swapped.current || document.activeElement !== document.body) return
-    const heading = document.querySelector<HTMLElement>('[data-section-heading]')
-    heading?.focus({ preventScroll: true })
-    heading?.scrollIntoView({ block: 'nearest' })
-  }, [section])
+    const arrived = document.querySelector<HTMLElement>('[data-section]')
+    arrived?.focus({ preventScroll: true })
+    // Its start, since it can be taller than the screen.
+    if (arrived && arrived.getBoundingClientRect().top < 0) arrived.scrollIntoView({ block: 'start' })
+  }, [showing])
 
   // Closing the dialog puts focus back in the place it was opened from.
   useEffect(() => {
@@ -96,7 +95,7 @@ export function SuggestionsPage({ model, tab = 'suggestions' }: { model: Suggest
           <Classify model={model} />
           {model.asking && <Questions model={model} swap={() => { swapped.current = true }} />}
           {set && <SuggestionSet set={set}
-            changeAnswers={model.changeAnswers && (() => { swapped.current = true; model.changeAnswers?.() })}
+            back={model.back && (() => { swapped.current = true; model.back?.() })}
             stuck={!!model.error || !!model.unavailable}
             press={(candidate, action) => void runAction(model.act, set.id, candidate, action)}
             read={(index, candidate) => { askedAt.current = index; setAsking({ set: set.id, index, candidate }) }} />}
@@ -238,46 +237,35 @@ function RowBooks({ row, close }: { row: NutritionRow; close: () => void }) {
   </Modal>
 }
 
-function Questions({ model, swap }: { model: SuggestionsModel; swap: () => void }) {
-  const heading = useId()
-  const id = useId()
-  const answered = Object.values(model.answers).some(Boolean)
+// A chosen option is filled solid, also under the pointer. Its border still changes when focused. The bottom scroll
+// margin keeps a focused option clear of the phone's Search button and navigation.
+const option = 'h-auto min-h-8 max-w-full shrink scroll-mb-32 py-1.5 whitespace-normal md:scroll-mb-0 '
+  + 'data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground '
+  + 'data-[state=on]:hover:bg-primary data-[state=on]:hover:text-primary-foreground data-[state=on]:focus-visible:border-ring'
 
-  return <section aria-labelledby={heading} className="@container grid grid-cols-1 gap-4">
-    <div className="flex flex-wrap items-baseline gap-x-3">
-      <h2 id={heading} {...sectionHeading}>Questions</h2>
-      <p className="text-sm text-muted-foreground">Optional.</p>
-    </div>
-    {/* Each question and its answers share two rows, so the answers line up across columns. */}
-    <div className="grid grid-cols-1 gap-x-6 @xl:grid-cols-2 @4xl:grid-cols-4">
-      {questions.map(question => <div key={question.id} className="row-span-2 mb-5 grid grid-rows-subgrid gap-y-3">
-        <p id={id + question.id} className="text-sm leading-snug font-medium">{question.text}</p>
-        <RadioGroup aria-labelledby={id + question.id} className="content-start gap-2.5"
+function Questions({ model, swap }: { model: SuggestionsModel; swap: () => void }) {
+  const id = useId()
+
+  return <section {...section('Questions')} className={cn(sectionStyle, 'grid max-w-xl grid-cols-1 gap-6')}>
+    {questions.map(question => {
+      // Type is two large tiles side by side; the others are pills that wrap. A toggle rises when focused, so each
+      // group is isolated to keep it under the Search button and the navigation.
+      const tiles = question.id === 'type'
+      return <div key={question.id} className="grid gap-3">
+        <h2 id={id + question.id} className="text-base leading-snug font-medium">{question.text}</h2>
+        <ToggleGroup type="single" variant="outline" role="radiogroup" aria-labelledby={id + question.id}
+          className={cn('isolate w-full', tiles ? 'grid grid-cols-2' : 'flex-wrap')}
           value={model.answers[question.id] ?? ''} onValueChange={answer => model.answer(question.id, answer)}>
-          {question.options.map(option => <Field key={option.label} orientation="horizontal" className="items-start!">
-            <RadioGroupItem value={option.label} id={id + question.id + option.label} />
-            <FieldLabel htmlFor={id + question.id + option.label} className="font-normal">{option.label}</FieldLabel>
-          </Field>)}
-        </RadioGroup>
-      </div>)}
-    </div>
-    <div className="-mt-4 flex flex-wrap gap-2">
-      <Button disabled={!model.canSubmit} onClick={() => { swap(); model.submit() }}>Submit</Button>
-      <Button variant="outline" onClick={() => { swap(); model.skip() }}>Skip</Button>
-      {/* This button goes once pressed, so focus moves to the heading. */}
-      {answered && <Button variant="ghost" onClick={event => {
-        event.currentTarget.closest('section')?.querySelector<HTMLElement>('[data-section-heading]')?.focus({ preventScroll: true })
-        model.clearAnswers()
-      }}>Clear answers</Button>}
+          {question.options.map(({ label }) => <ToggleGroupItem key={label} value={label}
+            className={cn(option, tiles ? 'min-h-24 text-base' : 'rounded-full px-3')}>{label}</ToggleGroupItem>)}
+        </ToggleGroup>
+      </div>
+    })}
+    {/* On phones the button stays just above the navigation bar, whose height and safe area the offset repeats. */}
+    <div className="sticky bottom-[calc(47px+.26rem+max(.26rem,env(safe-area-inset-bottom)))] border-t bg-background py-3 md:static md:border-0 md:py-0">
+      <Button className="w-full md:w-auto" onClick={() => { swap(); model.search() }}>Search for books</Button>
     </div>
   </section>
-}
-
-function Total({ label, weights }: { label: string; weights: Weights }) {
-  return <div role="group" aria-label={label} className="grid grid-cols-1 items-baseline gap-x-4 gap-y-1 @lg:grid-cols-[5.5rem_minmax(0,1fr)]">
-    <span className="text-sm font-medium">{label}</span>
-    <Mix weights={weights} />
-  </div>
 }
 
 function Finding({ label, className }: { label: string; className?: string }) {
@@ -286,25 +274,14 @@ function Finding({ label, className }: { label: string; className?: string }) {
   </div>
 }
 
-function SuggestionSet({ set, stuck, changeAnswers, press, read }: {
-  set: SetView; stuck: boolean; changeAnswers?: () => void
+function SuggestionSet({ set, stuck, back, press, read }: {
+  set: SetView; stuck: boolean; back?: () => void
   press: (candidate: Candidate, action: ButtonAction) => void; read: (index: number, candidate: Candidate) => void
 }) {
-  const heading = useId()
   const starting = set.finding && set.books.every(book => !book)
 
-  return <section aria-labelledby={heading} className="grid min-w-0 grid-cols-1">
-    <div className="flex min-h-8 flex-wrap items-center justify-between gap-3 pb-3">
-      <h2 id={heading} {...sectionHeading}>{setNames[set.id]}</h2>
-      {changeAnswers && <Button variant="outline" onClick={changeAnswers}>Change answers</Button>}
-    </div>
-    <div className="@container pb-3">
-      <div className="grid max-w-xl gap-1">
-        <Total label="Target" weights={set.target} />
-        {/* Hidden rather than removed while a place is empty, so the books below don't move. */}
-        {set.actual && <div className={cn(!set.books.every(Boolean) && 'invisible')}><Total label="These five" weights={set.actual} /></div>}
-      </div>
-    </div>
+  return <section {...section(setNames[set.id])} className={cn(sectionStyle, 'grid min-w-0 grid-cols-1')}>
+    {back && <Button variant="ghost" className="-ml-2.5 mb-3 justify-self-start" onClick={back}><ChevronLeft />Back</Button>}
     {set.books.map((item, index) => <Place key={index} index={index} content={item ? item.candidate.workId + ' ' + item.onToRead : ''}>
       {item ? <SuggestedBook candidate={item.candidate} onToRead={item.onToRead}
           press={action => press(item.candidate, action)} read={() => read(index, item.candidate)} />
@@ -312,6 +289,5 @@ function SuggestionSet({ set, stuck, changeAnswers, press, read }: {
         : set.finding ? <Finding label="Finding another book…" className="border-t py-6" />
         : stuck && <p className="border-t py-6 text-sm text-muted-foreground">No replacement yet.</p>}
     </Place>)}
-    {set.results && <p className="border-t pt-3 text-sm text-muted-foreground">{set.results}</p>}
   </section>
 }

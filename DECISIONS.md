@@ -3,6 +3,18 @@
 One line per decision, newest first: the date, what was decided and why. Include
 reverts and anything that was rejected, since git records what changed but not why.
 
+- 2026-12-23: The "So far" line counting results is gone from the page, at James's request. The
+  actions are still saved, so the experiment can be judged from them.
+- 2026-12-23: Suggested books no longer show their weights, for now, and the Questions,
+  Optional, From your reading and With your answers headings are gone. James asked for this.
+  From your reading went with its twin. Screen readers still get the names.
+- 2026-12-23: Change answers becomes a Back button, and the set no longer shows its target or
+  what the five add up to. James: the user doesn't need to know this, it's the "secret sauce"
+  behind the suggestions.
+- 2026-12-23: The questions become tappable options, after a Mood Search screen James likes.
+  Everything is optional, so one Search for books button replaces Submit and Skip, and tapping
+  an option again replaces Clear answers. Fiction or Nonfiction limits the whole set. Options
+  wrap rather than scroll sideways, so none are hidden. Icons wait for the style pass.
 - 2026-12-23: Left as they are for the experiment: closing the app while a book is being added
   loses that add, and two open tabs can briefly disagree about it. Fixing either means saving
   unfinished adds.

@@ -17,7 +17,7 @@ const classifyInput = z.object({
   })).min(1).max(classifyBatch),
 })
 const suggestInput = z.object({
-  target: weightsSchema, benefits: z.array(text(60)).max(20), novelty: z.boolean(),
+  target: weightsSchema, benefits: z.array(text(60)).max(20), novelty: z.boolean(), type: z.enum(['fiction', 'nonfiction']).optional(),
   authors: z.array(text(200)).max(8), genres: z.array(text(100)).max(8), read: titles(60), toRead: titles(30),
   interested: z.array(text(500)).max(20), declined: z.array(text(500)).max(20), avoid: z.array(text(500)).max(60),
 })
@@ -53,10 +53,12 @@ The message describes the reader:
 - interested and declined are earlier recommendations they liked or turned down. Learn from both.
 - benefits, when given, are what they want to develop now.
 - novelty true means they want surprises: prefer authors and genres that aren't in their lists.
+- type, when given, is the only kind of book to recommend, whatever they usually read.
 - Never recommend anything in read, declined or avoid.
 
 Vary the authors: at most one book each.
 
+fiction: true for novels, stories, plays and poetry; false for everything else, including memoir and essays.
 genres: 1 to 3 broad genres.
 reason: one or two plain sentences, at most 35 words, telling this reader why the book suits them. Where it helps, name one book from read and say how this one builds on, complements or challenges it. Only name books from read as ones they have read. Don't mention percentages, targets or this app.`
 
@@ -136,7 +138,7 @@ export function classifyJob(body: unknown): Job {
 }
 
 const suggestedShape = z.object({
-  title: z.string().trim().min(1).max(500), author: z.string().trim().min(1).max(200),
+  fiction: z.boolean(), title: z.string().trim().min(1).max(500), author: z.string().trim().min(1).max(200),
   genres: z.array(z.string().trim().min(1).max(60)).transform(genres => genres.slice(0, 3)), reason: z.string().trim().min(1).max(600),
 })
 
@@ -144,18 +146,22 @@ export function suggestJob(body: unknown): Job {
   const input = suggestInput.parse(body)
   const known = new Set([...input.read.map(book => book.title), ...input.declined, ...input.avoid].map(title => title.toLowerCase()))
   // Closest to the target first, so the mock's two sets differ too.
-  const mock = mockCandidates.filter(book => !known.has(book.title.toLowerCase()))
+  const allowed = (fiction: boolean) => !input.type || fiction === (input.type === 'fiction')
+  const mock = mockCandidates.map(book => ({ ...book, fiction: book.genres.some(genre => /fiction/i.test(genre)) }))
+    .filter(book => !known.has(book.title.toLowerCase()) && allowed(book.fiction))
     .map(book => ({ book, gap: archetypes.reduce((sum, name) => sum + Math.abs(book[name.toLowerCase() as 'artist' | 'warrior' | 'philosopher'] - input.target[name]), 0) }))
     .sort((a, b) => a.gap - b.gap).slice(0, candidateCount)
     .map(({ book }) => ({ ...book, rationale: 'A mock classification. No AI was called.', reason: 'A mock reason. No AI was called.' }))
   return {
     feature: 'suggest-books', system: suggestSystem, message: JSON.stringify(input),
-    schema: listOf({ title: string, author: string, genres: strings, reason: string }),
+    schema: listOf({ title: string, author: string, fiction: { type: 'boolean' }, genres: strings, reason: string }),
     mock: JSON.stringify({ books: mock }),
     parse(answer, model): SuggestResponse {
       return { model, books: parseBooks(answer, (item, classified) => {
         const parsed = suggestedShape.safeParse(item)
-        return parsed.success ? { ...parsed.data, ...classified } : null
+        if (!parsed.success) return null
+        const { fiction, ...book } = parsed.data
+        return allowed(fiction) ? { ...book, ...classified } : null
       }) }
     },
   }

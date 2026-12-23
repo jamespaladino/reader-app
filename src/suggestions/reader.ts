@@ -1,7 +1,7 @@
 // The compact summary of a reader that a suggestion request sends, in place of the whole library.
 import type { Entry } from '../library.ts'
 import { completionYear } from './nutrition.ts'
-import { wantedBenefits, wantsNovelty } from './questions.ts'
+import { wantedBenefits, wantedType, wantsNovelty } from './questions.ts'
 import type { SuggestRequest } from './requests.ts'
 import type { Answers, Saved, Weights } from './types.ts'
 
@@ -28,6 +28,7 @@ export function readerSummary(entries: Entry[], saved: Saved, target: Weights, a
     target,
     benefits: wantedBenefits(answers ?? {}),
     novelty: wantsNovelty(answers ?? {}),
+    type: wantedType(answers ?? {}),
     authors: mostCommon(basis.flatMap(entry => entry.book.authors), 8),
     genres: mostCommon(basis.flatMap(entry => entry.book.genres), 8),
     read: read.slice(0, readLimit).map(title),

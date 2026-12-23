@@ -9,7 +9,6 @@ import { Field, FieldTitle } from '@/components/ui/field'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { blankReading, statuses, type Reading, type Status } from '@/library'
 import type { Action, Candidate, SetId, SuggestionsModel } from '@/suggestions/types'
-import { ArchetypeWeightRows } from './archetype-weights'
 import { Completion, errorMessage } from './book-forms'
 import { Cover, FormField, Menu, Modal } from './common'
 import { statusIcons } from './status-icons'
@@ -49,23 +48,19 @@ export function SuggestedBook({ candidate, onToRead, press, read }: {
 }) {
   const { book, classification, reason, workId } = candidate
 
-  // Narrow: cover and title, then the rest across the full width. Wider: the cover keeps its own column. Widest:
-  // the weights and actions move to a third column.
+  // Narrow: cover and title, then the rest across the full width. Wider: the cover keeps its own column.
   return <article className="@container border-t py-6">
-    <div className="grid grid-cols-[6rem_minmax(0,1fr)] gap-4 @md:grid-rows-[auto_auto_1fr] @3xl:grid-cols-[7rem_minmax(0,1fr)_18rem] @3xl:grid-rows-[auto_1fr] @3xl:gap-x-8">
-      <Cover key={workId} book={book} className="self-start @md:row-span-3 @3xl:row-span-2" />
+    <div className="grid grid-cols-[6rem_minmax(0,1fr)] gap-4 @md:grid-rows-[auto_1fr] @3xl:grid-cols-[7rem_minmax(0,1fr)] @3xl:gap-x-8">
+      <Cover key={workId} book={book} className="self-start @md:row-span-2" />
       <div className="min-w-0 self-center @md:self-start">
-        <h3 className="text-lg leading-snug wrap-anywhere">{book.title}</h3>
+        <h2 className="text-lg leading-snug wrap-anywhere">{book.title}</h2>
         <p className="text-sm text-muted-foreground">{book.authors.join(', ') || 'Unknown author'}</p>
         {onToRead && <p className="mt-1 text-sm font-medium">On your To Read list</p>}
       </div>
       <div className="col-span-full grid content-start gap-3 @md:col-span-1 @md:col-start-2">
-        <p role="note" aria-label="Why this book" className="text-sm">{reason}</p>
+        <p role="note" aria-label="Why this book" className="max-w-prose text-sm">{reason}</p>
         <Benefits benefits={classification.benefits} />
-      </div>
-      <div className="col-span-full grid content-start gap-4 @md:col-span-1 @md:col-start-2 @3xl:col-start-3 @3xl:row-span-2 @3xl:row-start-1">
-        <ArchetypeWeightRows weights={classification.weights} />
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="mt-1 flex flex-wrap items-center gap-2">
           <Menu label="Add to library" textTrigger align="start"
             trigger={<>Add to library<ChevronDown className="text-muted-foreground" aria-hidden="true" /></>}>
             {(Object.keys(statuses) as Status[]).filter(status => !(onToRead && status === 'want')).map(status => {

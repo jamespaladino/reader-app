@@ -7,6 +7,7 @@ export type Classification = { weights: Weights; benefits: string[]; rationale: 
 
 // The two kinds of set, shown one at a time: from reading alone, and from reading and the answers to the questions.
 export type SetId = 'reading' | 'answers'
+// Names for screen readers; neither shows on the page.
 export const setNames: Record<SetId, string> = { reading: 'From your reading', answers: 'With your answers' }
 
 // `genres` are the AI's, used only for ranking. A book added to the library gets Open Library's.
@@ -20,7 +21,7 @@ export type Feedback = {
 }
 
 export type Answers = Partial<Record<QuestionId, string>>
-export type QuestionId = 'develop' | 'lacking' | 'energy' | 'experience'
+export type QuestionId = 'develop' | 'lacking' | 'energy' | 'experience' | 'type'
 
 export type Pool = {
   id: string
@@ -51,13 +52,8 @@ export type NutritionRow = { label: string; weights: Weights; books: { entry: En
 
 export type SetView = {
   id: SetId
-  target: Weights
-  // What the books showing add up to; missing while there are none.
-  actual?: Weights
   books: ({ candidate: Candidate; onToRead: boolean } | null)[]
   finding: boolean
-  // What came of this set's suggestions so far, in a sentence. Missing until a book is acted on.
-  results?: string
 }
 
 // Everything the page shows and does. The component holds no logic of its own.
@@ -71,18 +67,16 @@ export type SuggestionsModel = {
   unclassified: number
   unmatched: number
   classifying?: { done: number; total: number }
-  // The questions show until they're submitted or skipped, in place of the set.
+  // The questions show until Search for books is pressed, in place of the set.
   asking: boolean
   answers: Answers
+  // An empty answer clears it.
   answer(question: QuestionId, answer: string): void
-  clearAnswers(): void
-  // False until something is answered.
-  canSubmit: boolean
-  // Shows five with the answers, or from reading alone. Asks the AI only when there's no such set already.
-  submit(): void
-  skip(): void
-  // Back to the questions. Missing while a set is being found, and when AI requests can't be made.
-  changeAnswers?(): void
+  // Shows five with the answers, or from reading alone when nothing is answered. Asks the AI only when there's no such
+  // set already.
+  search(): void
+  // Back to the questions. A request already on its way carries on. Missing when AI requests can't be made.
+  back?(): void
   set?: SetView
   error?: string
   retry(): void

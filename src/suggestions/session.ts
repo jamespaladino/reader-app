@@ -108,17 +108,20 @@ export function createSession(services: Services) {
         if (needsMore(state.saved.pools[id])) throw new Error("Couldn't find enough new books. Try again.")
       })
     } catch (error) {
-      // A set that's short asks for more by itself once the error clears. If different answers were submitted while
-      // this was topping up the old set, trying again finds one for them.
+      // A set that's short asks for more by itself once the error clears. Otherwise trying again searches with the
+      // answers as they are by then, which may have changed since.
       const pool = currentPool(state.saved, id)
       const wanted = kind === 'set' || (!pool && state.saved.showing === id)
-      set({ failure: { message: message(error), retry: wanted && !needsMore(pool) ? () => void find(id, 'set') : undefined } })
+      set({ failure: { message: message(error), retry: wanted && !needsMore(pool) ? search : undefined } })
     } finally {
       set({ finding: { ...state.finding, [id]: undefined } })
     }
     // Different answers were submitted in the meantime.
     if (ran && !state.failure && state.saved.showing === id && !currentPool(state.saved, id)) void find(id, 'set')
   }
+
+  // With nothing answered, five from reading alone.
+  const search = () => show(Object.values(state.saved.answers).some(Boolean) ? 'answers' : 'reading')
 
   // Shows a kind of set, and finds one only if there isn't one already.
   function show(id: SetId) {
@@ -163,6 +166,6 @@ export function createSession(services: Services) {
     open() { if (!state.classifying) set({ classifications: {} }); update(current => current) },
     fail(error: unknown, retry: () => void) { set({ failure: { message: message(error), retry } }) },
     retry() { const failure = state.failure; set({ failure: undefined }); failure?.retry?.() },
-    update, learn, targetFor, classify, find, show, act,
+    update, learn, targetFor, classify, find, show, search, act,
   }
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { archetypes } from '../src/insights/classification.ts'
 import { blankBook, blankReading, type Entry, type Status } from '../src/library.ts'
 import { answersTarget, averageWeights, nutritionRows, readingTarget, toHundred } from '../src/suggestions/nutrition.ts'
-import { clearPlace, describeResults, needsMore, newPool, rank, recordFeedback, refill, settle, undoDecline } from '../src/suggestions/pool.ts'
+import { clearPlace, needsMore, newPool, rank, recordFeedback, refill, settle, undoDecline } from '../src/suggestions/pool.ts'
 import { questions } from '../src/suggestions/questions.ts'
 import { readerSummary } from '../src/suggestions/reader.ts'
 import { tidyNames } from '../src/suggestions/services.ts'
@@ -68,6 +68,7 @@ describe('nutrition', () => {
   it('blends 40% reading with 60% answers, and ignores answers that say nothing about the mix', () => {
     const reading = mix(20, 50, 30)
     expect(answersTarget(reading, { develop: 'Courage and confidence' })).toEqual(toHundred(mix(14, 68, 18), 5))
+    expect(answersTarget(reading, { type: 'Fiction' })).toEqual(reading)
     expect(answersTarget(reading, { lacking: 'Nothing in particular', experience: 'Surprise me' })).toEqual(reading)
   })
 
@@ -157,14 +158,6 @@ describe('pools', () => {
     // Surprise me puts the unfamiliar genre first.
     expect(rank([liked, near], mix(10, 80, 10), [], taste([loved]), true)[0].workId).toBe('OL2W')
   })
-
-  it('counts results by set, and good ratings apart', () => {
-    let saved = start(range(1, 15))
-    saved = settle(applyAction(saved, 'reading', shown(saved)[0]!, 'read', 5), taste())
-    saved = settle(applyAction(saved, 'reading', shown(saved)[0]!, 'want'), taste())
-    expect(describeResults(saved.feedback, 'reading')).toBe('So far: 1 added to To Read, 1 already read (1 rated 4 or 5).')
-    expect(describeResults(saved.feedback, 'answers')).toBeUndefined()
-  })
 })
 
 describe('the reader summary', () => {
@@ -175,6 +168,8 @@ describe('the reader summary', () => {
       entry(999, { status: 'reading' }, { title: 'Reading now' }),
     ]
     const summary = readerSummary(entries, blankSaved, mix(30, 40, 30))
+    expect(summary.type).toBeUndefined()
+    expect(readerSummary(entries, blankSaved, mix(30, 40, 30), { type: 'Nonfiction' }).type).toBe('nonfiction')
     expect(summary.read).toHaveLength(60)
     expect(summary.read[0].rating).toBe(5)
     expect(summary.toRead).toHaveLength(30)

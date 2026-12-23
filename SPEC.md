@@ -1,14 +1,13 @@
 # Holster Suggestions: spec
 
 Approved on 2026-12-22. Changed on 2026-12-23 after James's structure review: one set at a
-time, shown once the questions are submitted or skipped, and two buttons on each book. Reading
-nutrition then moved to an Insights tab.
+time, and two buttons on each book. Reading nutrition then moved to an Insights tab, and the
+questions became tappable options with Fiction or Nonfiction and one Search for books button.
 
 ## Goal
 
 An experimental page that shows what your reading has nourished (Artist, Warrior,
-Philosopher) and suggests five books from it. Up to four optional questions shape the
-five.
+Philosopher) and suggests five books from it. Optional questions shape the five.
 
 ## Who it's for
 
@@ -50,18 +49,22 @@ Insights later. Errors show above the tabs.
   above the questions or the set and counts only the rest. Until then, Insights says no
   books are classified yet.
 - **classifying:** progress, as books done out of the total.
-- **nutrition:** books are classified and nothing has been suggested. The four **Questions**,
-  with **Submit**, available once one is answered, and **Skip**.
+- **nutrition:** books are classified and nothing has been suggested. The **Questions**, one
+  above the other, all optional. Each of the four has a heading and tappable options that wrap
+  onto new lines. Pick one per question; tapping it again clears it. Last is **Type**, with
+  Fiction and Nonfiction as two large tiles. **Search for books** is the only button and
+  always works. On a phone it stays at the bottom of the screen.
 - **insights:** the Insights tab. A Lifetime row, then a row per year, newest first. Each has
   its book count and three percentages. Selecting a row lists its books, and selecting a book
   shows its weights, benefits and rationale. One line says how many books were left out for
   having no Open Library match.
 - **suggesting:** says it's finding books. The rest of the page stays usable.
-- **suggestions:** after Skip. One set, **From your reading**, in place of the questions,
-  with its target, what the five add up to, and five books. **Change answers** goes back to
-  the questions.
-- **answered:** after Submit. The same, as **With your answers**. Going back and choosing
-  the other shows that set again without a new request, so the two can be compared.
+- **suggestions:** after searching with nothing chosen. Five books in place of the
+  questions. **Back** returns to the questions with the answers kept. The target and what the
+  five add up to aren't shown: they're how the suggestions work, not something to read.
+- **answered:** after searching with something chosen. The same, shaped by the answers.
+  Going back and searching the other way shows that set again without a new request, so the
+  two can be compared.
 - **replacing:** one book's place says it's finding another. The other four stay put.
 - **error:** what went wrong, and **Try again**. Everything already loaded stays.
 - **unavailable:** no AI server, or this device needs the access code. Says what to do.
@@ -69,8 +72,8 @@ Insights later. Errors show above the tabs.
 
 ### A suggested book
 
-Cover, title, author, three weights, 3 to 6 benefits, and one or two sentences on why it
-suits you, naming a book you've read where that helps. Two buttons:
+Cover, title, author, 3 to 6 benefits, and one or two sentences on why it suits you, naming a
+book you've read where that helps. Its weights aren't shown. Two buttons:
 
 | Button | What happens |
 | --- | --- |
@@ -82,8 +85,8 @@ The book is added to the library behind the scenes. If that fails, it returns to
 and a message says so. Doing
 nothing is never treated as feedback.
 
-Once you've acted on a book, a line under the set counts the results. Books already read
-and rated 4 or 5 show the taste is right. Books added to To Read are discoveries.
+Each action is saved with its set and any rating, so results can be looked up later. The page
+doesn't show them.
 
 ## Data
 
@@ -140,7 +143,8 @@ Everything here is plain code, with no AI.
 | | To discover something about myself | 40 / 10 / 50 | self-knowledge, self-awareness |
 | | Surprise me | – | Favours authors and genres new to you |
 
-Question 3 leans away from where your energy already goes.
+Question 3 leans away from where your energy already goes. **Type** doesn't change the target:
+it limits all five books to Fiction or Nonfiction. With neither chosen, both can appear.
 
 ### AI requests
 
@@ -149,16 +153,18 @@ Usage in Settings. Both return JSON, which the server checks before using.
 
 - **Classify:** up to 20 books at a time.
 - **Suggest:** 15 candidates per set, already classified. Sends the target, wanted benefits,
+  the type if one is chosen,
   top authors and genres, up to 60 titles with ratings (highest rated and most recent
   first), up to 30 To Read titles, and recent feedback.
 
-Every candidate is matched on Open Library first. Unmatched books, books in your library as
+The server drops any book that isn't the chosen type. Every candidate is matched on Open
+Library first. Unmatched books, books in your library as
 Read or Reading, and books you turned down are dropped. A To Read book can be suggested; it
 shows that it's already on your list, and its menu leaves out To Read. A work that already
 has a classification keeps it.
 
 Another 15 are requested only when a pool runs out, after three Not interested in a row in
-that set, or when you submit different answers.
+that set, or when you search with different answers.
 
 ## Stack
 
@@ -194,13 +200,16 @@ Reading nutrition
 
 Suggestions
 - While finding books, it says so and the percentages stay.
-- A set has five books, each with weights totalling 100, 3 to 6 benefits and a reason.
-- A set shows its target and what the five add up to.
-- No suggestions show until the questions are submitted or skipped. Skip shows five from your
-  reading, and one answer is enough to submit.
-- All four questions can be left blank or cleared.
-- Submitting shows one set, with your answers, in place of the questions.
-- Change answers goes back to the questions with the answers kept.
+- A set has five books, each with 3 to 6 benefits and a reason.
+- A set shows no percentages: not its target, what the five add up to, or each book's weights.
+- No suggestions show until you search. With nothing chosen, Search for books shows five from
+  your reading in place of the questions.
+- One answer is enough to get a set with your answers.
+- Every question is optional, takes one answer, and clears when tapped again. There's no Skip
+  or Clear answers.
+- On a phone, Search for books is on screen without scrolling.
+- Fiction or Nonfiction alone is enough to search with, and is kept after going Back.
+- Back returns to the questions with the answers kept.
 
 Actions
 - To Read, Reading and Not interested each replace that book only.

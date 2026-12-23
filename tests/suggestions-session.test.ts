@@ -155,6 +155,19 @@ describe('a session', () => {
     expect(storage.saved.pools.answers!.answers).toEqual({ develop: 'Clarity and understanding' })
   })
 
+  it('tries again with the answers as they are now', async () => {
+    let down = true
+    const suggest = vi.fn<Services['suggest']>(async () => { if (down) throw new Error('down'); return range(1, 15) })
+    const { session, storage } = setup(undefined, { suggest })
+    session.search(); await settled(session)
+    session.update(current => ({ ...current, answers: { type: 'Fiction' } }))
+    down = false
+    session.retry(); await settled(session)
+    expect(suggest.mock.lastCall![0].type).toBe('fiction')
+    expect(storage.saved.showing).toBe('answers')
+    expect(storage.saved.pools.reading).toBeUndefined()
+  })
+
   it('can still add a book whose place was taken back by one that failed', async () => {
     const fail: (() => void)[] = []
     const addBook = vi.fn<Services['addBook']>(async () => {}).mockImplementationOnce(() => new Promise((_, reject) => { fail.push(() => reject(new Error('offline'))) }))

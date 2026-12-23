@@ -1,5 +1,5 @@
-// The four optional questions, and what each answer stands for. The numbers are in SPEC.md. An answer without weights
-// says nothing about the mix.
+// The optional questions, and what each answer stands for. The numbers are in SPEC.md. An answer without weights says
+// nothing about the mix.
 import type { Answers, QuestionId, Weights } from './types.ts'
 
 type Option = { label: string; weights?: Weights; benefits: string[] }
@@ -35,11 +35,14 @@ export const questions: { id: QuestionId; text: string; options: Option[] }[] = 
     { label: 'To discover something about myself', weights: mix(40, 10, 50), benefits: ['self-knowledge', 'self-awareness'] },
     { label: surprise, benefits: [] },
   ] },
+  // Limits every book in the set, rather than shaping the mix.
+  { id: 'type', text: 'Type', options: [{ label: 'Fiction', benefits: [] }, { label: 'Nonfiction', benefits: [] }] },
 ]
 
 export function chosenOptions(answers: Answers) {
   return questions.flatMap(question => question.options.filter(option => option.label === answers[question.id]))
 }
 export const wantedBenefits = (answers: Answers) => [...new Set(chosenOptions(answers).flatMap(option => option.benefits))]
+export const wantedType = (answers: Answers) => answers.type === 'Fiction' ? 'fiction' : answers.type === 'Nonfiction' ? 'nonfiction' : undefined
 export const wantsNovelty = (answers: Answers) => answers.experience === surprise
 export const sameAnswers = (a: Answers = {}, b: Answers = {}) => questions.every(({ id }) => a[id] === b[id])
