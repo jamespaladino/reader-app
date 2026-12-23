@@ -6,6 +6,9 @@ import type { Answers, Classification, NutritionRow, Weights } from './types.ts'
 
 export const recentYears = 3
 export const recentMinimum = 5
+// The least a reading target gives any archetype, and how much of a target with answers comes from them.
+export const targetMinimum = 10
+export const answersPart = 0.6
 
 // Scales any three amounts to total 100 in whole steps. What rounding leaves over goes to the largest remainders.
 export function toHundred(amounts: Weights, step = 1): Weights {
@@ -51,7 +54,7 @@ export function recentShare(books: { entry: Entry; classification: Classificatio
 export function readingTarget(books: { entry: Entry; classification: Classification }[], thisYear: number): Weights {
   const { share } = recentShare(books, thisYear)
   if (!share) return toHundred(combine(() => 1), 5)
-  return toHundred(combine(name => Math.max(10, 200 / 3 - share[name])), 5)
+  return toHundred(combine(name => Math.max(targetMinimum, 200 / 3 - share[name])), 5)
 }
 
 // What the answers ask for by themselves. Undefined when none of them says anything about the mix.
@@ -63,5 +66,5 @@ export function answersMix(answers: Answers): Weights | undefined {
 export function answersTarget(reading: Weights, answers: Answers): Weights {
   const wanted = answersMix(answers)
   if (!wanted) return reading
-  return toHundred(combine(name => 0.4 * reading[name] + 0.6 * wanted[name]), 5)
+  return toHundred(combine(name => (1 - answersPart) * reading[name] + answersPart * wanted[name]), 5)
 }

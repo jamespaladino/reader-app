@@ -1,12 +1,17 @@
 // The Diagnostics tab of the Suggestions page: how the latest set was chosen. For whoever runs the experiment, not readers.
 import { useId, type ReactNode } from 'react'
 import { archetypes } from '@/insights/classification'
-import { averageWeights, toHundred } from '@/suggestions/nutrition'
-import { questions } from '@/suggestions/questions'
+import { answersPart, averageWeights, recentMinimum, recentYears, targetMinimum, toHundred } from '@/suggestions/nutrition'
+import { declineLimit, laterDays, likedRating, setSize, tastePoints } from '@/suggestions/pool'
+import { classifySystem, suggestSystem } from '@/suggestions/prompts'
+import { questions, surprise } from '@/suggestions/questions'
+import { lovedMinimum, summaryLimits } from '@/suggestions/reader'
+import { candidateCount } from '@/suggestions/requests'
 import { setNames, whys, type Diagnosis, type Weights } from '@/suggestions/types'
 import { ListCard } from './common'
 import { Mix } from './suggested-book'
 import { duration } from './suggestions-usage'
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from './ui/accordion'
 
 const when = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 const signed = (points: number) => (points > 0 ? '+' : points < 0 ? '−' : '') + Math.abs(points)
@@ -37,9 +42,69 @@ function Facts({ facts }: { facts: [name: string, value: ReactNode][] }) {
   </dl>
 }
 
+const answersPercent = Math.round(answersPart * 100)
+
+// The whole recipe. Its numbers and the AI's instructions come from the code that uses them, so they can't fall out of date.
+// A function, so a published build can leave it out.
+const rules = (): { title: string; content: ReactNode }[] => [
+  { title: 'Target', content: <Facts facts={[
+    ['Recent reading', `The average of classified books finished in the last ${recentYears} calendar years, counting this one, or of all classified Read books when that’s fewer than ${recentMinimum}. Every book counts equally.`],
+    ['Reading target', `For each archetype, 66.7 minus its share of recent reading, and at least ${targetMinimum}. Then scaled to total 100 and rounded to 5s. With no classified books, an equal split.`],
+    ['Answers', 'The average of the weights of the answers chosen. Answers without weights are skipped.'],
+    ['Final target', `${100 - answersPercent}% reading target, ${answersPercent}% answers, rounded to 5s. With no weighted answers, the reading target.`],
+  ]} /> },
+  { title: 'Answers', content: <div className="grid gap-5">
+    <p>Artist / Warrior / Philosopher, then the benefits asked for.</p>
+    {questions.filter(({ id }) => id !== 'type').map(({ id, text, options }) => <div key={id} className="grid gap-2">
+      <h3 className="text-sm font-medium">{text}</h3>
+      <Facts facts={options.map(({ label, weights, benefits }) => [label, weights
+        ? `${archetypes.map(name => weights[name]).join(' / ')} · ${benefits.join(', ')}`
+        : label === surprise ? 'No weights. Prefers new authors and genres' : 'No weights'])} />
+    </div>)}
+    <p>Fiction or Nonfiction limits every book to that type and doesn’t change the target.</p>
+  </div> },
+  { title: 'Sent to the AI', content: <Facts facts={[
+    ['Read', `Up to ${summaryLimits.read} titles with ratings, highest rated first, then most recent.`],
+    ['To Read', `Up to ${summaryLimits.toRead} titles. The AI may suggest them.`],
+    ['Favourites', `The ${summaryLimits.favourites} most common authors and genres among books rated ${likedRating} or 5, or among all Read books when fewer than ${lovedMinimum} are.`],
+    ['Feedback', `The latest ${summaryLimits.feedback} suggestions added to To Read or Reading, and the latest ${summaryLimits.feedback} turned down, except Not right now and Already know it.`],
+    ['Not to suggest', `Up to ${summaryLimits.avoid} titles: books being read, suggestions showing now, and suggestions already added or turned down.`],
+  ]} /> },
+  { title: 'Ranking', content: <Facts facts={[
+    ['First', 'Closest to the target. 5 and 10 points away count the same, as do 15 and 20.'],
+    ['Then', 'The highest taste score, then the AI’s order.'],
+    ['Liked', `Books rated ${likedRating} or 5, and suggestions added to To Read or Reading.`],
+    ['Shared with liked', `+${tastePoints.author} per author, +${tastePoints.genre} per genre up to ${tastePoints.genresAtMost}, +${tastePoints.benefit} per benefit.`],
+    ['Shared with turned down', 'The same points, taken away. Not this author counts only authors, Not this subject only genres, and no reason counts everything. Not right now and Already know it count nothing.'],
+    [surprise, `Instead of points for liked books, +${tastePoints.newAuthor} for a new author and +${tastePoints.newGenre} when every genre is new.`],
+  ]} /> },
+  { title: 'Finding books', content: <Facts facts={[
+    ['Each request', `${candidateCount} candidates, ${setSize} shown. The rest wait as replacements.`],
+    ['Dropped', 'Books not found on Open Library, of the wrong type, already Read or Reading, or turned down. Also any whose weights don’t total about 100, or with fewer than 3 benefits.'],
+    ['Not right now', `Can come back after ${laterDays} days.`],
+    ['Asks again', `When candidates run out, after ${declineLimit} Not for me in a row (Not right now and Already know it don’t count), or when the answers change.`],
+  ]} /> },
+  { title: 'AI instructions: suggesting', content: <p className="whitespace-pre-wrap">{suggestSystem}</p> },
+  { title: 'AI instructions: classifying', content: <p className="whitespace-pre-wrap">{classifySystem}</p> },
+]
+
+function Rules() {
+  return <Part title="Rules" note="How it works now. An older set may have been made with different rules.">
+    <Accordion type="multiple">
+      {rules().map(({ title, content }) => <AccordionItem key={title} value={title}>
+        <AccordionTrigger>{title}</AccordionTrigger>
+        <AccordionContent>{content}</AccordionContent>
+      </AccordionItem>)}
+    </Accordion>
+  </Part>
+}
+
 export function SuggestionsDiagnostics({ diagnose }: { diagnose: () => Diagnosis | undefined }) {
   const diagnosis = diagnose()
-  if (!diagnosis) return <p className="text-sm text-muted-foreground">Search for books to see how they were chosen.</p>
+  if (!diagnosis) return <div className="grid max-w-3xl grid-cols-1 gap-10">
+    <p className="text-sm text-muted-foreground">Search for books to see how they were chosen.</p>
+    <Rules />
+  </div>
   const { made, target, candidates, answers = {} } = diagnosis
   const chosen = questions.flatMap(({ id }) => answers[id] ?? [])
   const shown = candidates.filter(item => item.place === 'here')
@@ -63,7 +128,7 @@ export function SuggestionsDiagnostics({ diagnose }: { diagnose: () => Diagnosis
       </ListCard>
       {made?.lifetime !== undefined && <p className="text-sm text-muted-foreground">
         The reading target leans away from {made.lifetime ? 'lifetime reading, as there are too few recent books' : 'the last three years’ reading'}.
-        {made.wanted && ' The final target is 40% reading target, 60% answers.'}
+        {made.wanted && ` The final target is ${100 - answersPercent}% reading target, ${answersPercent}% answers.`}
       </p>}
     </Part>
 
@@ -80,9 +145,13 @@ export function SuggestionsDiagnostics({ diagnose }: { diagnose: () => Diagnosis
         // Sets saved before reasons hold just the titles.
         ['Turned down', list(sent.declined.map(item => typeof item === 'string' ? item
           : item.title + (item.dislikes ? ` (${whys[item.dislikes].toLowerCase()})` : '')))],
-        ['Titles', `${sent.read.length} Read, ${sent.toRead.length} To Read, ${sent.avoid.length} to avoid`],
+        ['Read', `${sent.read.length} titles${sent.read.length === summaryLimits.read ? ', the most it sends' : ''}`],
+        ['To Read', list(sent.toRead.map(book => book.title))],
+        ['Not to suggest', list(sent.avoid)],
       ]} /> : <p className="text-sm text-muted-foreground">Not saved for this set.</p>}
     </Part>
+
+    <Rules />
 
     <Part title={'Candidates (' + candidates.length + ')'}
       note="Closest to the target first (5 and 10 points count the same, as do 15 and 20), then taste, then the AI’s order. Ranked with your feedback so far.">

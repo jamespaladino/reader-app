@@ -2,13 +2,13 @@
 import type { Entry } from '../library.ts'
 import { completionYear } from './nutrition.ts'
 import { wantedBenefits, wantedType, wantsNovelty } from './questions.ts'
-import { counts } from './pool.ts'
+import { counts, likedRating } from './pool.ts'
 import type { SuggestRequest } from './requests.ts'
 import type { Answers, Saved, Weights } from './types.ts'
 
-const readLimit = 60
-const toReadLimit = 30
-const feedbackLimit = 20
+export const summaryLimits = { read: 60, toRead: 30, feedback: 20, avoid: 60, favourites: 8 }
+// Fewer liked books than this say too little about taste.
+export const lovedMinimum = 5
 
 function mostCommon(values: string[], count: number) {
   const totals = new Map<string, number>()
@@ -21,8 +21,8 @@ export function readerSummary(entries: Entry[], saved: Saved, target: Weights, a
   const read = entries.filter(entry => entry.status === 'finished')
     .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || (completionYear(b) ?? 0) - (completionYear(a) ?? 0))
   // Taste comes from the books the reader rated well, or from everything read when few are rated.
-  const loved = read.filter(entry => (entry.rating ?? 0) >= 4)
-  const basis = loved.length >= 5 ? loved : read
+  const loved = read.filter(entry => (entry.rating ?? 0) >= likedRating)
+  const basis = loved.length >= lovedMinimum ? loved : read
   const recent = [...saved.feedback].reverse()
   const candidates = Object.values(saved.pools).flatMap(pool => pool.candidates.filter(({ workId }) => pool.shown.includes(workId)))
   return {
@@ -30,17 +30,17 @@ export function readerSummary(entries: Entry[], saved: Saved, target: Weights, a
     benefits: wantedBenefits(answers ?? {}),
     novelty: wantsNovelty(answers ?? {}),
     type: wantedType(answers ?? {}),
-    authors: mostCommon(basis.flatMap(entry => entry.book.authors), 8),
-    genres: mostCommon(basis.flatMap(entry => entry.book.genres), 8),
-    read: read.slice(0, readLimit).map(title),
-    toRead: entries.filter(entry => entry.status === 'want').slice(0, toReadLimit).map(title),
-    interested: recent.filter(item => item.action === 'want' || item.action === 'reading').slice(0, feedbackLimit).map(item => item.title),
-    declined: recent.filter(item => item.action === 'no' && item.why !== 'later' && item.why !== 'known').slice(0, feedbackLimit)
+    authors: mostCommon(basis.flatMap(entry => entry.book.authors), summaryLimits.favourites),
+    genres: mostCommon(basis.flatMap(entry => entry.book.genres), summaryLimits.favourites),
+    read: read.slice(0, summaryLimits.read).map(title),
+    toRead: entries.filter(entry => entry.status === 'want').slice(0, summaryLimits.toRead).map(title),
+    interested: recent.filter(item => item.action === 'want' || item.action === 'reading').slice(0, summaryLimits.feedback).map(item => item.title),
+    declined: recent.filter(item => item.action === 'no' && item.why !== 'later' && item.why !== 'known').slice(0, summaryLimits.feedback)
       .map(({ title, why }) => ({ title, ...((why === 'author' || why === 'subject') && { dislikes: why }) })),
     avoid: [...new Set([
       ...entries.filter(entry => entry.status === 'reading').map(entry => entry.book.title),
       ...candidates.map(candidate => candidate.book.title),
       ...recent.filter(counts).map(item => item.title),
-    ])].slice(0, 60),
+    ])].slice(0, summaryLimits.avoid),
   }
 }

@@ -7,7 +7,10 @@ import type { Action, Candidate, Classification, Diagnosis, Feedback, Pool, Rank
 export const setSize = 5
 export const declineLimit = 3
 // How long a book that's not right now stays away.
-const laterDays = 30
+export const laterDays = 30
+// What a candidate earns for each thing it shares with books the reader liked, and loses for books they turned down.
+export const tastePoints = { author: 2, genre: 1, genresAtMost: 2, benefit: 0.5, newAuthor: 2, newGenre: 1 }
+export const likedRating = 4
 
 // `adding`: books on their way to the library, which are no longer suggested.
 export type Taste = { entries: Entry[]; classify(entry: Entry): Classification | undefined; adding?: Candidate[] }
@@ -33,8 +36,8 @@ export function explainRank(candidates: Candidate[], target: Weights, feedback: 
   const described = (entry: Entry) => ({ authors: entry.book.authors, genres: entry.book.genres, benefits: taste.classify(entry)?.benefits ?? [] })
   // A book added from here doesn't count towards its own score.
   const likes = (without?: Candidate) => traits([
-    ...taste.entries.filter(entry => (entry.rating ?? 0) >= 4 && !(without && duplicate(entry.book, without.book))).map(described),
-    ...feedback.filter(item => (item.action === 'want' || item.action === 'reading' || (item.rating ?? 0) >= 4) && !(without && about(without)(item))),
+    ...taste.entries.filter(entry => (entry.rating ?? 0) >= likedRating && !(without && duplicate(entry.book, without.book))).map(described),
+    ...feedback.filter(item => (item.action === 'want' || item.action === 'reading' || (item.rating ?? 0) >= likedRating) && !(without && about(without)(item))),
   ])
   const liked = likes()
   // Only what put the reader off counts against other books, or everything about the book when they didn't say.
@@ -43,14 +46,14 @@ export function explainRank(candidates: Candidate[], target: Weights, feedback: 
   const known = traits(taste.entries.map(described))
   const shared = (values: string[], set: Set<string>) => values.filter(value => set.has(normalize(value)))
   const overlap = ({ book, genres, classification }: Candidate, with_: typeof liked, whose: string, sign: 1 | -1) => [
-    { kind: 'author', values: shared(book.authors, with_.authors), worth: (count: number) => 2 * count },
-    { kind: 'genre', values: shared(genres, with_.genres), worth: (count: number) => Math.min(2, count) },
-    { kind: 'benefit', values: shared(classification.benefits, with_.benefits), worth: (count: number) => 0.5 * count },
-  ].flatMap(({ kind, values, worth }) => values.length ? [{ label: `${whose} ${kind}: ${values.join(', ')}${kind === 'genre' && values.length > 2 ? ', at most 2 points' : ''}`, points: sign * worth(values.length) }] : [])
+    { kind: 'author', values: shared(book.authors, with_.authors), worth: (count: number) => tastePoints.author * count },
+    { kind: 'genre', values: shared(genres, with_.genres), worth: (count: number) => Math.min(tastePoints.genresAtMost, tastePoints.genre * count) },
+    { kind: 'benefit', values: shared(classification.benefits, with_.benefits), worth: (count: number) => tastePoints.benefit * count },
+  ].flatMap(({ kind, values, worth }) => values.length ? [{ label: `${whose} ${kind}: ${values.join(', ')}${kind === 'genre' && tastePoints.genre * values.length > tastePoints.genresAtMost ? `, at most ${tastePoints.genresAtMost} points` : ''}`, points: sign * worth(values.length) }] : [])
   const reasons = (candidate: Candidate) => [
     ...novelty ? [
-      ...shared(candidate.book.authors, known.authors).length ? [] : [{ label: 'New author', points: 2 }],
-      ...shared(candidate.genres, known.genres).length ? [] : [{ label: 'New genre', points: 1 }],
+      ...shared(candidate.book.authors, known.authors).length ? [] : [{ label: 'New author', points: tastePoints.newAuthor }],
+      ...shared(candidate.genres, known.genres).length ? [] : [{ label: 'New genre', points: tastePoints.newGenre }],
     ] : overlap(candidate, feedback.some(about(candidate)) ? likes(candidate) : liked, 'Liked', 1),
     ...overlap(candidate, disliked, 'Turned down', -1),
   ]

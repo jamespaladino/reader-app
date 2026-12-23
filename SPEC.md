@@ -65,8 +65,10 @@ never in a published build. Errors show above the tabs.
   up to. What the AI was last sent, whether that was only to get more candidates, and
   how long it took: the AI's part, and finding and saving the books. Then every candidate that could still be suggested, in ranked order,
   with the shown ones marked: its weights, primary nutrient, benefits, genres, rationale and
-  reason, how far it is from the target, and its taste score with what earned it. Before a search,
-  it says to search.
+  reason, how far it is from the target, and its taste score with what earned it. **Rules** lists
+  the whole recipe, closed until opened: the target, each answer's weights, what the AI is sent, ranking,
+  finding books and the AI's instructions, all read from the code that uses them. Before a search,
+  it says to search, above the rules.
 - **usage:** the Usage tab, there while the real API is being tested. This month's spending
   against the budget, then a row per run, newest first, up to 50: what it did, when, its tokens,
   how long the AI took and its cost. A run is one press of a button, however many requests it takes. Replacements
