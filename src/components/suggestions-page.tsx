@@ -1,8 +1,9 @@
 // The Recommendations page (see SPEC.md). It shows a SuggestionsModel and holds no logic of its own.
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { ChevronLeft } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from '@/components/ui/item'
 import { Progress } from '@/components/ui/progress'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
@@ -19,8 +20,7 @@ import { greyscale, ReadDialog, runAction, SuggestedBook, type ButtonAction } fr
 
 const about = 'Books feed three capacities: the Artist feels and expresses, the Warrior acts, and the Philosopher understands.'
 
-// A form (the questions or the prompt) and its suggestions take each other's place, and focus moves to whichever arrives.
-// None has a heading on screen, so each is named for screen readers.
+// The page's steps take each other's place, and focus moves to whichever arrives. Each is named for screen readers.
 const section = (label: string) => ({ 'data-section': true, tabIndex: -1, 'aria-label': label })
 const sectionStyle = 'scroll-mt-4 rounded-lg outline-none focus-visible:ring-1 focus-visible:ring-ring'
 
@@ -28,19 +28,18 @@ export function SuggestionsPage({ model }: { model: SuggestionsModel }) {
   // The book whose Read dialog is open, and the place it was opened from.
   const [asking, setAsking] = useState<{ set: SetId; index: number; candidate: Candidate; moved: boolean }>()
   const askedAt = useRef<number>(undefined)
-  // Search for books or Back has been pressed, so focus follows the section that arrives.
+  // A step has been left, so focus follows the section that arrives.
   const swapped = useRef(false)
-  const showing = model.asking ? 'form' : model.set ? 'set' : undefined
+  const { step } = model
   const swap = () => { swapped.current = true }
 
   // The pressed button leaves with its section, as does a set whose first request fails.
   useEffect(() => {
     if (!swapped.current || document.activeElement !== document.body) return
-    const arrived = document.querySelector<HTMLElement>('[data-section]')
-    arrived?.focus({ preventScroll: true })
-    // Its start, since it can be taller than the screen.
-    if (arrived && arrived.getBoundingClientRect().top < 0) arrived.scrollIntoView({ block: 'start' })
-  }, [showing])
+    document.querySelector<HTMLElement>('[data-section]')?.focus({ preventScroll: true })
+    // Each step starts at its top.
+    document.querySelector('.page')?.scrollIntoView({ block: 'start' })
+  }, [step])
 
   // Closing the dialog puts focus back in the place it was opened from.
   useEffect(() => {
@@ -62,31 +61,30 @@ export function SuggestionsPage({ model }: { model: SuggestionsModel }) {
   </Page>
 
   const { set } = model
-  // Changing the way of asking leaves focus on the switch. Safari doesn't focus a clicked button, so say not to follow.
-  const choose = (way: Way) => {
-    swapped.current = false
-    model.choose(way)
-  }
+  const go = (move: () => void) => () => { swap(); move() }
+  const heading = step === 'choose' ? { title: 'Recommendations', description: about }
+    : step === 'set' ? { title: 'Recommendations' }
+    : model.way === 'prompt' ? { title: 'Ask' } : { title: 'Guide me', description: 'Choose as many as you like, or none.' }
 
-  return <Page title="Recommendations" description={about} className={greyscale}>
+  return <Page {...heading} back={model.back && go(model.back)} className={greyscale}>
     <div className="grid grid-cols-1 gap-6">
       <ModelError model={model} />
       {model.unavailable && <Alert role="note"><AlertDescription>{model.unavailable}</AlertDescription></Alert>}
 
       {/* Not a stop of its own when tabbing, but focus lands here when the Classify button goes. */}
       <div data-content tabIndex={-1} className="grid grid-cols-1 gap-10 rounded-lg outline-none focus-visible:ring-1 focus-visible:ring-ring">
-        {model.rows.length > 0 && <WaySwitch way={model.way} choose={choose} />}
-        <Classify model={model} />
-        {model.asking && (model.way === 'prompt' ? <Prompt model={model} swap={swap} /> : <Questions model={model} swap={swap} />)}
-        {/* Each way has its own set, and nothing held for one carries to the other. */}
+        {step === 'choose' && <>
+          {model.rows.length > 0 && !model.unavailable && <Ways choose={way => go(() => model.choose(way))()} />}
+          <Classify model={model} />
+        </>}
+        {step === 'ask' && (model.way === 'prompt' ? <Prompt model={model} swap={swap} /> : <Questions model={model} swap={swap} />)}
         {set && <SuggestionSet key={set.id} set={set} more={model.more}
-          back={model.back && (() => { swap(); model.back?.() })}
           because={(candidate, why) => model.because(set.id, candidate.workId, why)} undo={candidate => model.undo(set.id, candidate.workId)}
           press={(candidate, action, moved) => void runAction(model.act, set.id, candidate, action, { moved })}
           read={(index, candidate, moved) => { askedAt.current = index; setAsking({ set: set.id, index, candidate, moved }) }} />}
         {/* With nothing else to show, say why rather than leave the page blank. */}
-        {!model.asking && !set && !model.classifying && !model.unclassified && (model.rows.length
-          ? <p className="text-sm text-muted-foreground">No saved recommendations yet.</p>
+        {step === 'choose' && !model.classifying && !model.unclassified && (model.rows.length
+          ? model.unavailable && <p className="text-sm text-muted-foreground">No saved recommendations yet.</p>
           : <LeftOut books={model.unmatched} />)}
       </div>
     </div>
@@ -136,7 +134,7 @@ function Classify({ model }: { model: SuggestionsModel }) {
   </div>
   if (!unclassified) return null
   if (unavailable) return <p className="text-sm text-muted-foreground">{count(unclassified)} not classified yet.</p>
-  // Once some are classified, the rest matter less than the questions and the set.
+  // Once some are classified, the rest matter less than the two ways of asking.
   if (rows.length) return <div><Button variant="outline" onClick={start}>Classify {count(unclassified)}</Button></div>
   return <div className="grid justify-items-start gap-3">
     <p className="text-sm text-muted-foreground">Classify your books to get recommendations.</p>
@@ -144,13 +142,24 @@ function Classify({ model }: { model: SuggestionsModel }) {
   </div>
 }
 
-// The two ways of asking, being compared. One is always chosen.
-function WaySwitch({ way, choose }: { way: Way; choose: (way: Way) => void }) {
-  return <ToggleGroup type="single" variant="outline" role="radiogroup" aria-label="Way of asking"
-    value={way} onValueChange={chosen => { if (chosen) choose(chosen as Way) }}>
-    <ToggleGroupItem value="questions">Guide me</ToggleGroupItem>
-    <ToggleGroupItem value="prompt">Create your own prompt</ToggleGroupItem>
-  </ToggleGroup>
+// The first step: the two ways of asking, being compared.
+const ways: { way: Way; title: string; description: string }[] = [
+  { way: 'questions', title: 'Guide me', description: 'Pick from a few short questions.' },
+  { way: 'prompt', title: 'Ask', description: 'Say it in your own words.' },
+]
+
+function Ways({ choose }: { choose: (way: Way) => void }) {
+  return <section {...section('Ways to ask')} className={cn(sectionStyle, 'grid max-w-xl grid-cols-1 gap-3 sm:grid-cols-2')}>
+    {ways.map(({ way, title, description }) => <Item asChild key={way} variant="outline" className="flex-nowrap p-4 text-left hover:bg-muted">
+      <button type="button" onClick={() => choose(way)}>
+        <ItemContent>
+          <ItemTitle className="text-base">{title}</ItemTitle>
+          <ItemDescription>{description}</ItemDescription>
+        </ItemContent>
+        <ItemActions><ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions>
+      </button>
+    </Item>)}
+  </section>
 }
 
 // A way of asking: its fields, then Search for books.
@@ -204,8 +213,8 @@ function Finding({ label, className }: { label: string; className?: string }) {
   </div>
 }
 
-function SuggestionSet({ set, back, more, press, read, because, undo }: {
-  set: SetView; back?: () => void; more?: () => void; because: (candidate: Candidate, why: Why) => void; undo: (candidate: Candidate) => void
+function SuggestionSet({ set, more, press, read, because, undo }: {
+  set: SetView; more?: () => void; because: (candidate: Candidate, why: Why) => void; undo: (candidate: Candidate) => void
   // `moved`: it's already in the library, so its status changes.
   press: (candidate: Candidate, action: ButtonAction, moved: boolean) => void; read: (index: number, candidate: Candidate, moved: boolean) => void
 }) {
@@ -226,7 +235,6 @@ function SuggestionSet({ set, back, more, press, read, because, undo }: {
   }, [places])
 
   return <section ref={list} {...section(setNames[set.id])} className={cn(sectionStyle, 'grid min-w-0 grid-cols-1')}>
-    {back && <Button variant="ghost" className="-ml-2.5 mb-3 justify-self-start" onClick={back}><ChevronLeft />Back</Button>}
     {/* Each word fades in as it's written, while the books are still being found. */}
     {set.summary && <div role="note" aria-label="Why these books" className="mb-6 max-w-xl">
       <MessageResponse skipHtml mode={starting ? 'streaming' : 'static'} animated isAnimating={starting}>{set.summary}</MessageResponse>

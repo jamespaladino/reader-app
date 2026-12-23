@@ -172,12 +172,15 @@ export function Modal({ title, description, children, close, wide = false, compa
 // of two widths: narrow for reading and forms, wide for grids and charts.
 // `size="sm"` is for a heading that names someone beside a picture, such as Profile: the title at the section
 // heading size, with the description close under it.
-export function Page({ title, description, media, actions, width = 'wide', size = 'default', className, headerClassName, children, ...props }:
+export function Page({ title, description, media, actions, back, width = 'wide', size = 'default', className, headerClassName, children, ...props }:
   Omit<ComponentProps<'div'>, 'title'> & {
     title: string; description?: ReactNode; media?: ReactNode; actions?: ReactNode
+    // For a later step of a flow.
+    back?: () => void
     width?: 'narrow' | 'wide'; size?: 'default' | 'sm'; headerClassName?: string
   }) {
   return <div data-width={width} className={cn('page', className)} {...props}>
+    {back && <Button variant="ghost" className="back-button" onClick={back}><ChevronLeft size={17} />Back</Button>}
     <header data-size={size} className={cn('page-heading', headerClassName)}>
       <div className="flex min-w-0 items-center gap-3">
         {media}

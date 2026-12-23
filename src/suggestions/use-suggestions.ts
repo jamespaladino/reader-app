@@ -74,8 +74,9 @@ export function useSuggestions(entries: Entry[], services: Services, start?: 'cl
   })
 
   // Without the AI the questions can't be asked, so a set that's already there shows instead, even one from earlier answers.
-  const way = saved.way ?? 'questions'
-  const kinds = (['answers', 'reading', 'prompt'] as const).filter(id => wayOf(id) === way)
+  const { way } = saved
+  const all = ['answers', 'reading', 'prompt'] as const
+  const kinds = [...all.filter(id => wayOf(id) === way), ...all.filter(id => wayOf(id) !== way)]
   const id = !unavailable || (saved.showing && currentPool(saved, saved.showing)) ? saved.showing
     : kinds.find(id => currentPool(saved, id)) ?? kinds.find(id => saved.pools[id])
   const pool = id && (currentPool(saved, id) ?? (unavailable ? saved.pools[id] : undefined))
@@ -97,10 +98,11 @@ export function useSuggestions(entries: Entry[], services: Services, start?: 'cl
   }
   // Without a set to show, such as when the first request failed, the questions or the prompt come back.
   const set = id && (starting || pool) ? view(id) : undefined
+  const step = set ? 'set' : way && rows.length && !unavailable ? 'ask' : 'choose'
 
   return {
     loading, empty: !finished.length, rows, unclassified, unmatched, classifying, unavailable, set,
-    asking: !set && rows.length > 0 && !unavailable,
+    step,
     answers: saved.answers,
     answer: (question, chosen) => session.update(current => ({ ...current, answers: { ...current.answers, [question]: chosen } })),
     way,
@@ -109,7 +111,7 @@ export function useSuggestions(entries: Entry[], services: Services, start?: 'cl
     write: prompt => session.update(current => ({ ...current, prompt })),
     search: session.search,
     more: unavailable ? undefined : session.more,
-    back: unavailable ? undefined : session.back,
+    back: unavailable || step === 'choose' ? undefined : step === 'set' ? session.back : () => session.choose(),
     error: failure?.message,
     retry: session.retry,
     classify: () => void session.classify(),

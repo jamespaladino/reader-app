@@ -98,7 +98,7 @@ const answered: Saved = { ...base, showing: 'answers', answers, pools: { ...one.
 const prompt = 'Something funny about getting older, not too heavy'
 const need = { weights: { Artist: 60, Warrior: 10, Philosopher: 30 }, benefits: ['humour', 'acceptance', 'perspective'] }
 const promptTarget = towards(target, need.weights)
-const prompted: Saved = { ...answered, way: 'prompt', aside: 'answers', showing: 'prompt', prompt, pools: { ...answered.pools, prompt: { ...newPool(promptTarget, [...moreIdeas, ...readingIdeas], undefined, prompt, need), summary: summaries.prompt } } }
+const prompted: Saved = { ...answered, way: 'prompt', showing: 'prompt', prompt, pools: { ...answered.pools, prompt: { ...newPool(promptTarget, [...moreIdeas, ...readingIdeas], undefined, prompt, need), summary: summaries.prompt } } }
 const short: Saved = { ...base, showing: 'reading', pools: { reading: newPool(target, readingIdeas.slice(0, 4)) } }
 
 const run = (id: string, at: string, feature: string, requests: number, costUsd: number, inputTokens: number, outputTokens: number, durationMs: number, stopped = false) =>
@@ -132,7 +132,8 @@ const setups: Record<string, Setup> = {
   empty: { entries: [], saved: blankSaved },
   unclassified: { saved: blankSaved, services: { classifications: async () => ({}) } },
   classifying: { services: { classifications: async () => ({}), classify: never }, start: 'classify' },
-  nutrition: {},
+  choose: {},
+  nutrition: { saved: { ...base, way: 'questions' } },
   // The summary arrives a word at a time, and the books never do.
   suggesting: { services: { suggest: never, summarize: (_request, write) => {
     const words = summaries.reading.split(' ')

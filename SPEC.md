@@ -8,6 +8,7 @@ On 2026-12-23 James asked for a second way to ask, his own prompt, to compare wi
 and for one-word options with more than one answer per question. The page was then renamed from
 Suggestions to Recommendations, and its Insights, Diagnostics and Usage tabs moved to an Admin page,
 where Diagnostics and Usage became one list of runs, and the rules a tab of their own.
+Later that day James made the page a flow of three steps, and the second way to ask became Ask.
 
 ## Goal
 
@@ -42,12 +43,17 @@ what it develops in a reader, and have no benefits.
 
 | Screen | Purpose | States |
 | --- | --- | --- |
-| Recommendations | Find what to read next | empty, unclassified, classifying, nutrition, suggesting, suggestions, answered, prompt, prompted, replacing, error, unavailable |
+| Recommendations | Find what to read next | empty, unclassified, classifying, choose, nutrition, suggesting, suggestions, answered, prompt, prompted, replacing, error, unavailable |
 | Admin | See what the recommendations are based on and what they cost | insights, runs, rules |
 
-One sentence under the title says what the Artist, Warrior and Philosopher are. Then come
-the two ways of asking, **Guide me** and **Create your own prompt**, and then the books.
-The page has no tabs. Errors show at the top.
+**Recommendations** is a flow of three steps, one on the page at a time, with **Back** above the title of the last two:
+
+1. **Choose:** the title, one sentence saying what the Artist, Warrior and Philosopher are, and two large buttons,
+   **Guide me** and **Ask**.
+2. **Guide me** or **Ask:** the questions or the message box, with **Search for books**.
+3. **Recommendations:** why these books, then the list.
+
+Reopening the page returns to the step it was left on. The page has no tabs. Errors show at the top.
 
 **Admin** has three tabs. **Insights**, which opens first, holds **Reading nutrition**, which may move to
 Holster's own Insights later. **Runs** and **Rules** are for James and only appear on the dev server,
@@ -57,20 +63,20 @@ never in a published build.
 - **unclassified:** some Read books have no classification. **Classify 12 books** starts
   it. Nothing is sent until then. This stays only until books are classified on import,
   which is separate work. Once some are classified, it stays
-  above the questions or the set and counts only the rest. Until then, Insights on the Admin page says no
+  under the two ways of asking on the first step and counts only the rest. Until then, Insights on the Admin page says no
   books are classified yet.
 - **classifying:** progress, as books done out of the total.
-- **nutrition:** books are classified and nothing has been suggested. The **Questions**, one
+- **choose:** the first step. Books are classified, and nothing is sent by choosing.
+- **nutrition:** the second step, after **Guide me**. The **Questions**, one
   above the other, all optional. Each of the four has a heading and tappable one-word options that
   wrap onto new lines. Pick any number; tapping one again clears it. Last is **Type**, with
   Fiction and Nonfiction as two large tiles. Choosing both is the same as neither. **Search for books** is the only button and
   always works. On a phone it stays at the bottom of the screen.
-- **prompt:** a switch at the top of the page, **Guide me** or **Create your own prompt**,
-  shows one way of asking at a time. The prompt is a message box, up to 500 characters, with
+- **prompt:** the second step, after **Ask**. A message box, up to 500 characters, with
   **Search for books**, which works once something is typed.
 - **prompted:** five books for the prompt, in place of the message box. The same list as for the
-  questions, and **Back** returns to the prompt as typed. The switch stays, and each way keeps
-  its own set, so flipping it compares the two without a new request.
+  questions, and **Back** returns to the prompt as typed. Each way keeps
+  its own set, so going back and searching the other way compares the two without a new request.
 - **insights:** the Insights tab. A Lifetime row, then a row per year, newest first. Each has
   its book count and three percentages. Selecting a row lists its books, and selecting a book
   shows its weights, benefits and rationale. One line says how many books were left out for
@@ -301,9 +307,10 @@ Suggestions
 - On a phone, Search for books is on screen without scrolling.
 - Fiction or Nonfiction alone is enough to search with, and is kept after going Back.
 - Back returns to the questions with the answers kept.
-- Create your own prompt shows a message box, and Search for books works once something is typed.
+- Ask shows a message box, and Search for books works once something is typed.
 - A prompt's five books take the place of the box, and Back returns to it as typed.
-- Switching between Guide me and Create your own prompt shows each one's own books again.
+- The page starts with Guide me and Ask, and shows one step at a time. Back goes back one step.
+- Going back and searching the other way shows each one's own books again.
 
 Actions
 - To Read and Reading keep the book in the list and show its new status, which can be changed.

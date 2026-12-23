@@ -78,11 +78,10 @@ export type Saved = {
   // Work IDs looked up for Read books that aren't linked to Open Library, by matchKey. Null when nothing matched.
   matches: Record<string, string | null>
   pools: Partial<Record<SetId, Pool>>
-  // The set on the page. Missing while the questions are being asked.
+  // The set on the page. Missing on the steps before it.
   showing?: SetId
-  // Which way of asking is on the page: the questions unless set. `aside` is what the other way was showing.
+  // The way of asking that was chosen. Missing until one is.
   way?: Way
-  aside?: SetId
   // As typed.
   prompt?: string
   feedback: Feedback[]
@@ -130,13 +129,12 @@ export type SuggestionsModel = {
   unclassified: number
   unmatched: number
   classifying?: { done: number; total: number }
-  // The questions or the prompt show until Search for books is pressed, in place of the set.
-  asking: boolean
+  // The page is a flow: choosing a way of asking, its questions or prompt, then the set.
+  step: 'choose' | 'ask' | 'set'
   answers: Answers
   // The options now chosen for a question, if any.
   answer(question: QuestionId, chosen: string[]): void
-  // Asking with the questions or with a prompt. Changing it shows that way's own set, or its form when it has none.
-  way: Way
+  way?: Way
   choose(way: Way): void
   prompt: string
   write(prompt: string): void
@@ -144,7 +142,7 @@ export type SuggestionsModel = {
   // nothing happens while it's blank. Asks the AI only when there's no such
   // set already.
   search(): void
-  // Back to the questions or the prompt. A request already on its way carries on. Missing when AI requests can't be made.
+  // To the step before. A request already on its way carries on. Missing on the first step and when AI requests can't be made.
   back?(): void
   set?: SetView
   error?: string

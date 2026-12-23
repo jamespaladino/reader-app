@@ -3,7 +3,7 @@
 import { blankReading, changeStatus, duplicate, localToday, type Entry, type Status } from '../library'
 import { batchSize } from '../open-library'
 import { readingShift, targetFor as targetFrom } from './nutrition'
-import { addPlaces, countDecline, currentPool, dropEmptyPlaces, excluded, explainRank, giveReason, keepGoing, needsMore, newPool, placeOf, promptOf, recordFeedback, refill, setShort, settle, takeWay, undoDecline, wantedOf } from './pool'
+import { addPlaces, countDecline, currentPool, dropEmptyPlaces, excluded, explainRank, giveReason, keepGoing, needsMore, newPool, placeOf, promptOf, recordFeedback, refill, setShort, settle, undoDecline, wantedOf } from './pool'
 import { answered, wantsNovelty } from './questions'
 import { readerSummary } from './reader'
 import { classifyBatch, type Need, type SuggestRequest } from './requests'
@@ -213,10 +213,11 @@ export function createSession(services: Services) {
     if (next === asked() && state.failure?.from !== id) void find(id, 'set')
     // Nothing to show, so back to asking. Otherwise typing an earlier prompt would bring its set up mid-word.
     else update(current => currentPool(current, id) ? current : { ...current,
-      showing: current.showing === id ? undefined : current.showing, aside: current.aside === id ? undefined : current.aside })
+      showing: current.showing === id ? undefined : current.showing })
   }
 
-  const choose = (way: Way) => update(current => takeWay(current, way))
+  // To that way's questions or prompt, or to the choice between them.
+  const choose = (way?: Way) => update(current => ({ ...current, way, showing: undefined }))
 
   // With nothing answered, five from reading alone.
   function search() {
@@ -228,7 +229,7 @@ export function createSession(services: Services) {
   function show(id: SetId) {
     elsewhere.delete(id)
     set({ failure: undefined })
-    update(current => ({ ...takeWay(current, wayOf(id)), showing: id }))
+    update(current => ({ ...current, way: wayOf(id), showing: id }))
     if (currentPool(state.saved, id)) return
     if (state.finding[id]) queued.set(id, asked())
     else void find(id, 'set')
@@ -285,7 +286,8 @@ export function createSession(services: Services) {
   }
 
   function back() {
-    update(current => ({ ...current, showing: undefined }))
+    // A set saved before the page was a flow may not say which way it came from.
+    update(current => ({ ...current, way: current.showing ? wayOf(current.showing) : current.way, showing: undefined }))
   }
 
   return {

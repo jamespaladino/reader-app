@@ -157,7 +157,7 @@ Profile data (genres, subjects, author metadata and any saved archetype weights)
 
 ## Recommendations (experiment)
 
-Open `/recommendations` (it isn't linked from the app) to get five books to read next, shaped by up to four optional questions or your own prompt. `/admin` shows what your reading has nourished, as Artist, Warrior and Philosopher, and on the dev server what each run cost and came back with, and the rules behind it. [SPEC.md](SPEC.md) describes the page and how every number is worked out.
+Open `/recommendations` (it isn't linked from the app) to get five books to read next, in three steps: choose **Guide me** (up to four optional questions) or **Ask** (your own prompt), answer, then see the books. `/admin` shows what your reading has nourished, as Artist, Warrior and Philosopher, and on the dev server what each run cost and came back with, and the rules behind it. [SPEC.md](SPEC.md) describes the page and how every number is worked out.
 
 **Setup.** It uses the reading companion's server, key and monthly budget (see Reading companion), so it needs `npm run dev` or `npm run preview`. With accounts, run [migration 008](supabase/migrations/008_book_classifications.sql) first. `HOLSTER_AI_PROVIDER=mock` gives free made-up answers, which stay in the browser, never reach the shared table and don't need the migration.
 

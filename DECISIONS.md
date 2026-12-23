@@ -78,6 +78,9 @@ reverts and anything that was rejected, since git records what changed but not w
 - 2026-12-23: Over MCP, a new direction can bring back up to two earlier books. James questioned leaving them all
   out: The Will to Change was excluded from a direction about masculinity, which it fits best.
 - 2026-12-23: The two ways are Guide me and Create your own prompt, both chosen by James.
+- 2026-12-23: Recommendations became a flow of three steps at James's request: choose Guide me or Ask, answer, then the
+  summary and books. Create your own prompt became Ask. The switch above the books went, so comparing the two ways
+  means going back, which still doesn't send a new request.
 - 2026-12-23: James's structure review. Questions come first, with Submit or Skip, then one
   set of five in their place. This drops the side-by-side comparison and phone tabs; Change
   answers and the other choice show the other set without a new request.

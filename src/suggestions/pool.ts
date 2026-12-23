@@ -3,7 +3,7 @@ import { archetypes } from '../insights/classification.ts'
 import { blankBook, duplicate, normalize, type Entry } from '../library.ts'
 import { sameAnswers, wantedBenefits, wantsNovelty } from './questions.ts'
 import type { Need } from './requests.ts'
-import type { Action, Answers, Candidate, Classification, Feedback, Pool, Ranked, Saved, SearchOutput, SetId, Way, Weights, Why } from './types.ts'
+import type { Action, Answers, Candidate, Classification, Feedback, Pool, Ranked, Saved, SearchOutput, SetId, Weights, Why } from './types.ts'
 
 export const setSize = 5
 const setIds = ['reading', 'answers', 'prompt'] as const
@@ -170,8 +170,6 @@ export function upgrade(saved: Saved): Saved {
 export const promptOf = (saved: Saved) => saved.prompt?.trim() ?? ''
 
 // Changes the way of asking, bringing back what it was showing.
-export const takeWay = (saved: Saved, way: Way): Saved =>
-  way === (saved.way ?? 'questions') ? saved : { ...saved, way, showing: saved.aside, aside: saved.showing }
 
 // The set there is for a kind, if any. One made from other answers, or another prompt, doesn't count.
 export function currentPool(saved: Saved, id: SetId) {
