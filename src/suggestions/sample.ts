@@ -88,7 +88,7 @@ const target = readingTarget(read, 2026)
 const one: Saved = { ...base, showing: 'reading', pools: { reading: newPool(target, readingIdeas) } }
 const answers = { develop: 'Courage and confidence', experience: 'To be challenged into action' }
 const answered: Saved = { ...base, showing: 'answers', answers, pools: { ...one.pools, answers: { ...newPool(answersTarget(target, answers), answersIdeas, answers),
-  made: { recent: recentShare(read, 2026), reading: target, wanted: answersMix(answers), sent: readerSummary(entries, base, answersTarget(target, answers), answers) } } } }
+  made: { ...recentShare(read, 2026), at: new Date().toISOString(), reading: target, wanted: answersMix(answers), sent: readerSummary(entries, base, answersTarget(target, answers), answers) } } } }
 const short: Saved = { ...base, showing: 'reading', pools: { reading: newPool(target, readingIdeas.slice(0, 4)) } }
 
 const run = (id: string, at: string, feature: string, requests: number, costUsd: number, inputTokens: number, outputTokens: number, stopped = false) =>

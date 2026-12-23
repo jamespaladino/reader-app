@@ -103,7 +103,7 @@ export function useSuggestions(entries: Entry[], services: Services, start?: 'cl
     classify: () => void session.classify(),
     act: session.act,
     requests: session.get().requests,
-    diagnose: session.diagnose,
+    diagnose: () => session.diagnose(pool && id),
     usage: services.usage,
   }
 }

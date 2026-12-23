@@ -27,12 +27,17 @@ export type QuestionId = 'develop' | 'lacking' | 'energy' | 'experience' | 'type
 
 // How the latest request for a set was made, for the Diagnostics tab.
 export type Made = {
-  // Undefined when there was nothing to go on.
-  recent?: Weights
+  at: string
+  // What the reading target leans away from. Undefined when there was nothing to go on.
+  share?: Weights
+  // Too few recent books, so that's lifetime reading.
+  lifetime: boolean
   reading: Weights
   wanted?: Weights
   // What the AI was sent, with the final target.
   sent: SuggestRequest
+  // When it asked for more candidates: the books that were already showing, by work ID.
+  kept?: string[]
 }
 
 export type Pool = {

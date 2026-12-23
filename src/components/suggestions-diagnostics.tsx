@@ -36,17 +36,18 @@ function Facts({ facts }: { facts: [name: string, value: ReactNode][] }) {
   </dl>
 }
 
-export function SuggestionsDiagnostics({ diagnosis }: { diagnosis: Diagnosis | undefined }) {
+export function SuggestionsDiagnostics({ diagnose }: { diagnose: () => Diagnosis | undefined }) {
+  const diagnosis = diagnose()
   if (!diagnosis) return <p className="text-sm text-muted-foreground">Search for books to see how they were chosen.</p>
   const { made, target, candidates, answers = {} } = diagnosis
   const chosen = questions.flatMap(({ id }) => answers[id] ?? [])
   const shown = candidates.filter(item => item.place === 'here')
   const mixes: [string, Weights | undefined][] = [
-    ['Recent reading', made?.recent && toHundred(made.recent)],
+    [made?.lifetime ? 'Lifetime reading' : 'Recent reading', made?.share && toHundred(made.share)],
     ['Reading target', made?.reading],
     ['Answers', made?.wanted && toHundred(made.wanted)],
     ['Final target', target],
-    ['The five shown', shown.length ? averageWeights(shown.map(item => item.candidate.classification.weights)) : undefined],
+    ['Shown now', shown.length ? averageWeights(shown.map(item => item.candidate.classification.weights)) : undefined],
   ]
   const list = (values: string[]) => values.join(', ') || 'None'
   const sent = made?.sent
@@ -59,12 +60,14 @@ export function SuggestionsDiagnostics({ diagnosis }: { diagnosis: Diagnosis | u
           <span className="text-sm font-medium">{name}</span><Mix weights={weights} />
         </div>] : [])}
       </ListCard>
-      <p className="text-sm text-muted-foreground">
-        The reading target leans away from recent reading.{made?.wanted && ' The final target is 40% reading target, 60% answers.'}
-      </p>
+      {made && <p className="text-sm text-muted-foreground">
+        The reading target leans away from {made.lifetime ? 'lifetime reading, as there are too few recent books' : 'the last three years’ reading'}.
+        {made.wanted && ' The final target is 40% reading target, 60% answers.'}
+      </p>}
     </Part>
 
-    <Part title="Sent to the AI" note="With the final target. Answers are turned into these, not sent as they are.">
+    <Part title="Sent to the AI" note={made && (made.kept ? `Latest request, for more candidates · ${when.format(new Date(made.at))}. ` : '')
+      + 'With the final target. Answers are turned into these, not sent as they are.'}>
       {sent ? <Facts facts={[
         ['Benefits wanted', list(sent.benefits)],
         ['Favourite authors', list(sent.authors)],
@@ -74,11 +77,11 @@ export function SuggestionsDiagnostics({ diagnosis }: { diagnosis: Diagnosis | u
         ['Liked here', list(sent.interested)],
         ['Turned down', list(sent.declined)],
         ['Titles', `${sent.read.length} Read, ${sent.toRead.length} To Read, ${sent.avoid.length} to avoid`],
-      ]} /> : <p className="text-sm text-muted-foreground">Not saved for this set. Search with different answers to see it.</p>}
+      ]} /> : <p className="text-sm text-muted-foreground">Not saved for this set.</p>}
     </Part>
 
     <Part title={'Candidates (' + candidates.length + ')'}
-      note="Closest to the target first, in steps of 10 points, then by taste. Ranked with your feedback so far.">
+      note="Closest to the target first (5 and 10 points count the same, as do 15 and 20), then taste, then the AI’s order. Ranked with your feedback so far.">
       <ol className="grid grid-cols-1">
         {candidates.map(({ candidate: { workId, book, genres, classification, reason }, gap, score, reasons, place }, index) =>
           <li key={workId} className="grid grid-cols-1 gap-3 border-t py-5">
@@ -96,6 +99,7 @@ export function SuggestionsDiagnostics({ diagnosis }: { diagnosis: Diagnosis | u
               ['Genres', list(genres)],
               ['Rationale', classification.rationale],
               ['Why this book', reason],
+              ...made?.kept?.includes(workId) ? [['Suggested', 'By an earlier request'] as [string, string]] : [],
             ]} />
           </li>)}
       </ol>

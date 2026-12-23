@@ -53,7 +53,7 @@ export function createSession(services: Services) {
     })
     const year = Number(localToday().slice(0, 4))
     const reading = readingTarget(classified, year)
-    return { recent: recentShare(classified, year), reading, wanted: answers && answersMix(answers),
+    return { ...recentShare(classified, year), reading, wanted: answers && answersMix(answers),
       target: answers ? answersTarget(reading, answers) : reading }
   }
 
@@ -112,7 +112,8 @@ export function createSession(services: Services) {
         update(current => {
           const pool = current.pools[id]
           return { ...current, pools: { ...current.pools,
-            [id]: { ...kind === 'more' && pool ? refill(pool, target, candidates) : newPool(target, candidates, answers), made: { ...steps, sent } } } }
+            [id]: { ...kind === 'more' && pool ? refill(pool, target, candidates) : newPool(target, candidates, answers), 
+              made: { ...steps, sent, at: new Date().toISOString(), kept: kind === 'more' ? pool?.shown.filter(id => id !== null) : undefined } } } }
         })
         if (needsMore(state.saved.pools[id])) throw new Error("Couldn't find enough new books. Try again.")
       })
@@ -167,7 +168,7 @@ export function createSession(services: Services) {
   }
 
   return {
-    diagnose: () => diagnose(state.saved, { entries, classify: classificationOf, adding }),
+    diagnose: (onPage?: SetId) => diagnose(state.saved, { entries, classify: classificationOf, adding }, onPage),
     get: () => state,
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener) } },
     // The library as it is now, for work that finishes after the page has changed.

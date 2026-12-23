@@ -1,5 +1,5 @@
 // The Usage tab of the Suggestions page: what each run cost. Settings has the totals and the budget.
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type MouseEvent } from 'react'
 import type { UsageSummary } from '@/ai/types'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -15,6 +15,12 @@ export function SuggestionsUsage({ load, requests }: { load: () => Promise<Usage
   const [usage, setUsage] = useState<UsageSummary>()
   const [failed, setFailed] = useState(false)
   const [tries, setTries] = useState(0)
+  const retry = (event: MouseEvent<HTMLElement>) => {
+    // The button goes while it loads.
+    event.currentTarget.closest<HTMLElement>('[role="tabpanel"]')?.focus({ preventScroll: true })
+    setFailed(false)
+    setTries(tries + 1)
+  }
 
   useEffect(() => {
     let open = true
@@ -27,7 +33,7 @@ export function SuggestionsUsage({ load, requests }: { load: () => Promise<Usage
   const error = failed && <Alert>
     <AlertDescription className="flex flex-wrap items-center justify-between gap-3 text-foreground">
       Couldn’t load the latest costs.
-      <Button variant="outline" onClick={() => setTries(tries + 1)}>Try again</Button>
+      <Button variant="outline" onClick={retry}>Try again</Button>
     </AlertDescription>
   </Alert>
   if (!usage) return error || <p role="status" className="text-sm text-muted-foreground">Loading…</p>

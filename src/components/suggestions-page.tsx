@@ -105,7 +105,7 @@ export function SuggestionsPage({ model, tab = 'suggestions' }: { model: Suggest
           <Nutrition model={model} />
         </TabsContent>
         {testing && <><TabsContent value="diagnostics" {...panel}>
-          <SuggestionsDiagnostics diagnosis={model.diagnose()} />
+          <SuggestionsDiagnostics diagnose={model.diagnose} />
         </TabsContent>
         <TabsContent value="usage" {...panel}>
           <SuggestionsUsage load={model.usage} requests={model.requests} />

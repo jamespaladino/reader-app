@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { archetypes } from '../src/insights/classification.ts'
 import { blankBook, blankReading, type Entry, type Status } from '../src/library.ts'
-import { answersTarget, averageWeights, nutritionRows, readingTarget, toHundred } from '../src/suggestions/nutrition.ts'
+import { answersTarget, averageWeights, nutritionRows, readingTarget, recentShare, toHundred } from '../src/suggestions/nutrition.ts'
 import { clearPlace, diagnose, explainRank, needsMore, newPool, rank, recordFeedback, refill, settle, undoDecline } from '../src/suggestions/pool.ts'
 import { questions } from '../src/suggestions/questions.ts'
 import { readerSummary } from '../src/suggestions/reader.ts'
@@ -41,12 +41,21 @@ describe('diagnostics', () => {
     expect(explainRank([candidate(3)], mix(30, 40, 30), turnedDown, taste())[0]).toMatchObject({ gap: 0, score: -1.5 })
   })
 
+  it('says when the reading target comes from lifetime reading', () => {
+    const read = (count: number, year: number, weights: Weights) => Array.from({ length: count }, (_, index) =>
+      ({ entry: entry(year + index, { finished_year: year }), classification: classified(weights) }))
+    const old = read(16, 2010, mix(100, 0, 0))
+    expect(recentShare([...read(4, 2026, mix(0, 100, 0)), ...old], 2026)).toEqual({ lifetime: true, share: mix(80, 20, 0) })
+    expect(recentShare([...read(5, 2026, mix(0, 100, 0)), ...old], 2026)).toEqual({ lifetime: false, share: mix(0, 100, 0) })
+    expect(recentShare([], 2026).share).toBeUndefined()
+  })
+
   it('covers the latest set, or the one on the page, and marks what shows', () => {
     expect(diagnose(blankSaved, taste())).toBeUndefined()
     const pool = (at: string, from: number) => ({ ...newPool(mix(30, 40, 30), range(from, 15)), id: at })
     const saved = settle({ ...blankSaved, pools: { reading: pool('2026-01-01', 1), answers: { ...pool('2026-01-02', 11), answers: {} } } }, taste())
     expect(diagnose(saved, taste())!.set).toBe('answers')
-    const reading = diagnose({ ...saved, showing: 'reading' }, taste())!
+    const reading = diagnose(saved, taste(), 'reading')!
     expect(reading.set).toBe('reading')
     expect(reading.candidates.filter(item => item.place === 'here').map(item => item.candidate.workId)).toEqual(saved.pools.reading!.shown)
     expect(reading.candidates.filter(item => item.place === 'other').map(item => item.candidate.workId)).toEqual(

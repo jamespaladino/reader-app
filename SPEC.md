@@ -61,8 +61,8 @@ never in a published build. Errors show above the tabs.
   shows its weights, benefits and rationale. One line says how many books were left out for
   having no Open Library match.
 - **diagnostics:** the Diagnostics tab, about the set on the page or the latest one. The target's
-  steps: recent reading, reading target, answers, final target, and what the five shown add up
-  to. What the AI was sent. Then every candidate that could still be suggested, in ranked order,
+  steps: recent or lifetime reading, reading target, answers, final target, and what the shown books add
+  up to. What the AI was last sent, and whether that was only to get more candidates. Then every candidate that could still be suggested, in ranked order,
   with the shown ones marked: its weights, primary nutrient, benefits, genres, rationale and
   reason, how far it is from the target, and its taste score with what earned it. Before a search,
   it says to search.

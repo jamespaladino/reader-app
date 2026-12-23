@@ -247,6 +247,17 @@ describe('a session', () => {
     expect(services.suggest).toHaveBeenCalledWith(pool.made!.sent)
     expect(pool.made!.sent.target).toEqual(pool.target)
     expect(session.diagnose()!.made).toEqual(pool.made)
+    expect(pool.made!.kept).toBeUndefined()
+  })
+
+  it('tells a request for more candidates apart from the one that made the set', async () => {
+    const { session, storage, services } = setup()
+    await session.find('reading', 'set')
+    for (let count = 0; count < 3; count++) await session.act('reading', storage.saved.pools.reading!.shown[0]!, 'no')
+    const kept = storage.saved.pools.reading!.shown
+    vi.mocked(services.suggest).mockResolvedValue(range(30, 15))
+    await session.find('reading', 'more')
+    expect(storage.saved.pools.reading!.made!.kept).toEqual(kept)
   })
 
   it('counts each AI request as it finishes, and gives one Classify a single run ID', async () => {

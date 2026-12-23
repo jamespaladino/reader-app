@@ -40,7 +40,7 @@ export function explainRank(candidates: Candidate[], target: Weights, feedback: 
     { kind: 'author', values: shared(book.authors, with_.authors), worth: (count: number) => 2 * count },
     { kind: 'genre', values: shared(genres, with_.genres), worth: (count: number) => Math.min(2, count) },
     { kind: 'benefit', values: shared(classification.benefits, with_.benefits), worth: (count: number) => 0.5 * count },
-  ].flatMap(({ kind, values, worth }) => values.length ? [{ label: `${whose} ${kind}: ${values.join(', ')}`, points: sign * worth(values.length) }] : [])
+  ].flatMap(({ kind, values, worth }) => values.length ? [{ label: `${whose} ${kind}: ${values.join(', ')}${kind === 'genre' && values.length > 2 ? ', at most 2 points' : ''}`, points: sign * worth(values.length) }] : [])
   const reasons = (candidate: Candidate) => [
     ...novelty ? [
       ...shared(candidate.book.authors, known.authors).length ? [] : [{ label: 'New author', points: 2 }],
@@ -60,10 +60,9 @@ export function explainRank(candidates: Candidate[], target: Weights, feedback: 
 }
 export const rank = (...of: Parameters<typeof explainRank>) => explainRank(...of).map(item => item.candidate)
 
-// The latest set, or the one on the page, with every candidate that could still be suggested in the order they rank now.
-export function diagnose(saved: Saved, taste: Taste): Diagnosis | undefined {
-  const made = (['answers', 'reading'] as const).filter(id => saved.pools[id])
-  const set = made.find(id => id === saved.showing) ?? made.sort((a, b) => saved.pools[b]!.id.localeCompare(saved.pools[a]!.id))[0]
+// The set on the page, or the latest one, with every candidate that could still be suggested in the order they rank now.
+export function diagnose(saved: Saved, taste: Taste, onPage?: SetId): Diagnosis | undefined {
+  const set = onPage ?? (['answers', 'reading'] as const).filter(id => saved.pools[id]).sort((a, b) => saved.pools[b]!.id.localeCompare(saved.pools[a]!.id))[0]
   const pool = set && saved.pools[set]
   if (!pool) return
   const other = saved.pools[set === 'reading' ? 'answers' : 'reading']?.shown ?? []

@@ -40,15 +40,16 @@ export function nutritionRows(books: NutritionRow['books']): NutritionRow[] {
 }
 
 // The average of the last few years' books, or of all of them when those are too few. Not rounded.
-export function recentShare(books: { entry: Entry; classification: Classification }[], thisYear: number): Weights | undefined {
+export function recentShare(books: { entry: Entry; classification: Classification }[], thisYear: number): { share?: Weights; lifetime: boolean } {
   const recent = books.filter(({ entry }) => (completionYear(entry) ?? 0) > thisYear - recentYears)
-  const basis = recent.length >= recentMinimum ? recent : books
-  return basis.length ? mean(basis.map(book => book.classification.weights)) : undefined
+  const lifetime = recent.length < recentMinimum
+  const basis = lifetime ? books : recent
+  return { lifetime, share: basis.length ? mean(basis.map(book => book.classification.weights)) : undefined }
 }
 
 // Leans away from what was read most lately: twice an equal third minus the recent share.
 export function readingTarget(books: { entry: Entry; classification: Classification }[], thisYear: number): Weights {
-  const share = recentShare(books, thisYear)
+  const { share } = recentShare(books, thisYear)
   if (!share) return toHundred(combine(() => 1), 5)
   return toHundred(combine(name => Math.max(10, 200 / 3 - share[name])), 5)
 }
