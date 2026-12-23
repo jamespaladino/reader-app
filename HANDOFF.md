@@ -4,20 +4,20 @@ Rewritten at the end of every session, so the next one starts where this one sto
 
 ## Where things stand
 
-- Branch: `suggestions`. Stage: spec, not submitted yet.
-- `SPEC.md` is written. The 24 acceptance tests are drafted but not in the project.
+- Branch: `suggestions`. The spec and 24 acceptance tests are submitted at the spec gate.
+- All 24 tests were run and fail because the page doesn't exist yet.
 
-## Blocked on
+## Next, once the spec is approved
 
-`kit add` put the deny rule `Edit(/tests/acceptance/**)` in `.claude/settings.json` before
-the tests existed, so they can't be written. James decides whether to lift it until the
-spec is approved. The guard hook and `gate submit` lock the tests after approval either way.
+1. Put the deny rule back: `git checkout -- .claude/settings.json`. James removed
+   `Edit(/tests/acceptance/**)` so the tests could be written. The removal isn't committed.
+2. Add `--bypass-lock` to the server command in `playwright.config.ts`, as the kit does.
+   Without it, the tests can't start while James's own dev server is running.
+3. Run `kit screens`. Its `src/preview.tsx` imports `index.css` and sets a `dark` class, but
+   Holster uses `styles.css` and `data-theme`.
+4. Add the `test:acceptance` script once the page can pass, because `npm run check` runs it.
 
-## Next
+## For the app kit
 
-- Add the tests to `tests/acceptance/`, check that they run and fail because the page
-  doesn't exist, then `gate submit`.
-- After approval: put the deny rule back, add the `test:acceptance` script (it's left out
-  until then because `npm run check` would run tests that can't pass yet), then run
-  `kit screens`. Its `src/preview.tsx` imports `index.css` and sets a `dark` class, but
-  Holster uses `styles.css` and `data-theme`.
+- `kit add` installs the acceptance test deny rule before the tests are written, and the
+  guard hook then stops Claude lifting it. It should be added when the spec is approved.
