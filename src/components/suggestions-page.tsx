@@ -91,7 +91,7 @@ export function SuggestionsPage({ model, tab = 'suggestions' }: { model: Suggest
         <TabsContent value="suggestions" {...panel} className={cn(panel.className, 'grid grid-cols-1 gap-10')}>
           <Classify model={model} />
           {model.asking && <Questions model={model} swap={() => { swapped.current = true }} />}
-          {set && <SuggestionSet set={set}
+          {set && <SuggestionSet set={set} more={model.more}
             back={model.back && (() => { swapped.current = true; model.back?.() })}
             stuck={!!model.error || !!model.unavailable}
             press={(candidate, action) => void runAction(model.act, set.id, candidate, action)}
@@ -118,9 +118,9 @@ export function SuggestionsPage({ model, tab = 'suggestions' }: { model: Suggest
 }
 
 // The book's first button if there is a book, else the place itself.
-const focusPlace = (place: HTMLElement) => (place.querySelector<HTMLElement>('[aria-label="Add to library"]') ?? place).focus({ preventScroll: true })
+const focusPlace = (place: HTMLElement) => (place.querySelector<HTMLElement>('[aria-haspopup="menu"]') ?? place).focus({ preventScroll: true })
 
-// One of the five places. It stays while books come and go, so keyboard focus has somewhere to stay. When the
+// One of the places in the list. It stays while books come and go, so keyboard focus has somewhere to stay. When the
 // focused control goes, such as the whole book while another is found, focus stays in the place.
 function Place({ index, content, children }: { index: number; content: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -277,20 +277,39 @@ function Finding({ label, className }: { label: string; className?: string }) {
   </div>
 }
 
-function SuggestionSet({ set, stuck, back, press, read }: {
-  set: SetView; stuck: boolean; back?: () => void
+function SuggestionSet({ set, stuck, back, more, press, read }: {
+  set: SetView; stuck: boolean; back?: () => void; more?: () => void
   press: (candidate: Candidate, action: ButtonAction) => void; read: (index: number, candidate: Candidate) => void
 }) {
   const starting = set.finding && set.books.every(book => !book)
+  const missing = set.books.filter(book => !book).length
+  const firstMissing = set.books.indexOf(null)
+  const list = useRef<HTMLElement>(null)
+  const places = set.books.length
+  // How many places there were when more were asked for. Focus goes to the first new one, which takes the button's spot.
+  const asked = useRef<number>(undefined)
+  const focusAt = (index: number) => list.current?.querySelector<HTMLElement>(`[data-place="${index}"]`)?.focus({ preventScroll: true })
+  useEffect(() => {
+    if (asked.current !== undefined && places > asked.current) focusAt(asked.current)
+    asked.current = undefined
+  }, [places])
 
-  return <section {...section(setNames[set.id])} className={cn(sectionStyle, 'grid min-w-0 grid-cols-1')}>
+  return <section ref={list} {...section(setNames[set.id])} className={cn(sectionStyle, 'grid min-w-0 grid-cols-1')}>
     {back && <Button variant="ghost" className="-ml-2.5 mb-3 justify-self-start" onClick={back}><ChevronLeft />Back</Button>}
-    {set.books.map((item, index) => <Place key={index} index={index} content={item ? item.candidate.workId + ' ' + item.onToRead : ''}>
-      {item ? <SuggestedBook candidate={item.candidate} onToRead={item.onToRead}
+    {set.books.map((item, index) => <Place key={index} index={index} content={item ? item.candidate.workId + ' ' + item.status : ''}>
+      {item ? <SuggestedBook candidate={item.candidate} status={item.status} canDecline={item.canDecline}
           press={action => press(item.candidate, action)} read={() => read(index, item.candidate)} />
-        : starting ? index === 0 && <Finding label="Finding books…" className="border-t py-6" />
-        : set.finding ? <Finding label="Finding another book…" className="border-t py-6" />
-        : stuck && <p className="border-t py-6 text-sm text-muted-foreground">No replacement yet.</p>}
+        : index !== firstMissing ? null
+        : starting ? <Finding label="Finding books…" className="border-t py-6" />
+        : set.finding ? <Finding label={missing > 1 ? 'Finding more books…' : 'Finding another book…'} className="border-t py-6" />
+        : stuck && <p className="border-t py-6 text-sm text-muted-foreground">{missing > 1 ? 'No more books yet.' : 'No replacement yet.'}</p>}
     </Place>)}
+    {more && !starting && <div className="border-t pt-6">
+      <Button className="w-full md:w-auto" disabled={set.finding} onClick={() => {
+        if (firstMissing >= 0) focusAt(firstMissing)
+        else asked.current = places
+        more()
+      }}>Search for books</Button>
+    </div>}
   </section>
 }

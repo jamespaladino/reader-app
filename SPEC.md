@@ -62,13 +62,14 @@ never in a published build. Errors show above the tabs.
   having no Open Library match.
 - **diagnostics:** the Diagnostics tab, about the set on the page or the latest one. The target's
   steps: recent or lifetime reading, reading target, answers, final target, and what the shown books add
-  up to. What the AI was last sent, and whether that was only to get more candidates. Then every candidate that could still be suggested, in ranked order,
+  up to. What the AI was last sent, whether that was only to get more candidates, and
+  how long it took: the AI's part and finding the books on Open Library. Then every candidate that could still be suggested, in ranked order,
   with the shown ones marked: its weights, primary nutrient, benefits, genres, rationale and
   reason, how far it is from the target, and its taste score with what earned it. Before a search,
   it says to search.
 - **usage:** the Usage tab, there while the real API is being tested. This month's spending
-  against the budget, then a row per run, newest first, up to 50: what it did, when, its tokens
-  and its cost. A run is one press of a button, however many requests it takes. Replacements
+  against the budget, then a row per run, newest first, up to 50: what it did, when, its tokens,
+  how long the AI took and its cost. A run is one press of a button, however many requests it takes. Replacements
   that need more candidates are listed as a search. A run that stopped early shows the most it
   could have cost. Says so when there are none yet. If loading fails, it says so with **Try
   again**, and keeps the costs already showing.
@@ -79,7 +80,9 @@ never in a published build. Errors show above the tabs.
 - **answered:** after searching with something chosen. The same, shaped by the answers.
   Going back and searching the other way shows that set again without a new request, so the
   two can be compared.
-- **replacing:** one book's place says it's finding another. The other four stay put.
+- **Search for books** is also at the end of the list, always. It adds five more below, from
+  candidates already found when there are enough, else with a new request.
+- **replacing:** one book's place says it's finding another. The others stay put.
 - **error:** what went wrong, and **Try again**. Everything already loaded stays.
 - **unavailable:** no AI server, or this device needs the access code. Says what to do.
   Saved percentages and suggestions still show, even a set from earlier answers.
@@ -91,12 +94,11 @@ book you've read where that helps. Its weights aren't shown. Two buttons:
 
 | Button | What happens |
 | --- | --- |
-| Add to library | A menu of To Read, Reading and Read. To Read and Reading add it there and count as interest. Read first asks for a rating and a year or date, both optional |
-| Not interested | Never suggested again, and similar books rank lower. The message offers Undo |
+| Add to library | A menu of To Read, Reading and Read. To Read and Reading add it there and count as interest. Read first asks for a rating and a year or date, both optional. The book stays in the list, and the button then shows its status and can change it |
+| Not interested | Replaced straight away, never suggested again, and similar books rank lower. The message offers Undo. It goes once the book has been added |
 
-Every action brings one replacement straight away and leaves the other four where they are.
-The book is added to the library behind the scenes. If that fails, it returns to its place
-and a message says so. Doing
+Neither moves the other books. The new status shows at once while the book is added to the
+library behind the scenes. If that fails, the status goes back and a message says so. Doing
 nothing is never treated as feedback.
 
 Each action is saved with its set and any rating, so results can be looked up later. The page
@@ -174,11 +176,11 @@ Usage in Settings. Both return JSON, which the server checks before using.
 
 The server drops any book that isn't the chosen type. Every candidate is matched on Open
 Library first. Unmatched books, books in your library as
-Read or Reading, and books you turned down are dropped. A To Read book can be suggested; it
-shows that it's already on your list, and its menu leaves out To Read. A work that already
+Read or Reading, and books you turned down are dropped. A To Read book can be suggested; its
+button says To Read. A work that already
 has a classification keeps it.
 
-Another 15 are requested only when a pool runs out, after three Not interested in a row in
+Another 15 are requested only when a pool runs out, including by asking for more, after three Not interested in a row in
 that set, or when you search with different answers.
 
 ## Stack
@@ -230,8 +232,10 @@ Suggestions
 - Back returns to the questions with the answers kept.
 
 Actions
-- To Read, Reading and Not interested each replace that book only.
+- To Read and Reading keep the book in the list and show its new status, which can be changed.
+- Not interested replaces that book only.
 - Read asks for a rating and completion year, and saves with both left blank.
+- Search for books at the end of the list adds five more, as often as you like.
 - Undo after Not interested brings the book back.
 - While a replacement is being found, the other four stay.
 

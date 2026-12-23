@@ -17,7 +17,7 @@ function sessionFor(services: Services) {
 // `start` begins a request as the page opens, so the preview can show it in progress.
 export function useSuggestions(entries: Entry[], services: Services, start?: 'classify' | 'suggest'): SuggestionsModel {
   const session = sessionFor(services)
-  const { saved, classifications, classifying, finding, failure } = useSyncExternalStore(session.subscribe, session.get)
+  const { saved, classifications, classifying, finding, failure, adding } = useSyncExternalStore(session.subscribe, session.get)
   const [loading, setLoading] = useState(true)
   const [unavailable, setUnavailable] = useState<string>()
   const [ready, setReady] = useState(false)
@@ -58,7 +58,7 @@ export function useSuggestions(entries: Entry[], services: Services, start?: 'cl
   const unmatched = finished.filter(entry => workIdOf(entry, saved) === null).length
   const unclassified = finished.length - unmatched - books.length
 
-  // Drops suggestions the library has caught up with, fills their places, and asks for more when a pool runs out.
+  // Fills empty places, and asks for more when a pool runs out.
   useEffect(() => {
     if (loading) return
     session.update(current => current)
@@ -85,8 +85,14 @@ export function useSuggestions(entries: Entry[], services: Services, start?: 'cl
     const shown = starting || !pool ? Array<null>(setSize).fill(null)
       : pool.shown.map(workId => pool.candidates.find(candidate => candidate.workId === workId) ?? null)
     return { id, finding: !!finding[id],
-      books: shown.map(candidate => candidate && { candidate,
-        onToRead: entries.some(entry => entry.status === 'want' && duplicate(entry.book, candidate.book)) }) }
+      books: shown.map(candidate => {
+        if (!candidate) return null
+        const added = adding.find(item => item.candidate.workId === candidate.workId)
+        const inLibrary = entries.find(entry => duplicate(entry.book, candidate.book))?.status
+        const status = added && !added.done ? added.status : inLibrary ?? added?.status
+        return { candidate, status,
+          canDecline: !status || (status === 'want' && !added && !saved.feedback.some(item => item.workId === candidate.workId)) }
+      }) }
   }
   // Without a set to show, such as when the first request failed, the questions come back.
   const set = id && (starting || pool) ? view(id) : undefined
@@ -97,6 +103,7 @@ export function useSuggestions(entries: Entry[], services: Services, start?: 'cl
     answers: saved.answers,
     answer: (question, answer) => session.update(current => ({ ...current, answers: { ...current.answers, [question]: answer || undefined } })),
     search: session.search,
+    more: unavailable ? undefined : session.more,
     back: unavailable ? undefined : () => session.update(current => ({ ...current, showing: undefined })),
     error: failure?.message,
     retry: session.retry,

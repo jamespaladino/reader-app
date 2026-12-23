@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { archetypes } from '../src/insights/classification.ts'
 import { blankBook, blankReading, type Entry, type Status } from '../src/library.ts'
 import { answersTarget, averageWeights, nutritionRows, readingTarget, recentShare, toHundred } from '../src/suggestions/nutrition.ts'
-import { clearPlace, diagnose, explainRank, needsMore, newPool, rank, recordFeedback, refill, settle, undoDecline } from '../src/suggestions/pool.ts'
+import { addPlaces, clearPlace, diagnose, explainRank, keepGoing, needsMore, newPool, rank, recordFeedback, refill, settle, undoDecline } from '../src/suggestions/pool.ts'
 import { questions } from '../src/suggestions/questions.ts'
 import { readerSummary } from '../src/suggestions/reader.ts'
 import { tidyNames } from '../src/suggestions/services.ts'
@@ -28,7 +28,7 @@ const range = (from: number, count: number) => Array.from({ length: count }, (_,
 const start = (candidates: Candidate[], entries: Entry[] = []): Saved =>
   settle({ ...blankSaved, pools: { reading: newPool(mix(30, 40, 30), candidates) } }, taste(entries))
 const applyAction = (saved: Saved, set: 'reading', workId: string, action: Action, rating?: number) =>
-  recordFeedback(clearPlace(saved, set, workId, action === 'no'), set, saved.pools[set]!.candidates.find(item => item.workId === workId)!, action, rating)
+  recordFeedback(action === 'no' ? clearPlace(saved, set, workId) : keepGoing(saved, set), set, saved.pools[set]!.candidates.find(item => item.workId === workId)!, action, rating)
 const shown = (saved: Saved) => saved.pools.reading!.shown
 
 describe('diagnostics', () => {
@@ -110,13 +110,14 @@ describe('nutrition', () => {
 })
 
 describe('pools', () => {
-  it('shows five, and replaces only the book acted on', () => {
+  it('shows five, replaces only a book that’s turned down, and leaves added ones where they are', () => {
     const before = start(range(1, 15))
     expect(shown(before)).toHaveLength(5)
     for (const action of ['want', 'reading', 'read', 'no'] as const) {
       const after = settle(applyAction(before, 'reading', shown(before)[2]!, action), taste())
       expect(shown(after).filter((_, index) => index !== 2)).toEqual(shown(before).filter((_, index) => index !== 2))
-      expect(shown(after)[2]).not.toBe(shown(before)[2])
+      if (action === 'no') expect(shown(after)[2]).not.toBe(shown(before)[2])
+      else expect(shown(after)[2]).toBe(shown(before)[2])
       expect(needsMore(after.pools.reading)).toBe(false)
     }
   })
@@ -132,19 +133,20 @@ describe('pools', () => {
     expect(shown(again)).not.toContain('OL1W')
   })
 
-  it('drops a suggestion once the library has it as Read', () => {
+  it('keeps a suggestion in its place once the library has it, but never suggests it anew', () => {
     const before = start(range(1, 15))
     const id = shown(before)[0]!
     const number = Number(id.slice(2, -1))
     const after = settle(before, taste([entry(number, {}, { title: 'Candidate ' + number, authors: ['Author ' + number], external_id: id })]))
-    expect(shown(after)).not.toContain(id)
-    expect(shown(after).slice(1)).toEqual(shown(before).slice(1))
+    expect(shown(after)).toEqual(shown(before))
   })
 
   it('asks for more only when the pool runs out or after three declines in a row', () => {
     let saved = start(range(1, 5))
     expect(needsMore(saved.pools.reading)).toBe(false)
     saved = settle(applyAction(saved, 'reading', 'OL1W', 'want'), taste())
+    expect(needsMore(saved.pools.reading)).toBe(false)
+    saved = settle(applyAction(saved, 'reading', 'OL2W', 'no'), taste())
     expect(needsMore(saved.pools.reading)).toBe(true)
 
     const decline = (from: Saved) => settle(applyAction(from, 'reading', shown(from).find(id => id)!, 'no'), taste())
@@ -156,10 +158,39 @@ describe('pools', () => {
   })
 
   it('keeps what is showing when new candidates arrive', () => {
-    const before = settle(applyAction(start(range(1, 5)), 'reading', 'OL3W', 'want'), taste())
+    const before = settle(applyAction(start(range(1, 5)), 'reading', 'OL3W', 'no'), taste())
     const after = settle({ ...before, pools: { reading: refill(before.pools.reading!, mix(30, 40, 30), range(20, 5)) } }, taste())
     expect(shown(after).filter((_, index) => index !== 2)).toEqual(shown(before).filter((_, index) => index !== 2))
     expect(shown(after)).not.toContain(null)
+  })
+
+  it('adds five places at the end, filled from the pool first', () => {
+    const before = start(range(1, 12))
+    const after = settle(addPlaces(before, 'reading'), taste())
+    expect(shown(after)).toHaveLength(10)
+    expect(shown(after).slice(0, 5)).toEqual(shown(before))
+    expect(needsMore(after.pools.reading)).toBe(false)
+    const third = settle(addPlaces(after, 'reading'), taste())
+    expect(shown(third).filter(id => id === null)).toHaveLength(3)
+    expect(needsMore(third.pools.reading)).toBe(true)
+    expect(new Set(shown(third).filter(Boolean)).size).toBe(12)
+  })
+
+  it('doesn’t let a book added from here raise its own score', () => {
+    const saved = applyAction(start(range(1, 15)), 'reading', 'OL1W', 'want')
+    const own = diagnose(saved, taste())!.candidates.find(item => item.candidate.workId === 'OL1W')!
+    expect(own.reasons.map(item => item.label).join()).not.toContain('Author 1')
+    expect(own.score).toBe(0)
+  })
+
+  it('undoes Not interested without losing a replacement that has been added', () => {
+    const before = start(range(1, 15))
+    const [first] = shown(before)
+    const placed = { set: 'reading' as const, poolId: before.pools.reading!.id, index: 0, candidate: before.pools.reading!.candidates.find(item => item.workId === first)! }
+    const declined = settle(applyAction(before, 'reading', first!, 'no'), taste())
+    const replacement = shown(declined)[0]!
+    const after = settle(undoDecline(applyAction(declined, 'reading', replacement, 'reading'), placed), taste())
+    expect(shown(after)).toEqual([first, replacement, ...shown(before).slice(1)])
   })
 
   it('undoes Not interested, and leaves later actions alone', () => {
@@ -171,7 +202,7 @@ describe('pools', () => {
     saved = settle(applyAction(saved, 'reading', other, 'want'), taste())
     saved = settle(undoDecline(saved, declined), taste())
     expect(shown(saved)[1]).toBe(workId)
-    expect(shown(saved)).not.toContain(other)
+    expect(shown(saved)).toContain(other)
     expect(saved.feedback.map(item => item.action)).toEqual(['want'])
   })
 

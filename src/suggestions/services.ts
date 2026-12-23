@@ -23,7 +23,8 @@ export type Services = {
   // Looks up up to one batch of books on Open Library: a work ID, or null when nothing matched, by matchKey.
   match(books: Metadata[]): Promise<Record<string, string | null>>
   // Candidates that exist on Open Library.
-  suggest(request: SuggestRequest): Promise<Candidate[]>
+  // `timed` hears how long the AI took, before they're looked up.
+  suggest(request: SuggestRequest, timed?: (aiMs: number) => void): Promise<Candidate[]>
   addBook(book: Metadata, reading: Reading): Promise<void>
   // What requests have cost.
   usage(): Promise<UsageSummary>
@@ -136,7 +137,8 @@ export function createServices(account: string, userId: string | undefined, blan
       const found = await findBooks(books)
       return Object.fromEntries(books.map((book, index) => [matchKey(book), found[index]?.external_id ?? null]))
     },
-    suggest: request => ask('/suggest', request, async ({ model, books }: SuggestResponse) => {
+    suggest(request, timed) { const began = Date.now(); return ask('/suggest', request, async ({ model, books }: SuggestResponse) => {
+      timed?.(Date.now() - began)
       const found = await findBooks(books.map(item => ({ ...blank, title: item.title, authors: [item.author] })), enoughCandidates)
       const candidates = new Map<string, Candidate>()
       books.forEach(({ weights, benefits, rationale, genres, reason }, index) => {
@@ -147,7 +149,7 @@ export function createServices(account: string, userId: string | undefined, blan
       // A work that's already classified keeps its classification.
       const saved = await keep(model, Object.fromEntries([...candidates].map(([id, candidate]) => [id, candidate.classification])))
       return [...candidates.values()].map(candidate => ({ ...candidate, classification: saved[candidate.workId] ?? candidate.classification }))
-    }),
+    }) },
     addBook,
     usage: companionUsage,
   }

@@ -39,11 +39,12 @@ function latestRuns(entries: LedgerEntry[]): UsageRun[] {
   entries.forEach((entry, index) => {
     if (!runFeatures.includes(entry.feature)) return
     const id = entry.run ?? String(index)
-    const run = runs.get(id) ?? { id, at: entry.at, feature: entry.feature, requests: 0, costUsd: 0, inputTokens: 0, outputTokens: 0, stopped: false }
+    const run = runs.get(id) ?? { id, at: entry.at, feature: entry.feature, requests: 0, costUsd: 0, inputTokens: 0, outputTokens: 0, durationMs: 0, stopped: false }
     run.requests++
     run.costUsd += entry.costUsd
     run.inputTokens += entry.inputTokens ?? 0
     run.outputTokens += entry.outputTokens ?? 0
+    run.durationMs += entry.durationMs ?? 0
     run.stopped ||= entry.outputTokens === undefined
     runs.set(id, run)
   })

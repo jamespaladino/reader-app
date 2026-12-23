@@ -110,7 +110,7 @@ describe('the classify and suggest routes', () => {
     const { runs } = await (await fetch(url + '/usage')).json()
     expect(runs).toHaveLength(3)
     expect(runs.map((run: { feature: string; requests: number }) => [run.feature, run.requests])).toEqual([['suggest-books', 1], ['suggest-books', 1], ['classify-books', 2]])
-    expect(runs[2]).toMatchObject({ costUsd: expect.closeTo(0.0022), inputTokens: 2000, outputTokens: 4000, stopped: false })
+    expect(runs[2]).toMatchObject({ costUsd: expect.closeTo(0.0022), inputTokens: 2000, outputTokens: 4000, durationMs: expect.any(Number), stopped: false })
   })
 
   it('returns only the type of book that was asked for', async () => {

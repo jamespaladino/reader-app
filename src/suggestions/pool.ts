@@ -8,11 +8,11 @@ export const setSize = 5
 export const declineLimit = 3
 
 // `adding`: books on their way to the library, which are no longer suggested.
-export type Taste = { entries: Entry[]; classify(entry: Entry): Classification | undefined; adding?: Set<Candidate> }
+export type Taste = { entries: Entry[]; classify(entry: Entry): Classification | undefined; adding?: Candidate[] }
 
 // Open Library can hold the same book under several work IDs.
-export const isAdding = (adding: Set<Candidate> | undefined, candidate: Candidate) =>
-  [...adding ?? []].some(item => item.workId === candidate.workId || duplicate(item.book, candidate.book))
+export const isAdding = (adding: Candidate[] = [], candidate: Candidate) =>
+  adding.some(item => item.workId === candidate.workId || duplicate(item.book, candidate.book))
 
 const distance = (a: Weights, b: Weights) => archetypes.reduce((sum, name) => sum + Math.abs(a[name] - b[name]), 0)
 const keys = (values: string[]) => values.map(normalize).filter(Boolean)
@@ -29,10 +29,12 @@ function traits(items: { authors: string[]; genres: string[]; benefits: string[]
 // and less with what they turned down. With "Surprise me", new authors and genres count in place of familiar ones.
 export function explainRank(candidates: Candidate[], target: Weights, feedback: Feedback[], taste: Taste, novelty = false): Ranked[] {
   const described = (entry: Entry) => ({ authors: entry.book.authors, genres: entry.book.genres, benefits: taste.classify(entry)?.benefits ?? [] })
-  const liked = traits([
-    ...taste.entries.filter(entry => (entry.rating ?? 0) >= 4).map(described),
-    ...feedback.filter(item => item.action === 'want' || item.action === 'reading' || (item.rating ?? 0) >= 4),
+  // A book added from here doesn't count towards its own score.
+  const likes = (without?: Candidate) => traits([
+    ...taste.entries.filter(entry => (entry.rating ?? 0) >= 4 && !(without && duplicate(entry.book, without.book))).map(described),
+    ...feedback.filter(item => (item.action === 'want' || item.action === 'reading' || (item.rating ?? 0) >= 4) && !(without && about(without)(item))),
   ])
+  const liked = likes()
   const disliked = traits(feedback.filter(item => item.action === 'no'))
   const known = traits(taste.entries.map(described))
   const shared = (values: string[], set: Set<string>) => values.filter(value => set.has(normalize(value)))
@@ -45,7 +47,7 @@ export function explainRank(candidates: Candidate[], target: Weights, feedback: 
     ...novelty ? [
       ...shared(candidate.book.authors, known.authors).length ? [] : [{ label: 'New author', points: 2 }],
       ...shared(candidate.genres, known.genres).length ? [] : [{ label: 'New genre', points: 1 }],
-    ] : overlap(candidate, liked, 'Liked', 1),
+    ] : overlap(candidate, feedback.some(about(candidate)) ? likes(candidate) : liked, 'Liked', 1),
     ...overlap(candidate, disliked, 'Turned down', -1),
   ]
   return candidates
@@ -60,13 +62,14 @@ export function explainRank(candidates: Candidate[], target: Weights, feedback: 
 }
 export const rank = (...of: Parameters<typeof explainRank>) => explainRank(...of).map(item => item.candidate)
 
-// The set on the page, or the latest one, with every candidate that could still be suggested in the order they rank now.
+// The set on the page, or the latest one, with every candidate that's showing or still could, in the order they rank now.
 export function diagnose(saved: Saved, taste: Taste, onPage?: SetId): Diagnosis | undefined {
   const set = onPage ?? (['answers', 'reading'] as const).filter(id => saved.pools[id]).sort((a, b) => saved.pools[b]!.id.localeCompare(saved.pools[a]!.id))[0]
   const pool = set && saved.pools[set]
   if (!pool) return
   const other = saved.pools[set === 'reading' ? 'answers' : 'reading']?.shown ?? []
-  const usable = pool.candidates.filter(candidate => !isAdding(taste.adding, candidate) && !excluded(candidate, saved, taste.entries))
+  const usable = pool.candidates.filter(candidate => pool.shown.includes(candidate.workId)
+    || (!isAdding(taste.adding, candidate) && !excluded(candidate, saved, taste.entries)))
   return { set, at: pool.id, target: pool.target, answers: pool.answers, made: pool.made,
     candidates: explainRank(usable, pool.target, saved.feedback, taste, wantsNovelty(pool.answers ?? {})).map(item => {
       const { workId } = item.candidate
@@ -74,14 +77,19 @@ export function diagnose(saved: Saved, taste: Taste, onPage?: SetId): Diagnosis 
     }) }
 }
 
-// Read, reading, turned down, or added to To Read from here.
+// Open Library can hold the same book under several work IDs.
+const about = (candidate: Candidate) => ({ workId, title, authors }: Feedback) =>
+  workId === candidate.workId || duplicate({ ...blankBook, title, authors }, candidate.book)
+export const turnedDown = (candidate: Candidate, saved: Saved) => saved.feedback.filter(about(candidate)).some(item => item.action === 'no')
+
+// Not to be suggested anew: read, reading, turned down, or added to To Read from here.
 export function excluded(candidate: Candidate, saved: Saved, entries: Entry[]) {
   return entries.some(entry => entry.status !== 'want' && duplicate(entry.book, candidate.book))
-    // Open Library can hold the same book under several work IDs.
-    || saved.feedback.some(({ workId, title, authors }) => workId === candidate.workId || duplicate({ ...blankBook, title, authors }, candidate.book))
+    || saved.feedback.some(about(candidate))
 }
 
-// Clears places whose book no longer belongs and fills every empty place from the pool, leaving the others alone.
+// Clears places whose book was turned down and fills every empty place from the pool, leaving the others alone. A book
+// that's now in the library keeps its place.
 export function settle(saved: Saved, taste: Taste): Saved {
   const pools = { ...saved.pools }
   let changed = false
@@ -89,10 +97,11 @@ export function settle(saved: Saved, taste: Taste): Saved {
     const pool = pools[id]
     if (!pool) continue
     const other = new Set(pools[id === 'reading' ? 'answers' : 'reading']?.shown)
-    const usable = pool.candidates.filter(candidate => !isAdding(taste.adding, candidate) && !excluded(candidate, saved, taste.entries))
-    const kept = pool.shown.map(workId => usable.some(candidate => candidate.workId === workId) ? workId : null)
-    const next = rank(
-      usable.filter(({ workId }) => !kept.includes(workId) && !other.has(workId)),
+    const showing = pool.candidates.filter(candidate => pool.shown.includes(candidate.workId) && !turnedDown(candidate, saved))
+    const kept = pool.shown.map(workId => showing.some(candidate => candidate.workId === workId) ? workId : null)
+    const next = !kept.includes(null) ? [] : rank(
+      pool.candidates.filter(candidate => !other.has(candidate.workId) && !isAdding(taste.adding, candidate) && !excluded(candidate, saved, taste.entries)
+        && !showing.some(item => item.workId === candidate.workId || duplicate(item.book, candidate.book))),
       pool.target, saved.feedback, taste, wantsNovelty(pool.answers ?? {}))
     const shown = kept.map(workId => workId ?? next.shift()?.workId ?? null)
     if (shown.some((workId, index) => workId !== pool.shown[index])) {
@@ -101,6 +110,12 @@ export function settle(saved: Saved, taste: Taste): Saved {
     }
   }
   return changed ? { ...saved, pools } : saved
+}
+
+// Five more places at the end, for settle to fill.
+export function addPlaces(saved: Saved, set: SetId): Saved {
+  const pool = saved.pools[set]
+  return pool ? { ...saved, pools: { ...saved.pools, [set]: { ...pool, shown: [...pool.shown, ...Array<null>(setSize).fill(null)] } } } : saved
 }
 
 // The set there is for a kind, if any. One made from other answers doesn't count.
@@ -122,29 +137,33 @@ export function refill(pool: Pool, target: Weights, candidates: Candidate[]): Po
     candidates: [...showing, ...candidates.filter(candidate => !showing.some(({ workId }) => workId === candidate.workId))] }
 }
 
-// Empties a book's place. Three declines in a row ask for more; anything else starts the count again.
-export function clearPlace(saved: Saved, set: SetId, workId: string, declined = false): Saved {
+// Empties a turned-down book's place. Three in a row ask for more; adding a book starts the count again.
+export function clearPlace(saved: Saved, set: SetId, workId: string): Saved {
   const pool = saved.pools[set]
-  if (!pool) return saved
-  return { ...saved, pools: { ...saved.pools, [set]: { ...pool,
-    shown: pool.shown.map(id => id === workId ? null : id),
-    declines: declined ? pool.declines + 1 : 0 } } }
+  return pool ? { ...saved, pools: { ...saved.pools, [set]: { ...pool,
+    shown: pool.shown.map(id => id === workId ? null : id), declines: pool.declines + 1 } } } : saved
+}
+export function keepGoing(saved: Saved, set: SetId): Saved {
+  const pool = saved.pools[set]
+  return pool ? { ...saved, pools: { ...saved.pools, [set]: { ...pool, declines: 0 } } } : saved
 }
 
+// The latest action on a book replaces an earlier one, such as when it moves from To Read to Reading.
 export function recordFeedback(saved: Saved, set: SetId, { workId, book, genres, classification }: Candidate, action: Action, rating: number | null = null): Saved {
-  return { ...saved, feedback: [...saved.feedback, { workId, action, set, at: new Date().toISOString(), title: book.title, authors: book.authors,
+  return { ...saved, feedback: [...saved.feedback.filter(item => item.workId !== workId), { workId, action, set, at: new Date().toISOString(), title: book.title, authors: book.authors,
     genres, benefits: classification.benefits, ...(action === 'read' && { rating }) }] }
 }
 
 export type Placed = { set: SetId; poolId: string; index: number; candidate: Candidate }
 
-// Returns a book to its place, and its replacement to the pool.
+// Returns a book to its place, and its replacement to the pool. A replacement that's been added to the library stays, after it.
 export function putBack(saved: Saved, { set, poolId, index, candidate }: Placed): Saved {
   const pool = saved.pools[set]
   // Another tab may have shown it again already.
   if (pool?.id !== poolId || pool.shown.includes(candidate.workId)) return saved
+  const added = saved.feedback.some(item => item.workId === pool.shown[index])
   return { ...saved, pools: { ...saved.pools, [set]: { ...pool,
-    shown: pool.shown.map((id, place) => place === index ? candidate.workId : id),
+    shown: [...pool.shown.slice(0, index), candidate.workId, ...pool.shown.slice(added ? index : index + 1)],
     candidates: pool.candidates.some(item => item.workId === candidate.workId) ? pool.candidates : [...pool.candidates, candidate],
   } } }
 }

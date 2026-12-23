@@ -8,7 +8,8 @@ Rewritten at the end of every session, so the next one starts where this one sto
   wanted: an Insights tab, tappable questions, then a Usage tab showing what each run costs.
   A Diagnostics tab was added at his request, to tune the archetypes and decide what readers see.
 - Usage and Diagnostics only appear on the dev server. Remove them, or keep them, once he's done.
-- New acceptance tests, for those two tabs, wait for James to install and approve it.
+- Added books now stay in the list with their status, and Search for books at its end adds five
+  more. The acceptance tests for this and the two tabs wait for James to install and approve them.
 
 ## Next, once the structure pass is approved
 
@@ -27,7 +28,7 @@ Rewritten at the end of every session, so the next one starts where this one sto
 - Covers come from Open Library, whose image server wasn't answering on 2026-12-23. A cover
   stays a grey box until the request fails, which can take a minute.
 - Closing the app while a book is being added loses that add, and two open tabs can briefly
-  disagree about it. If two adds in the same place both fail, only one comes back into view.
+  disagree about it.
 - On a phone, a message can cover Search for books for about 3 seconds after going straight
   Back. The position of messages is shared across Holster.
 - Fiction or Nonfiction relies on the AI labelling each book correctly.

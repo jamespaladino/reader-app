@@ -71,6 +71,8 @@ export type UsageSummary = {
 // One press of a button, which can take several requests.
 export type UsageRun = {
   id: string; at: string; feature: string; requests: number; costUsd: number; inputTokens: number; outputTokens: number
+  // How long the AI took. 0 when it isn't known.
+  durationMs: number
   // A request broke off, so its cost is the most it could have been.
   stopped: boolean
 }

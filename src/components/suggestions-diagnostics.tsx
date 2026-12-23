@@ -6,6 +6,7 @@ import { questions } from '@/suggestions/questions'
 import { setNames, type Diagnosis, type Weights } from '@/suggestions/types'
 import { ListCard } from './common'
 import { Mix } from './suggested-book'
+import { duration } from './suggestions-usage'
 
 const when = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 const signed = (points: number) => (points > 0 ? '+' : points < 0 ? '−' : '') + Math.abs(points)
@@ -69,6 +70,7 @@ export function SuggestionsDiagnostics({ diagnose }: { diagnose: () => Diagnosis
     <Part title="Sent to the AI" note={made && (made.kept ? `Latest request, for more candidates · ${when.format(new Date(made.at))}. ` : '')
       + 'With the final target. Answers are turned into these, not sent as they are.'}>
       {sent ? <Facts facts={[
+        ...made?.took ? [['Took', `${duration(made.took.ms)}: AI ${duration(made.took.aiMs)}, finding the books on Open Library ${duration(made.took.ms - made.took.aiMs)}`] as [string, string]] : [],
         ['Benefits wanted', list(sent.benefits)],
         ['Favourite authors', list(sent.authors)],
         ['Favourite genres', list(sent.genres)],

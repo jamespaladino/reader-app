@@ -10,6 +10,12 @@ import { ListCard } from './common'
 const names: Record<string, string> = { 'classify-books': 'Classify', 'suggest-books': 'Search for books' }
 const when = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 
+// Such as "24 s" or "1 min 34 s".
+export function duration(ms: number) {
+  const seconds = Math.round(ms / 1000)
+  return (seconds >= 60 ? Math.floor(seconds / 60) + ' min ' : '') + seconds % 60 + ' s'
+}
+
 // Loads again whenever `requests`, the number finished, goes up.
 export function SuggestionsUsage({ load, requests }: { load: () => Promise<UsageSummary>; requests: number }) {
   const [usage, setUsage] = useState<UsageSummary>()
@@ -47,6 +53,7 @@ export function SuggestionsUsage({ load, requests }: { load: () => Promise<Usage
           <ItemDescription className="line-clamp-none">
             {[when.format(new Date(run.at)), run.requests > 1 && run.requests + ' requests',
               run.inputTokens + run.outputTokens > 0 && (run.inputTokens + run.outputTokens).toLocaleString() + ' tokens',
+              run.durationMs > 0 && 'AI took ' + duration(run.durationMs),
               run.stopped && 'Stopped early, cost is a maximum',
             ].filter(Boolean).join(' · ')}
           </ItemDescription>

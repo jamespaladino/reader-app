@@ -88,17 +88,17 @@ const target = readingTarget(read, 2026)
 const one: Saved = { ...base, showing: 'reading', pools: { reading: newPool(target, readingIdeas) } }
 const answers = { develop: 'Courage and confidence', experience: 'To be challenged into action' }
 const answered: Saved = { ...base, showing: 'answers', answers, pools: { ...one.pools, answers: { ...newPool(answersTarget(target, answers), answersIdeas, answers),
-  made: { ...recentShare(read, 2026), at: new Date().toISOString(), reading: target, wanted: answersMix(answers), sent: readerSummary(entries, base, answersTarget(target, answers), answers) } } } }
+  made: { ...recentShare(read, 2026), took: { ms: 31400, aiMs: 24300 }, at: new Date().toISOString(), reading: target, wanted: answersMix(answers), sent: readerSummary(entries, base, answersTarget(target, answers), answers) } } } }
 const short: Saved = { ...base, showing: 'reading', pools: { reading: newPool(target, readingIdeas.slice(0, 4)) } }
 
-const run = (id: string, at: string, feature: string, requests: number, costUsd: number, inputTokens: number, outputTokens: number, stopped = false) =>
-  ({ id, at, feature, requests, costUsd, inputTokens, outputTokens, stopped })
+const run = (id: string, at: string, feature: string, requests: number, costUsd: number, inputTokens: number, outputTokens: number, durationMs: number, stopped = false) =>
+  ({ id, at, feature, requests, costUsd, inputTokens, outputTokens, durationMs, stopped })
 const usage: UsageSummary = { limitUsd: 5, todayUsd: 0.0291, monthUsd: 0.0291, totalUsd: 0.0291, requests: 12, conversations: 0, perConversationUsd: 0,
   byModel: [], byFeature: [], canEditBudget: true, runs: [
-    run('4', '2026-12-22T18:42:00', 'suggest-books', 1, 0.0061, 0, 0, true),
-    run('3', '2026-12-22T18:40:00', 'suggest-books', 1, 0.0021, 2140, 3790),
-    run('2', '2026-12-22T18:31:00', 'suggest-books', 1, 0.0023, 2095, 4120),
-    run('1', '2026-12-22T18:12:00', 'classify-books', 9, 0.0186, 21400, 32900),
+    run('4', '2026-12-22T18:42:00', 'suggest-books', 1, 0.0061, 0, 0, 0, true),
+    run('3', '2026-12-22T18:40:00', 'suggest-books', 1, 0.0021, 2140, 3790, 24300),
+    run('2', '2026-12-22T18:31:00', 'suggest-books', 1, 0.0023, 2095, 4120, 26800),
+    run('1', '2026-12-22T18:12:00', 'classify-books', 9, 0.0186, 21400, 32900, 94000),
   ] }
 
 const never = () => new Promise<never>(() => {})

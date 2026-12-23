@@ -41,7 +41,7 @@ export type ButtonAction = Exclude<Action, 'read'>
 // The action that adds a book to each list.
 const listActions = { want: 'want', reading: 'reading', finished: 'read' } as const satisfies Record<Status, Action>
 
-// Runs an action and says how it went. The book has already been replaced by the time it's in the library.
+// Runs an action and says how it went. A turned-down book has been replaced by then, and an added one shows its new status.
 export async function runAction(act: SuggestionsModel['act'], set: SetId, { workId, book }: Candidate, action: Action, reading?: ReadingDetails) {
   try {
     const undo = await act(set, workId, action, reading)
@@ -53,11 +53,12 @@ export async function runAction(act: SuggestionsModel['act'], set: SetId, { work
   }
 }
 
-export function SuggestedBook({ candidate, onToRead, press, read }: {
-  candidate: Candidate; onToRead: boolean
+export function SuggestedBook({ candidate, status: current, canDecline, press, read }: {
+  candidate: Candidate; status?: Status; canDecline: boolean
   press: (action: ButtonAction) => void; read: () => void
 }) {
   const { book, classification, reason, workId } = candidate
+  const CurrentIcon = current && statusIcons[current]
 
   // Narrow: cover and title, then the rest across the full width. Wider: the cover keeps its own column.
   return <article className="@container border-t py-6">
@@ -66,15 +67,15 @@ export function SuggestedBook({ candidate, onToRead, press, read }: {
       <div className="min-w-0 self-center @md:self-start">
         <h2 className="text-lg leading-snug wrap-anywhere">{book.title}</h2>
         <p className="text-sm text-muted-foreground">{book.authors.join(', ') || 'Unknown author'}</p>
-        {onToRead && <p className="mt-1 text-sm font-medium">On your To Read list</p>}
       </div>
       <div className="col-span-full grid content-start gap-3 @md:col-span-1 @md:col-start-2">
         <p role="note" aria-label="Why this book" className="max-w-prose text-sm">{reason}</p>
         <Benefits benefits={classification.benefits} />
         <div className="mt-1 flex flex-wrap items-center gap-2">
-          <Menu label="Add to library" textTrigger align="start"
-            trigger={<>Add to library<ChevronDown className="text-muted-foreground" aria-hidden="true" /></>}>
-            {(Object.keys(statuses) as Status[]).filter(status => !(onToRead && status === 'want')).map(status => {
+          {/* Once it's in the library, the button says where, and can move it. */}
+          <Menu label={current ? statuses[current] + ', change status' : 'Add to library'} textTrigger align="start"
+            trigger={<>{CurrentIcon && <CurrentIcon aria-hidden="true" />}{current ? statuses[current] : 'Add to library'}<ChevronDown className="text-muted-foreground" aria-hidden="true" /></>}>
+            {(Object.keys(statuses) as Status[]).filter(status => status !== current).map(status => {
               const Icon = statusIcons[status]
               const action = listActions[status]
               return <DropdownMenuItem key={status} onSelect={() => action === 'read' ? read() : press(action)}>
@@ -84,7 +85,7 @@ export function SuggestedBook({ candidate, onToRead, press, read }: {
           </Menu>
           {/* Keyed to the book, so focus doesn't stay on it for the next one, where another Enter would turn that down
               too. The second click of a double-click is ignored for the same reason. */}
-          <Button key={workId} variant="ghost" onClick={event => { if (event.detail < 2) press('no') }}>Not interested</Button>
+          {canDecline && <Button key={workId} variant="ghost" onClick={event => { if (event.detail < 2) press('no') }}>Not interested</Button>}
         </div>
       </div>
     </div>

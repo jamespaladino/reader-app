@@ -1,5 +1,5 @@
 // What the Suggestions page works with. See SPEC.md for what each part does.
-import type { Entry, Metadata, Reading } from '../library.ts'
+import type { Entry, Metadata, Reading, Status } from '../library.ts'
 import type { UsageSummary } from '../ai/types.ts'
 import type { Weights } from '../insights/classification.ts'
 import type { SuggestRequest } from './requests.ts'
@@ -38,12 +38,14 @@ export type Made = {
   sent: SuggestRequest
   // When it asked for more candidates: the books that were already showing, by work ID.
   kept?: string[]
+  // How long it took: in all, and the AI's part. The rest is finding the books on Open Library and saving.
+  took?: { ms: number; aiMs: number }
 }
 
 export type Pool = {
   id: string
   target: Weights
-  // The five places on the page, in order. Null while a book is being found for it.
+  // The places on the page, in order: five, and five more for each search from the end of the list. Null while a book is being found for it.
   shown: (string | null)[]
   candidates: Candidate[]
   // Not interested in a row. Three asks for new candidates.
@@ -71,7 +73,8 @@ export type NutritionRow = { label: string; weights: Weights; books: { entry: En
 
 export type SetView = {
   id: SetId
-  books: ({ candidate: Candidate; onToRead: boolean } | null)[]
+  // `status` is the book's in the library. `canDecline` is false once it's been added from here or read.
+  books: ({ candidate: Candidate; status?: Status; canDecline: boolean } | null)[]
   finding: boolean
 }
 
@@ -111,6 +114,8 @@ export type SuggestionsModel = {
   classify(): void
   // AI requests finished since the app opened.
   requests: number
+  // Five more at the end of the list. Missing without the AI.
+  more?: () => void
   // Why the latest set holds the books it does.
   diagnose(): Diagnosis | undefined
   // What requests have cost so far.

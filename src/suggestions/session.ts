@@ -1,9 +1,9 @@
 // What the Suggestions page has saved and is waiting for. One session lasts as long as the app is open, so leaving the
 // page doesn't lose a request that's been paid for, start it twice, or leave an old copy of the feedback behind.
-import { blankReading, changeStatus, localToday, type Entry } from '../library'
+import { blankReading, changeStatus, duplicate, localToday, type Entry, type Status } from '../library'
 import { batchSize } from '../open-library'
 import { answersMix, answersTarget, readingTarget, recentShare } from './nutrition'
-import { clearPlace, currentPool, diagnose, excluded, isAdding, needsMore, newPool, putBack, recordFeedback, refill, settle, undoDecline } from './pool'
+import { addPlaces, clearPlace, currentPool, diagnose, keepGoing, needsMore, newPool, recordFeedback, refill, settle, undoDecline } from './pool'
 import { readerSummary } from './reader'
 import { classifyBatch } from './requests'
 import { linkedWorkId, matchKey, type Services } from './services'
@@ -15,6 +15,8 @@ export type SessionState = {
   classifying?: { done: number; total: number }
   // A whole new set, or more candidates for one that's showing.
   finding: Partial<Record<SetId, 'set' | 'more'>>
+  // Books put in the library from here. `done` ones go once the library has them. Kept in memory only.
+  adding: { candidate: Candidate; status: Status; done: boolean }[]
   // AI requests finished since the app opened, whether or not they worked.
   requests: number
   failure?: { message: string; retry?: () => void }
@@ -25,10 +27,8 @@ export const message = (error: unknown) => error instanceof Error ? error.messag
 export function workIdOf({ book }: Entry, saved: Saved) { return linkedWorkId(book) ?? saved.matches[matchKey(book)] }
 
 export function createSession(services: Services) {
-  let state: SessionState = { saved: services.load(), classifications: {}, finding: {}, requests: 0 }
+  let state: SessionState = { saved: services.load(), classifications: {}, finding: {}, adding: [], requests: 0 }
   let entries: Entry[] = []
-  // Books being added to the library. Kept in memory only: if the app closes first, the book can be suggested again.
-  const adding = new Set<Candidate>()
   const listeners = new Set<() => void>()
   const set = (change: Partial<SessionState>) => { state = { ...state, ...change }; listeners.forEach(listener => listener()) }
 
@@ -38,12 +38,16 @@ export function createSession(services: Services) {
 
   const counted = <Result>(request: Promise<Result>) => request.finally(() => set({ requests: state.requests + 1 }))
 
+  const taste = () => ({ entries, classify: classificationOf, adding: state.adding.map(item => item.candidate) })
+
   // Changes what's saved, starting from storage because another tab may have written since.
   function update(change: (saved: Saved) => Saved) {
     const stored = services.load()
-    const next = settle(change(stored), { entries, classify: classificationOf, adding })
+    const next = settle(change(stored), taste())
     if (next !== stored) services.save(next)
     if (next !== state.saved) set({ saved: next })
+    const adding = state.adding.filter(({ done, candidate }) => !(done && entries.some(entry => duplicate(entry.book, candidate.book))))
+    if (adding.length < state.adding.length) set({ adding })
   }
 
   function targetFor(answers?: Answers) {
@@ -108,12 +112,15 @@ export function createSession(services: Services) {
         const answers = id === 'answers' ? kind === 'set' ? before.answers : before.pools.answers?.answers ?? {} : undefined
         const { target, ...steps } = targetFor(answers)
         const sent = readerSummary(entries, before, target, answers)
-        const candidates: Candidate[] = await counted(services.suggest(sent))
+        const began = Date.now()
+        let aiMs = 0
+        const candidates: Candidate[] = await counted(services.suggest(sent, ms => { aiMs = ms }))
+        const took = { ms: Date.now() - began, aiMs }
         update(current => {
           const pool = current.pools[id]
           return { ...current, pools: { ...current.pools,
-            [id]: { ...kind === 'more' && pool ? refill(pool, target, candidates) : newPool(target, candidates, answers), 
-              made: { ...steps, sent, at: new Date().toISOString(), kept: kind === 'more' ? pool?.shown.filter(id => id !== null) : undefined } } } }
+            [id]: { ...kind === 'more' && pool ? refill(pool, target, candidates) : newPool(target, candidates, answers),
+              made: { ...steps, sent, took, at: new Date().toISOString(), kept: kind === 'more' ? pool?.shown.filter(id => id !== null) : undefined } } } }
         })
         if (needsMore(state.saved.pools[id])) throw new Error("Couldn't find enough new books. Try again.")
       })
@@ -140,35 +147,43 @@ export function createSession(services: Services) {
     if (!currentPool(state.saved, id)) void find(id, 'set')
   }
 
-  // The book's place is filled straight away. Adding it to the library can take several seconds, so that carries on
-  // behind, and the book comes back if it fails.
+  // Five more at the end of the list, or another try at the ones still missing. The page asks the AI once the pool runs out.
+  function more() {
+    const id = state.saved.showing
+    const pool = id && currentPool(state.saved, id)
+    if (!pool || state.finding[id]) return
+    set({ failure: undefined })
+    if (!pool.shown.includes(null)) update(current => addPlaces(current, id))
+  }
+
+  // Turning a book down fills its place straight away. Adding one can take several seconds, so its new status shows at
+  // once and goes back if that fails.
   const act: SuggestionsModel['act'] = async (id, workId, action, extra) => {
     const pool = state.saved.pools[id]
     const candidate = pool?.candidates.find(item => item.workId === workId)
     const index = pool?.shown.indexOf(workId) ?? -1
-    // A book that has left its place can still be added, such as when an earlier one came back while its dialog was open.
-    if (!pool || !candidate || isAdding(adding, candidate) || excluded(candidate, state.saved, entries)) throw new Error('This suggestion has already been replaced.')
-    const placed = { set: id, poolId: pool.id, index, candidate }
+    if (!pool || !candidate || index < 0) throw new Error('This suggestion has already been replaced.')
+    if (state.adding.some(item => !item.done && item.candidate.workId === workId)) throw new Error('It’s still being added. Try again in a moment.')
     if (action === 'no') {
-      update(current => recordFeedback(clearPlace(current, id, workId, true), id, candidate, 'no'))
-      return () => update(current => undoDecline(current, placed))
+      update(current => recordFeedback(clearPlace(current, id, workId), id, candidate, 'no'))
+      return () => update(current => undoDecline(current, { set: id, poolId: pool.id, index, candidate }))
     }
-    adding.add(candidate)
-    update(current => clearPlace(current, id, workId))
+    const status = action === 'read' ? 'finished' : action
+    const others = () => state.adding.filter(item => item.candidate.workId !== workId)
+    const before = state.adding.filter(item => item.candidate.workId === workId)
+    set({ adding: [...others(), { candidate, status, done: false }] })
     try {
-      await services.addBook(candidate.book, action === 'read' ? { ...blankReading, ...extra, status: 'finished' }
-        : changeStatus(blankReading, action))
+      await services.addBook(candidate.book, action === 'read' ? { ...blankReading, ...extra, status } : changeStatus(blankReading, status))
     } catch (error) {
-      adding.delete(candidate)
-      update(current => putBack(current, placed))
+      set({ adding: [...others(), ...before] })
       throw error
     }
-    adding.delete(candidate)
-    update(current => recordFeedback(current, id, candidate, action, extra?.rating))
+    set({ adding: [...others(), { candidate, status, done: true }] })
+    update(current => recordFeedback(keepGoing(current, id), id, candidate, action, extra?.rating))
   }
 
   return {
-    diagnose: (onPage?: SetId) => diagnose(state.saved, { entries, classify: classificationOf, adding }, onPage),
+    diagnose: (onPage?: SetId) => diagnose(state.saved, taste(), onPage),
     get: () => state,
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener) } },
     // The library as it is now, for work that finishes after the page has changed.
@@ -177,6 +192,6 @@ export function createSession(services: Services) {
     open() { if (!state.classifying) set({ classifications: {} }); update(current => current) },
     fail(error: unknown, retry: () => void) { set({ failure: { message: message(error), retry } }) },
     retry() { const failure = state.failure; set({ failure: undefined }); failure?.retry?.() },
-    update, learn, targetFor, classify, find, show, search, act,
+    update, learn, targetFor, classify, find, show, search, more, act,
   }
 }
