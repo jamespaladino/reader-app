@@ -4,18 +4,30 @@ Rewritten at the end of every session, so the next one starts where this one sto
 
 ## Where things stand
 
-- Branch: `suggestions`. The spec and 24 acceptance tests are submitted at the spec gate.
-- All 24 tests were run and fail because the page doesn't exist yet.
+- Branch: `suggestions`, in the structure pass. The page, server routes, calculations and
+  migration 008 are built. Two review rounds are done and their findings are fixed.
+- James is deciding each item with `kit review .review/review.json`. His answers are saved
+  to `.review/decisions.json`.
 
-## Next, once the spec is approved
+## Next
 
-1. Put the deny rule back: `git checkout -- .claude/settings.json`. James removed
-   `Edit(/tests/acceptance/**)` so the tests could be written. The removal isn't committed.
-2. Add `--bypass-lock` to the server command in `playwright.config.ts`, as the kit does.
-   Without it, the tests can't start while James's own dev server is running.
-3. Run `kit screens`. Its `src/preview.tsx` imports `index.css` and sets a `dark` class, but
-   Holster uses `styles.css` and `data-theme`.
-4. Add the `test:acceptance` script once the page can pass, because `npm run check` runs it.
+1. Act on `.review/decisions.json`: screen work goes to `frontend-dev`. Record the
+   decisions in `DECISIONS.md`.
+2. Run `npm run check`, then `gate submit`, and stop for James.
+3. In the style pass, remove the `greyscale` class in `suggested-book.tsx`.
+
+## Before real use
+
+- James runs `supabase/migrations/008_book_classifications.sql` and adds
+  `ANTHROPIC_API_KEY` to `.env.local`.
+
+## Left as it is
+
+- Adding a book waits for its description, which took over three seconds when Google Books
+  was refusing requests. The button shows a spinner.
+- Classify stays at 0 while unlinked books are being matched, because none are done yet.
+- Not tested: real AI answers, real Supabase, a screen reader, or browsers other than
+  Chromium.
 
 ## For the app kit
 

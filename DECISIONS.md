@@ -3,6 +3,12 @@
 One line per decision, newest first: the date, what was decided and why. Include
 reverts and anything that was rejected, since git records what changed but not why.
 
+- 2026-12-22: Requests and saved state live in one session per account, not in the page.
+  Review found that leaving the page, or a second tab, could lose feedback or pay twice.
+- 2026-12-22: Mock answers stay in this browser, because rows in the shared table can't be
+  changed or deleted from the app.
+- 2026-12-22: Suggested titles keep the AI's capitals and accents when only those differ
+  from Open Library's record, whose capitals vary.
 - 2026-12-22: Weights saved earlier in the browser aren't reused, because they measured a
   book's themes and have no benefits.
 - 2026-12-22: Not interested offers Undo, because otherwise one wrong tap hides a book for

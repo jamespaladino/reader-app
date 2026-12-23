@@ -14,3 +14,4 @@ dist
 .gate/stop-tries
 test-results/
 playwright-report/
+.review/
