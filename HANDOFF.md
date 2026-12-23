@@ -10,7 +10,8 @@ Rewritten at the end of every session, so the next one starts where this one sto
 - Usage and Diagnostics only appear on the dev server. Remove them, or keep them, once he's done.
 - Since then: added books stay in the list with their status, Search for books at its end adds
   five more, searches show how long they took, and Not interested became Not for me with four
-  optional reasons. Reviewed twice. The last review's fixes are tested but not reviewed again.
+  optional reasons. Reviewed twice. Since the last review: its fixes, Rules in Diagnostics, and Not
+  for me fading the book in place with nothing replacing it.
 - `.review/new-tests.patch` holds the updated acceptance tests. They wait for James to install
   and approve them. Five locked tests fail until then, because they describe the old behaviour.
 

@@ -3,7 +3,7 @@
 import { blankReading, changeStatus, duplicate, localToday, type Entry, type Status } from '../library'
 import { batchSize } from '../open-library'
 import { answersMix, answersTarget, readingTarget, recentShare } from './nutrition'
-import { addPlaces, clearPlace, currentPool, diagnose, dropEmptyPlaces, giveReason, keepGoing, needsMore, newPool, recordFeedback, refill, setShort, settle, undoDecline, type Placed } from './pool'
+import { addPlaces, countDecline, currentPool, diagnose, dropEmptyPlaces, giveReason, keepGoing, needsMore, newPool, recordFeedback, refill, setShort, settle, undoDecline } from './pool'
 import { readerSummary } from './reader'
 import { classifyBatch } from './requests'
 import { linkedWorkId, matchKey, type Services } from './services'
@@ -17,8 +17,6 @@ export type SessionState = {
   finding: Partial<Record<SetId, 'set' | 'more'>>
   // Books put in the library from here. `done` ones go once the library has them. Kept in memory only.
   adding: { candidate: Candidate; status: Status; done: boolean }[]
-  // Books turned down, whose places still offer a reason and an undo.
-  gone: Placed[]
   // AI requests finished since the app opened, whether or not they worked.
   requests: number
   failure?: { message: string; retry?: () => void }
@@ -29,7 +27,7 @@ export const message = (error: unknown) => error instanceof Error ? error.messag
 export function workIdOf({ book }: Entry, saved: Saved) { return linkedWorkId(book) ?? saved.matches[matchKey(book)] }
 
 export function createSession(services: Services) {
-  let state: SessionState = { saved: services.load(), classifications: {}, finding: {}, adding: [], gone: [], requests: 0 }
+  let state: SessionState = { saved: services.load(), classifications: {}, finding: {}, adding: [], requests: 0 }
   let entries: Entry[] = []
   const listeners = new Set<() => void>()
   // Sets another tab is already finding books for. Left to it until it saves something.
@@ -145,7 +143,7 @@ export function createSession(services: Services) {
     } catch (error) {
       // Trying again fills a set that's short. Otherwise it searches with the answers as they are by then, which may have
       // changed since.
-      if (kind === 'more') update(current => dropEmptyPlaces(current, id, state.gone.filter(item => item.set === id).map(item => item.index)))
+      if (kind === 'more') update(current => dropEmptyPlaces(current, id))
       update(current => setShort(current, id, needsMore(currentPool(current, id))))
       const pool = currentPool(state.saved, id)
       const wanted = kind === 'set' || (!pool && state.saved.showing === id)
@@ -178,17 +176,15 @@ export function createSession(services: Services) {
     askAgain()
   }
 
-  // Turning a book down fills its place straight away. Adding one can take several seconds, so its new status shows at
-  // once and goes back if that fails.
+  // The book keeps its place either way. Adding one can take several seconds, so its new status shows at once and goes
+  // back if that fails.
   const act: SuggestionsModel['act'] = async (id, workId, action, extra) => {
     const pool = state.saved.pools[id]
     const candidate = pool?.candidates.find(item => item.workId === workId)
-    const index = pool?.shown.indexOf(workId) ?? -1
-    if (!pool || !candidate || index < 0) throw new Error('This suggestion has already been replaced.')
+    if (!candidate || !pool?.shown.includes(workId)) throw new Error('This suggestion has already been replaced.')
     if (state.adding.some(item => !item.done && item.candidate.workId === workId)) throw new Error('It’s still being added. Try again in a moment.')
     if (action === 'no') {
-      set({ gone: [...state.gone.filter(item => item.poolId === pool.id && item.index !== index), { set: id, poolId: pool.id, index, candidate }] })
-      update(current => recordFeedback(clearPlace(current, id, workId), id, candidate, 'no'))
+      update(current => recordFeedback(countDecline(current, id), id, candidate, 'no'))
       return
     }
     // So a book marked Read is never briefly unclassified, even one that was already in the library under another work ID
@@ -211,26 +207,17 @@ export function createSession(services: Services) {
     update(current => recordFeedback(keepGoing(current, id), id, candidate, action, extra?.rating))
   }
 
-  const goneFrom = (set: SetId, workId: string) => state.gone.find(item => item.set === set && item.candidate.workId === workId)
+  const shownBook = (id: SetId, workId: string) => state.saved.pools[id]?.candidates.find(item => item.workId === workId)
   function because(id: SetId, workId: string, why: Why) {
-    const placed = goneFrom(id, workId)
-    if (!placed) return
-    set({ gone: state.gone.filter(item => item !== placed) })
-    update(current => giveReason(current, placed, why))
+    const candidate = shownBook(id, workId)
+    if (candidate) update(current => giveReason(current, id, candidate, why))
   }
   function undo(id: SetId, workId: string) {
-    const placed = goneFrom(id, workId)
-    if (!placed) return
-    const places = () => state.saved.pools[id]?.shown.length ?? 0
-    const before = places()
-    update(current => undoDecline(current, placed, state.adding.map(item => item.candidate)))
-    // When its replacement stayed, the places after it have moved down one.
-    const moved = places() - before
-    set({ gone: state.gone.filter(item => item !== placed).map(item => item.set === id && item.index >= placed.index ? { ...item, index: item.index + moved } : item) })
+    const candidate = shownBook(id, workId)
+    if (candidate) update(current => undoDecline(current, id, candidate))
   }
 
   function back() {
-    set({ gone: [] })
     update(current => ({ ...current, showing: undefined }))
   }
 

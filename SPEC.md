@@ -71,8 +71,7 @@ never in a published build. Errors show above the tabs.
   it says to search, above the rules.
 - **usage:** the Usage tab, there while the real API is being tested. This month's spending
   against the budget, then a row per run, newest first, up to 50: what it did, when, its tokens,
-  how long the AI took and its cost. A run is one press of a button, however many requests it takes. Replacements
-  that need more candidates are listed as a search. A run that stopped early shows the most it
+  how long the AI took and its cost. A run is one press of a button, however many requests it takes. A run that stopped early shows the most it
   could have cost. Says so when there are none yet. If loading fails, it says so with **Try
   again**, and keeps the costs already showing.
 - **suggesting:** says it's finding books. The rest of the page stays usable.
@@ -85,7 +84,7 @@ never in a published build. Errors show above the tabs.
 - **Search for books** is also at the end of the list, always. It adds five more below, from
   candidates already found when there are enough, else with a new request. If too few are
   found, it says so and keeps the ones it has.
-- **replacing:** one book's place says it's finding another. The others stay put.
+- **replacing:** a search found too few, and its empty place says it's finding another. The others stay put.
 - **error:** what went wrong, and **Try again**. Everything already loaded stays.
 - **unavailable:** no AI server, or this device needs the access code. Says what to do.
   Saved percentages and suggestions still show, even a set from earlier answers.
@@ -98,9 +97,9 @@ book you've read where that helps. Its weights aren't shown. Two buttons:
 | Button | What happens |
 | --- | --- |
 | Add to library | A menu of To Read, Reading and Read. To Read and Reading add it there and count as interest. Read first asks for a rating and a year or date, both optional. The book stays in the list, and the button then shows its status and can change it |
-| Not for me | Replaced straight away and never suggested again. Above the replacement, it asks why and offers Undo, until you answer, go Back or turn down the replacement too. The row takes some space, so the books below move to make room. It goes once the book has been added |
+| Not for me | The book stays where it is with its details faded, and isn't suggested again. Nothing replaces it: new books come only from Search for books. Its buttons become **Why?**, a menu of reasons, and **Undo**. The button goes once the book has been added |
 
-The reasons are optional:
+The reasons are optional, and can be changed:
 
 | Reason | What it changes |
 | --- | --- |
@@ -113,7 +112,7 @@ The reasons are optional:
 The AI is told which books were turned down and whether it was the author or the subject. Books
 that are not right now or already known are only sent as ones to leave out.
 
-Adding a book or changing its status moves nothing on the page. The new status shows at once while the book is added to the
+Adding a book, changing its status or turning it down moves nothing on the page. The new status shows at once while the book is added to the
 library behind the scenes. If that fails, the status goes back and a message says so. Doing
 nothing is never treated as feedback.
 
@@ -196,8 +195,9 @@ Read or Reading, and books you turned down are dropped. A To Read book can be su
 button says To Read. A work that already
 has a classification keeps it.
 
-Another 15 are requested only when a pool runs out, including by asking for more, after three Not for me in a row (not counting any answered Not right now or Already know it) in
-that set, or when you search with different answers.
+Another 15 are requested only when you press Search for books, or Try again after a search that found too few: when the pool has run out,
+when the answers are different, or after three Not for me in a row in that set (not counting any
+answered Not right now or Already know it), which also drops the candidates not yet shown.
 
 ## Stack
 
@@ -249,11 +249,12 @@ Suggestions
 
 Actions
 - To Read and Reading keep the book in the list and show its new status, which can be changed.
-- Not for me replaces that book only, and asks why. Giving a reason is optional.
+- Not for me fades the book where it is, and nothing replaces it or moves.
+- It asks why. Giving a reason is optional, and it can be changed.
 - Read asks for a rating and completion year, and saves with both left blank.
 - Search for books at the end of the list adds five more, as often as you like.
 - Undo after Not for me brings the book back.
-- While a replacement is being found, the other four stay.
+- While a missing book is being found, the other four stay.
 
 When something's wrong
 - An error says what happened, offers Try again and keeps the percentages.

@@ -11,12 +11,12 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
 import { setSize } from '@/suggestions/pool'
 import { questions } from '@/suggestions/questions'
-import { setNames, type NutritionRow, type Candidate, type SetId, type SetView, type SuggestionsModel } from '@/suggestions/types'
+import { setNames, type NutritionRow, type Candidate, type SetId, type SetView, type SuggestionsModel, type Why } from '@/suggestions/types'
 import { ArchetypeWeightRows } from './archetype-weights'
 import { BlankState, Cover, ListCard, Modal, Page, PageLoader } from './common'
 import { SuggestionsDiagnostics } from './suggestions-diagnostics'
 import { SuggestionsUsage } from './suggestions-usage'
-import { Benefits, GoneBook, greyscale, Mix, ReadDialog, runAction, SuggestedBook, type ButtonAction } from './suggested-book'
+import { Benefits, greyscale, Mix, ReadDialog, runAction, SuggestedBook, type ButtonAction } from './suggested-book'
 
 const about = 'Books feed three capacities: the Artist feels and expresses, the Warrior acts, and the Philosopher understands.'
 
@@ -94,6 +94,7 @@ export function SuggestionsPage({ model, tab = 'suggestions' }: { model: Suggest
           {model.asking && <Questions model={model} swap={() => { swapped.current = true }} />}
           {set && <SuggestionSet set={set} more={model.more}
             back={model.back && (() => { swapped.current = true; model.back?.() })}
+            because={(candidate, why) => model.because(set.id, candidate.workId, why)} undo={candidate => model.undo(set.id, candidate.workId)}
             press={(candidate, action, moved) => void runAction(model.act, set.id, candidate, action, { moved })}
             read={(index, candidate, moved) => { askedAt.current = index; setAsking({ set: set.id, index, candidate, moved }) }} />}
           {/* With nothing else to show, say why rather than leave the tab blank. */}
@@ -277,8 +278,8 @@ function Finding({ label, className }: { label: string; className?: string }) {
   </div>
 }
 
-function SuggestionSet({ set, back, more, press, read }: {
-  set: SetView; back?: () => void; more?: () => void
+function SuggestionSet({ set, back, more, press, read, because, undo }: {
+  set: SetView; back?: () => void; more?: () => void; because: (candidate: Candidate, why: Why) => void; undo: (candidate: Candidate) => void
   // `moved`: it's already in the library, so its status changes.
   press: (candidate: Candidate, action: ButtonAction, moved: boolean) => void; read: (index: number, candidate: Candidate, moved: boolean) => void
 }) {
@@ -300,14 +301,14 @@ function SuggestionSet({ set, back, more, press, read }: {
 
   return <section ref={list} {...section(setNames[set.id])} className={cn(sectionStyle, 'grid min-w-0 grid-cols-1')}>
     {back && <Button variant="ghost" className="-ml-2.5 mb-3 justify-self-start" onClick={back}><ChevronLeft />Back</Button>}
-    {set.books.map((item, index) => <Place key={index} index={index} content={[item?.candidate.workId, item?.status, set.gone[index]?.title].join()}>
-      {set.gone[index] && <GoneBook {...set.gone[index]} />}
-      {item ? <SuggestedBook candidate={item.candidate} status={item.status} canDecline={item.canDecline}
+    {set.books.map((item, index) => <Place key={index} index={index} content={[item?.candidate.workId, item?.status, !!item?.declined].join()}>
+      {item ? <SuggestedBook candidate={item.candidate} status={item.status} canDecline={item.canDecline} declined={item.declined}
+          because={why => because(item.candidate, why)} undo={() => undo(item.candidate)}
           press={action => press(item.candidate, action, !!item.status)} read={() => read(index, item.candidate, !!item.status)} />
         : index !== firstMissing ? null
         : starting ? <Finding label="Finding books…" className="border-t py-6" />
         : set.finding ? <Finding label={firstMissing >= setSize ? 'Finding more books…' : 'Finding another book…'} className="border-t py-6" />
-        : <p className="border-t py-6 text-sm text-muted-foreground">No replacement yet.</p>}
+        : <p className="border-t py-6 text-sm text-muted-foreground">Not found yet.</p>}
     </Place>)}
     {more && !starting && <div className="border-t pt-6">
       <Button className="w-full md:w-auto" disabled={set.finding} onClick={() => {

@@ -220,31 +220,40 @@ describe('a session', () => {
     expect(storage.saved.pools.reading!.shown).not.toContain('OL99W')
   })
 
-  it('records a reason, and offers nothing more for that book', async () => {
-    const { session, storage } = setup()
-    await session.find('reading', 'set')
-    const id = storage.saved.pools.reading!.shown[1]!
-    await session.act('reading', id, 'no')
-    expect(session.get().gone).toMatchObject([{ index: 1, candidate: { workId: id } }])
-    session.because('reading', id, 'author')
-    expect(storage.saved.feedback).toMatchObject([{ workId: id, why: 'author' }])
-    expect(session.get().gone).toEqual([])
-    session.undo('reading', id)
-    expect(declined(storage.saved)).toEqual([id])
+  it('keeps a turned-down book in its place, asks for nothing, and can change the reason or undo it later', async () => {
+    const { session, services, storage } = setup()
+    session.show('reading'); await settled(session)
+    const before = storage.saved.pools.reading!.shown
+    for (const id of before) await session.act('reading', id!, 'no')
+    session.topUp(); await settled(session)
+    expect(storage.saved.pools.reading!.shown).toEqual(before)
+    expect(services.suggest).toHaveBeenCalledTimes(1)
+    session.because('reading', before[1]!, 'author')
+    session.because('reading', before[1]!, 'later')
+    expect(storage.saved.feedback.find(item => item.workId === before[1])!.why).toBe('later')
+    session.open()
+    session.undo('reading', before[1]!)
+    expect(declined(storage.saved)).toEqual(before.filter((_, index) => index !== 1))
+    // Four in a row: the next search asks the AI rather than showing what's left.
+    vi.mocked(services.suggest).mockResolvedValue(range(30, 15))
+    session.more(); await settled(session)
+    expect(services.suggest).toHaveBeenCalledTimes(2)
+    expect(storage.saved.pools.reading!.shown.slice(0, 5)).toEqual(before)
+    expect(storage.saved.pools.reading!.shown.slice(5).every(id => Number(id!.slice(2, -1)) >= 30)).toBe(true)
   })
 
-  it('undoes in any order without losing books that were left alone or are being added', async () => {
-    const { session, storage } = setup(undefined, { addBook: () => new Promise(() => {}) })
-    await session.find('reading', 'set')
-    const shown = () => storage.saved.pools.reading!.shown
-    const before = [...shown()]
-    await session.act('reading', before[4]!, 'no')
-    await session.act('reading', before[2]!, 'no')
-    const replacement = shown()[2]!
-    void session.act('reading', replacement, 'want')
-    session.undo('reading', before[2]!)
-    session.undo('reading', before[4]!)
-    expect(shown()).toEqual([before[0], before[1], before[2], replacement, before[3], before[4]])
+  it('keeps the list and can try again when asking for new candidates fails', async () => {
+    const { session, services, storage } = setup()
+    session.show('reading'); await settled(session)
+    const before = storage.saved.pools.reading!.shown
+    for (const id of before.slice(0, 3)) await session.act('reading', id!, 'no')
+    vi.mocked(services.suggest).mockRejectedValueOnce(new Error('down'))
+    session.more(); await settled(session)
+    expect(storage.saved.pools.reading!.shown).toEqual(before)
+    vi.mocked(services.suggest).mockResolvedValue(range(30, 15))
+    session.retry(); await settled(session)
+    expect(storage.saved.pools.reading!.shown).toHaveLength(10)
+    expect(storage.saved.pools.reading!.shown).not.toContain(null)
   })
 
   it('leaves a request to the tab that’s making it', async () => {
@@ -276,17 +285,16 @@ describe('a session', () => {
   })
 
   it('doesn’t ask again for a place it couldn’t fill until a button does', async () => {
-    const { session, storage, services } = setup(undefined, { suggest: vi.fn(async () => range(1, 5)) })
+    const { session, storage, services } = setup(undefined, { suggest: vi.fn(async () => range(1, 4)) })
     session.show('reading'); await settled(session)
-    await session.act('reading', storage.saved.pools.reading!.shown[1]!, 'no')
     session.topUp(); await settled(session)
-    expect(services.suggest).toHaveBeenCalledTimes(2)
+    expect(services.suggest).toHaveBeenCalledTimes(1)
     const again = createSession(services)
     again.topUp(); await settled(again)
-    expect(services.suggest).toHaveBeenCalledTimes(2)
+    expect(services.suggest).toHaveBeenCalledTimes(1)
     vi.mocked(services.suggest).mockResolvedValue(range(20, 15))
     again.more(); await settled(again)
-    expect(services.suggest).toHaveBeenCalledTimes(3)
+    expect(services.suggest).toHaveBeenCalledTimes(2)
     expect(storage.saved.pools.reading!.shown).toHaveLength(5)
     expect(storage.saved.pools.reading!.shown).not.toContain(null)
   })
@@ -322,24 +330,6 @@ describe('a session', () => {
     expect(session.get().classifications[id]).toBeDefined()
   })
 
-  it('undoes Not for me after the page has been left and opened again', async () => {
-    const { session, storage } = setup()
-    await session.find('reading', 'set')
-    const id = storage.saved.pools.reading!.shown[1]!
-    await session.act('reading', id, 'no')
-    session.open()
-    session.undo('reading', id)
-    expect(session.get().saved.pools.reading!.shown[1]).toBe(id)
-    expect(declined(storage.saved)).toEqual([])
-  })
-
-  it('fills every place after three declines, with or without the AI', async () => {
-    const { session, storage } = setup()
-    await session.find('reading', 'set')
-    for (let count = 0; count < 4; count++) await session.act('reading', storage.saved.pools.reading!.shown[0]!, 'no')
-    expect(storage.saved.pools.reading!.shown).not.toContain(null)
-  })
-
   it('never shows a turned-down book again under another work ID', async () => {
     const { session, storage } = setup()
     await session.find('reading', 'set')
@@ -365,11 +355,14 @@ describe('a session', () => {
   it('tells a request for more candidates apart from the one that made the set', async () => {
     const { session, storage, services } = setup()
     await session.find('reading', 'set')
-    for (let count = 0; count < 3; count++) await session.act('reading', storage.saved.pools.reading!.shown[0]!, 'no')
     const kept = storage.saved.pools.reading!.shown
+    session.update(current => ({ ...current, showing: 'reading' }))
+    session.more(); session.more()
     vi.mocked(services.suggest).mockResolvedValue(range(30, 15))
-    await session.find('reading', 'more')
-    expect(storage.saved.pools.reading!.made!.kept).toEqual(kept)
+    const before = storage.saved.pools.reading!.shown
+    session.more(); await settled(session)
+    expect(before.slice(0, 5)).toEqual(kept)
+    expect(storage.saved.pools.reading!.made!.kept).toEqual(before)
   })
 
   it('counts each AI request as it finishes, and gives one Classify a single run ID', async () => {

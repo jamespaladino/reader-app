@@ -79,10 +79,10 @@ const rules = (): { title: string; content: ReactNode }[] => [
     [surprise, `Instead of points for liked books, +${tastePoints.newAuthor} for a new author and +${tastePoints.newGenre} when every genre is new.`],
   ]} /> },
   { title: 'Finding books', content: <Facts facts={[
-    ['Each request', `${candidateCount} candidates, ${setSize} shown. The rest wait as replacements.`],
+    ['Each request', `${candidateCount} candidates, ${setSize} shown. The rest wait for Search for books at the end of the list.`],
     ['Dropped', 'Books not found on Open Library, of the wrong type, already Read or Reading, or turned down. Also any whose weights don’t total about 100, or with fewer than 3 benefits.'],
     ['Not right now', `Can come back after ${laterDays} days.`],
-    ['Asks again', `When candidates run out, after ${declineLimit} Not for me in a row (Not right now and Already know it don’t count), or when the answers change.`],
+    ['Asks again', `Only when Search for books is pressed: when candidates run out, when the answers have changed, or after ${declineLimit} Not for me in a row, which drops the unused candidates. Not right now and Already know it don’t count.`],
   ]} /> },
   { title: 'AI instructions: suggesting', content: <p className="whitespace-pre-wrap">{suggestSystem}</p> },
   { title: 'AI instructions: classifying', content: <p className="whitespace-pre-wrap">{classifySystem}</p> },
@@ -161,7 +161,7 @@ export function SuggestionsDiagnostics({ diagnose }: { diagnose: () => Diagnosis
             <div className="flex items-baseline justify-between gap-4">
               <h3 className="min-w-0 font-medium wrap-anywhere">{index + 1}. {book.title}
                 <span className="font-normal text-muted-foreground"> {book.authors.join(', ')}</span></h3>
-              {place && <span className="shrink-0 text-sm font-medium">{place === 'here' ? 'Shown' : 'In your other set'}</span>}
+              {place && <span className="shrink-0 text-sm font-medium">{place === 'here' ? 'Shown' : place === 'declined' ? 'Not for me' : 'In your other set'}</span>}
             </div>
             <Mix weights={classification.weights} />
             <Facts facts={[

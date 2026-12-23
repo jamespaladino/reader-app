@@ -3,6 +3,8 @@
 One line per decision, newest first: the date, what was decided and why. Include
 reverts and anything that was rejected, since git records what changed but not why.
 
+- 2026-12-22: Not for me fades the book in place instead of replacing it, and new books come only from
+  Search for books, at James's request. The reasons moved into a Why? menu so that nothing moves.
 - 2026-12-22: Setting a status never moves the page. The Why row stays until it's answered, and a
   book added as Read brings its classification with it, so Classify doesn't flash up.
 - 2026-12-22: Not interested became Not for me, with four optional reasons, so a book turned down for

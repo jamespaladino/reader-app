@@ -2,10 +2,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { duplicate, type Entry } from '../library'
 import { nutritionRows } from './nutrition'
-import { currentPool, setSize } from './pool'
+import { currentPool, declineOf, setSize } from './pool'
 import type { Services } from './services'
 import { createSession, workIdOf } from './session'
-import type { Gone, SetId, SetView, SuggestionsModel } from './types'
+import type { SetId, SetView, SuggestionsModel } from './types'
 
 const sessions = new WeakMap<Services, ReturnType<typeof createSession>>()
 function sessionFor(services: Services) {
@@ -17,7 +17,7 @@ function sessionFor(services: Services) {
 // `start` begins a request as the page opens, so the preview can show it in progress.
 export function useSuggestions(entries: Entry[], services: Services, start?: 'classify' | 'suggest'): SuggestionsModel {
   const session = sessionFor(services)
-  const { saved, classifications, classifying, finding, failure, adding, gone } = useSyncExternalStore(session.subscribe, session.get)
+  const { saved, classifications, classifying, finding, failure, adding } = useSyncExternalStore(session.subscribe, session.get)
   const [loading, setLoading] = useState(true)
   const [unavailable, setUnavailable] = useState<string>()
   const [ready, setReady] = useState(false)
@@ -82,16 +82,15 @@ export function useSuggestions(entries: Entry[], services: Services, start?: 'cl
   function view(id: SetId): SetView {
     const shown = starting || !pool ? Array<null>(setSize).fill(null)
       : pool.shown.map(workId => pool.candidates.find(candidate => candidate.workId === workId) ?? null)
-    const mine = gone.filter(item => item.set === id && item.poolId === pool?.id)
     return { id, finding: !!finding[id],
-      gone: Object.fromEntries(mine.map(({ index, candidate: { workId, book } }) =>
-        [index, { title: book.title, undo: () => session.undo(id, workId), because: why => session.because(id, workId, why) } satisfies Gone])),
       books: shown.map(candidate => {
         if (!candidate) return null
         const added = adding.find(item => item.candidate.workId === candidate.workId)
         const inLibrary = entries.find(entry => duplicate(entry.book, candidate.book))?.status
         const status = added && !added.done ? added.status : inLibrary ?? added?.status
-        return { candidate, status,
+        // Reading or reading it since then says more than having turned it down.
+        const declined = !status || status === 'want' ? declineOf(candidate, saved) : undefined
+        return { candidate, status, declined: declined && { why: declined.why },
           canDecline: !status || (status === 'want' && !added && !saved.feedback.some(item => item.workId === candidate.workId && item.action !== 'no')) }
       }) }
   }
@@ -110,6 +109,8 @@ export function useSuggestions(entries: Entry[], services: Services, start?: 'cl
     retry: session.retry,
     classify: () => void session.classify(),
     act: session.act,
+    because: session.because,
+    undo: session.undo,
     requests: session.get().requests,
     diagnose: () => session.diagnose(pool && id),
     usage: services.usage,

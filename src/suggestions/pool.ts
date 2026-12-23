@@ -34,15 +34,16 @@ function traits(items: { authors: string[]; genres: string[]; benefits: string[]
 // and less with what they turned down. With "Surprise me", new authors and genres count in place of familiar ones.
 export function explainRank(candidates: Candidate[], target: Weights, feedback: Feedback[], taste: Taste, novelty = false): Ranked[] {
   const described = (entry: Entry) => ({ authors: entry.book.authors, genres: entry.book.genres, benefits: taste.classify(entry)?.benefits ?? [] })
-  // A book added from here doesn't count towards its own score.
+  // A book added or turned down here doesn't count towards its own score.
   const likes = (without?: Candidate) => traits([
     ...taste.entries.filter(entry => (entry.rating ?? 0) >= likedRating && !(without && duplicate(entry.book, without.book))).map(described),
     ...feedback.filter(item => (item.action === 'want' || item.action === 'reading' || (item.rating ?? 0) >= likedRating) && !(without && about(without)(item))),
   ])
   const liked = likes()
   // Only what put the reader off counts against other books, or everything about the book when they didn't say.
-  const disliked = traits(feedback.filter(item => item.action === 'no').map(({ why, authors, genres, benefits }) => ({
+  const dislikes = (without?: Candidate) => traits(feedback.filter(item => item.action === 'no' && !(without && about(without)(item))).map(({ why, authors, genres, benefits }) => ({
     authors: !why || why === 'author' ? authors : [], genres: !why || why === 'subject' ? genres : [], benefits: why ? [] : benefits })))
+  const disliked = dislikes()
   const known = traits(taste.entries.map(described))
   const shared = (values: string[], set: Set<string>) => values.filter(value => set.has(normalize(value)))
   const overlap = ({ book, genres, classification }: Candidate, with_: typeof liked, whose: string, sign: 1 | -1) => [
@@ -55,7 +56,7 @@ export function explainRank(candidates: Candidate[], target: Weights, feedback: 
       ...shared(candidate.book.authors, known.authors).length ? [] : [{ label: 'New author', points: tastePoints.newAuthor }],
       ...shared(candidate.genres, known.genres).length ? [] : [{ label: 'New genre', points: tastePoints.newGenre }],
     ] : overlap(candidate, feedback.some(about(candidate)) ? likes(candidate) : liked, 'Liked', 1),
-    ...overlap(candidate, disliked, 'Turned down', -1),
+    ...overlap(candidate, feedback.some(about(candidate)) ? dislikes(candidate) : disliked, 'Turned down', -1),
   ]
   return candidates
     .map((candidate, index) => {
@@ -80,7 +81,7 @@ export function diagnose(saved: Saved, taste: Taste, onPage?: SetId): Diagnosis 
   return { set, at: pool.id, target: pool.target, answers: pool.answers, made: pool.made,
     candidates: explainRank(usable, pool.target, saved.feedback, taste, wantsNovelty(pool.answers ?? {})).map(item => {
       const { workId } = item.candidate
-      return { ...item, place: pool.shown.includes(workId) ? 'here' : other.includes(workId) ? 'other' : undefined }
+      return { ...item, place: pool.shown.includes(workId) ? declineOf(item.candidate, saved) ? 'declined' : 'here' : other.includes(workId) ? 'other' : undefined }
     }) }
 }
 
@@ -89,7 +90,7 @@ const about = (candidate: Candidate) => ({ workId, title, authors }: Feedback) =
   workId === candidate.workId || duplicate({ ...blankBook, title, authors }, candidate.book)
 // Not right now wears off, and the book can be suggested again.
 export const counts = ({ why, at }: Feedback) => why !== 'later' || Date.now() - Date.parse(at) < laterDays * 86_400_000
-export const turnedDown = (candidate: Candidate, saved: Saved) => saved.feedback.filter(about(candidate)).some(item => item.action === 'no' && counts(item))
+export const declineOf = (candidate: Candidate, saved: Saved) => saved.feedback.filter(about(candidate)).find(item => item.action === 'no' && counts(item))
 
 // Not to be suggested anew: read, reading, turned down, or added to To Read from here.
 export function excluded(candidate: Candidate, saved: Saved, entries: Entry[]) {
@@ -97,8 +98,8 @@ export function excluded(candidate: Candidate, saved: Saved, entries: Entry[]) {
     || saved.feedback.filter(counts).some(about(candidate))
 }
 
-// Clears places whose book was turned down and fills every empty place from the pool, leaving the others alone. A book
-// that's now in the library keeps its place.
+// Fills every empty place from the pool, leaving the others alone. A book that's now in the library, or was turned down,
+// keeps its place.
 export function settle(saved: Saved, taste: Taste): Saved {
   const pools = { ...saved.pools }
   let changed = false
@@ -106,7 +107,7 @@ export function settle(saved: Saved, taste: Taste): Saved {
     const pool = pools[id]
     if (!pool) continue
     const other = new Set(pools[id === 'reading' ? 'answers' : 'reading']?.shown)
-    const showing = pool.candidates.filter(candidate => pool.shown.includes(candidate.workId) && !turnedDown(candidate, saved))
+    const showing = pool.candidates.filter(candidate => pool.shown.includes(candidate.workId))
     const kept = pool.shown.map(workId => showing.some(candidate => candidate.workId === workId) ? workId : null)
     const next = !kept.includes(null) ? [] : rank(
       pool.candidates.filter(candidate => !other.has(candidate.workId) && !isAdding(taste.adding, candidate) && !excluded(candidate, saved, taste.entries)
@@ -121,10 +122,13 @@ export function settle(saved: Saved, taste: Taste): Saved {
   return changed ? { ...saved, pools } : saved
 }
 
-// Five more places at the end, for settle to fill.
+// Five more places at the end, for settle to fill. After several Not for me in a row, the candidates left are probably no
+// better, so they go and the AI is asked for new ones.
 export function addPlaces(saved: Saved, set: SetId): Saved {
   const pool = saved.pools[set]
-  return pool ? { ...saved, pools: { ...saved.pools, [set]: { ...pool, shown: [...pool.shown, ...Array<null>(setSize).fill(null)] } } } : saved
+  return pool ? { ...saved, pools: { ...saved.pools, [set]: { ...pool,
+    candidates: pool.declines >= declineLimit ? pool.candidates.filter(({ workId }) => pool.shown.includes(workId)) : pool.candidates,
+    shown: [...pool.shown, ...Array<null>(setSize).fill(null)] } } } : saved
 }
 
 export function setShort(saved: Saved, set: SetId, short: boolean): Saved {
@@ -132,12 +136,12 @@ export function setShort(saved: Saved, set: SetId, short: boolean): Saved {
   return !pool || !!pool.short === short ? saved : { ...saved, pools: { ...saved.pools, [set]: { ...pool, short } } }
 }
 
-// Takes away places at the end that couldn't be filled. `keep` are places with something else in them.
-export function dropEmptyPlaces(saved: Saved, set: SetId, keep: number[]): Saved {
+// Takes away places at the end that couldn't be filled.
+export function dropEmptyPlaces(saved: Saved, set: SetId): Saved {
   const pool = saved.pools[set]
   if (!pool) return saved
   let length = pool.shown.length
-  while (length > setSize && pool.shown[length - 1] === null && !keep.includes(length - 1)) length--
+  while (length > setSize && pool.shown[length - 1] === null) length--
   return length === pool.shown.length ? saved : { ...saved, pools: { ...saved.pools, [set]: { ...pool, shown: pool.shown.slice(0, length) } } }
 }
 
@@ -147,7 +151,7 @@ export function currentPool(saved: Saved, id: SetId) {
   return pool && (id === 'reading' || sameAnswers(pool.answers, saved.answers)) ? pool : undefined
 }
 
-export const needsMore = (pool: Pool | undefined) => !!pool && (pool.declines >= declineLimit || pool.shown.includes(null))
+export const needsMore = (pool: Pool | undefined) => !!pool && pool.shown.includes(null)
 
 export function newPool(target: Weights, candidates: Candidate[], answers?: Pool['answers']): Pool {
   return { id: new Date().toISOString(), target, candidates, answers, shown: Array(setSize).fill(null), declines: 0 }
@@ -160,11 +164,10 @@ export function refill(pool: Pool, target: Weights, candidates: Candidate[]): Po
     candidates: [...showing, ...candidates.filter(candidate => !showing.some(({ workId }) => workId === candidate.workId))] }
 }
 
-// Empties a turned-down book's place. Three in a row ask for more; adding a book starts the count again.
-export function clearPlace(saved: Saved, set: SetId, workId: string): Saved {
+// Counts Not for me in a row. Adding a book starts the count again.
+export function countDecline(saved: Saved, set: SetId, by = 1): Saved {
   const pool = saved.pools[set]
-  return pool ? { ...saved, pools: { ...saved.pools, [set]: { ...pool,
-    shown: pool.shown.map(id => id === workId ? null : id), declines: pool.declines + 1, short: false } } } : saved
+  return pool ? { ...saved, pools: { ...saved.pools, [set]: { ...pool, declines: Math.max(0, pool.declines + by) } } } : saved
 }
 export function keepGoing(saved: Saved, set: SetId): Saved {
   const pool = saved.pools[set]
@@ -177,35 +180,20 @@ export function recordFeedback(saved: Saved, set: SetId, { workId, book, genres,
     genres, benefits: classification.benefits, ...(action === 'read' && { rating }) }] }
 }
 
-export type Placed = { set: SetId; poolId: string; index: number; candidate: Candidate }
+// A book that's only not right now, or already known, says nothing about the suggestions, so it isn't one of those in a row.
+const inARow = (why?: Why) => why === 'later' || why === 'known' ? 0 : 1
 
-// Returns a book to its place, and its replacement to the pool. A replacement that's been added to the library, or is
-// `adding` now, stays after it.
-export function putBack(saved: Saved, { set, poolId, index, candidate }: Placed, adding: Candidate[] = []): Saved {
-  const pool = saved.pools[set]
-  // Another tab may have shown it again already.
-  if (pool?.id !== poolId || pool.shown.includes(candidate.workId)) return saved
-  const added = [...saved.feedback, ...adding].some(item => item.workId === pool.shown[index])
-  return { ...saved, pools: { ...saved.pools, [set]: { ...pool,
-    shown: [...pool.shown.slice(0, index), candidate.workId, ...pool.shown.slice(added ? index : index + 1)],
-    candidates: pool.candidates.some(item => item.workId === candidate.workId) ? pool.candidates : [...pool.candidates, candidate],
-  } } }
-}
-
-// Says why a book was turned down. One that's only not right now, or already known, says nothing about the suggestions,
-// so it doesn't count towards asking for more.
-export function giveReason(saved: Saved, { set, poolId, candidate }: Placed, why: Why): Saved {
-  const pool = saved.pools[set]
-  const fair = why === 'later' || why === 'known'
-  return { ...saved,
-    feedback: saved.feedback.map(item => item.workId === candidate.workId && item.action === 'no' ? { ...item, why } : item),
-    pools: fair && pool?.id === poolId ? { ...saved.pools, [set]: { ...pool, declines: Math.max(0, pool.declines - 1) } } : saved.pools }
+// Says why a book was turned down, or changes the reason.
+export function giveReason(saved: Saved, set: SetId, candidate: Candidate, why: Why): Saved {
+  const declined = declineOf(candidate, saved)
+  if (!declined) return saved
+  return countDecline({ ...saved, feedback: saved.feedback.map(item => item === declined ? { ...item, why } : item) },
+    set, inARow(why) - inARow(declined.why))
 }
 
 // Takes back a Not for me.
-export function undoDecline(saved: Saved, placed: Placed, adding?: Candidate[]): Saved {
-  const feedback = saved.feedback.filter(item => !(item.workId === placed.candidate.workId && item.action === 'no'))
-  const pool = saved.pools[placed.set]
-  const pools = pool?.id === placed.poolId ? { ...saved.pools, [placed.set]: { ...pool, declines: Math.max(0, pool.declines - 1) } } : saved.pools
-  return putBack({ ...saved, feedback, pools }, placed, adding)
+export function undoDecline(saved: Saved, set: SetId, candidate: Candidate): Saved {
+  const declined = declineOf(candidate, saved)
+  if (!declined) return saved
+  return countDecline({ ...saved, feedback: saved.feedback.filter(item => !(item.action === 'no' && about(candidate)(item))) }, set, -inARow(declined.why))
 }

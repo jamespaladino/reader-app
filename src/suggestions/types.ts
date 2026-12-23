@@ -25,8 +25,6 @@ export type Feedback = {
 }
 export const whys = { author: 'Not this author', subject: 'Not this subject', later: 'Not right now', known: 'Already know it' }
 export type Why = keyof typeof whys
-// A book that was turned down, shown above its replacement until there's a reason or an undo.
-export type Gone = { title: string; undo(): void; because(why: Why): void }
 
 export type Answers = Partial<Record<QuestionId, string>>
 export type QuestionId = 'develop' | 'lacking' | 'energy' | 'experience' | 'type'
@@ -54,7 +52,7 @@ export type Pool = {
   // The places on the page, in order: five, and five more for each search from the end of the list. Null while a book is being found for it.
   shown: (string | null)[]
   candidates: Candidate[]
-  // Not for me in a row. Three asks for new candidates.
+  // Not for me in a row. After three, Search for books asks for new candidates.
   declines: number
   // The answers this set was made from.
   answers?: Answers
@@ -82,9 +80,8 @@ export type NutritionRow = { label: string; weights: Weights; books: { entry: En
 export type SetView = {
   id: SetId
   // `status` is the book's in the library. `canDecline` is false once it's been added from here or read.
-  books: ({ candidate: Candidate; status?: Status; canDecline: boolean } | null)[]
-  // By place.
-  gone: Record<number, Gone>
+  // `declined` is there once it's been turned down, with the reason if one was given.
+  books: ({ candidate: Candidate; status?: Status; canDecline: boolean; declined?: { why?: Why } } | null)[]
   finding: boolean
 }
 
@@ -92,7 +89,7 @@ export type SetView = {
 export type Ranked = { candidate: Candidate; gap: number; score: number; reasons: { label: string; points: number }[] }
 export type Diagnosis = {
   set: SetId; at: string; target: Weights; answers?: Answers; made?: Made
-  candidates: (Ranked & { place: 'here' | 'other' | undefined })[]
+  candidates: (Ranked & { place: 'here' | 'declined' | 'other' | undefined })[]
 }
 
 // Everything the page shows and does. The component holds no logic of its own.
@@ -128,6 +125,9 @@ export type SuggestionsModel = {
   more?: () => void
   // Why the latest set holds the books it does.
   diagnose(): Diagnosis | undefined
+  // Says why a book was turned down, and takes that back.
+  because(set: SetId, workId: string, why: Why): void
+  undo(set: SetId, workId: string): void
   // What requests have cost so far.
   usage(): Promise<UsageSummary>
   // Resolves when it's done. Rejects when the book couldn't be added, with its status as it was.

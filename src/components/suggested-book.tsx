@@ -4,13 +4,13 @@ import { ChevronDown } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import { DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem } from '@/components/ui/dropdown-menu'
 import { Field, FieldTitle } from '@/components/ui/field'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { archetypes } from '@/insights/classification'
 import { cn } from '@/lib/utils'
 import { blankReading, statuses, type Reading, type Status } from '@/library'
-import { whys, type Action, type Candidate, type Gone, type SetId, type SuggestionsModel, type Weights, type Why } from '@/suggestions/types'
+import { whys, type Action, type Candidate, type SetId, type SuggestionsModel, type Weights, type Why } from '@/suggestions/types'
 import { Completion, errorMessage } from './book-forms'
 import { Cover, FormField, Menu, Modal } from './common'
 import { statusIcons } from './status-icons'
@@ -41,7 +41,7 @@ export type ButtonAction = Exclude<Action, 'read'>
 // The action that adds a book to each list.
 const listActions = { want: 'want', reading: 'reading', finished: 'read' } as const satisfies Record<Status, Action>
 
-// Runs an action and says how it went. A turned-down book has been replaced by then, and an added one shows its new status.
+// Runs an action and says how it went. The book already shows it.
 export async function runAction(act: SuggestionsModel['act'], set: SetId, { workId, book }: Candidate, action: Action, { reading, moved }: { reading?: ReadingDetails; moved?: boolean } = {}) {
   try {
     await act(set, workId, action, reading)
@@ -52,55 +52,57 @@ export async function runAction(act: SuggestionsModel['act'], set: SetId, { work
   }
 }
 
-export function SuggestedBook({ candidate, status: current, canDecline, press, read }: {
-  candidate: Candidate; status?: Status; canDecline: boolean
-  press: (action: ButtonAction) => void; read: () => void
+// Once turned down, its details fade and its buttons ask why and offer a way back, in the same row so nothing moves.
+export function SuggestedBook({ candidate, status: current, canDecline, declined, press, read, because, undo }: {
+  candidate: Candidate; status?: Status; canDecline: boolean; declined?: { why?: Why }
+  press: (action: ButtonAction) => void; read: () => void; because: (why: Why) => void; undo: () => void
 }) {
   const { book, classification, reason, workId } = candidate
   const CurrentIcon = current && statusIcons[current]
+  const faded = declined && 'opacity-50'
 
   // Narrow: cover and title, then the rest across the full width. Wider: the cover keeps its own column.
   return <article className="@container border-t py-6">
     <div className="grid grid-cols-[6rem_minmax(0,1fr)] gap-4 @md:grid-rows-[auto_1fr] @3xl:grid-cols-[7rem_minmax(0,1fr)] @3xl:gap-x-8">
-      <Cover key={workId} book={book} className="self-start @md:row-span-2" />
-      <div className="min-w-0 self-center @md:self-start">
+      <Cover key={workId} book={book} className={cn('self-start @md:row-span-2', faded)} />
+      <div className={cn('min-w-0 self-center @md:self-start', faded)}>
         <h2 className="text-lg leading-snug wrap-anywhere">{book.title}</h2>
         <p className="text-sm text-muted-foreground">{book.authors.join(', ') || 'Unknown author'}</p>
       </div>
       <div className="col-span-full grid content-start gap-3 @md:col-span-1 @md:col-start-2">
-        <Benefits benefits={classification.benefits} />
-        <p role="note" aria-label="Why this book" className="max-w-prose text-sm">{reason}</p>
+        <div className={cn('grid gap-3', faded)}>
+          <Benefits benefits={classification.benefits} />
+          <p role="note" aria-label="Why this book" className="max-w-prose text-sm">{reason}</p>
+        </div>
         <div className="mt-1 flex flex-wrap items-center gap-2">
-          {/* Once it's in the library, the button says where, and can move it. */}
-          <Menu label={current ? statuses[current] + ', change status' : 'Add to library'} textTrigger align="start"
-            trigger={<>{CurrentIcon && <CurrentIcon aria-hidden="true" />}{current ? statuses[current] : 'Add to library'}<ChevronDown className="text-muted-foreground" aria-hidden="true" /></>}>
-            {(Object.keys(statuses) as Status[]).filter(status => status !== current).map(status => {
-              const Icon = statusIcons[status]
-              const action = listActions[status]
-              return <DropdownMenuItem key={status} onSelect={() => action === 'read' ? read() : press(action)}>
-                <Icon aria-hidden="true" />{statuses[status]}
-              </DropdownMenuItem>
-            })}
-          </Menu>
-          {/* Keyed to the book, so focus doesn't stay on it for the next one, where another Enter would turn that down
-              too. The second click of a double-click is ignored for the same reason. */}
-          {canDecline && <Button key={workId} variant="ghost" onClick={event => { if (event.detail < 2) press('no') }}>Not for me</Button>}
+          {declined ? <>
+            <p role="status" className="sr-only">Turned down</p>
+            <Menu key="why" label={declined.why ? whys[declined.why] + ', change reason' : 'Why not this book?'} textTrigger align="start"
+              trigger={<>{declined.why ? whys[declined.why] : 'Why?'}<ChevronDown className="text-muted-foreground" aria-hidden="true" /></>}>
+              <DropdownMenuRadioGroup value={declined.why ?? ''} onValueChange={why => because(why as Why)}>
+                {(Object.keys(whys) as Why[]).map(why => <DropdownMenuRadioItem key={why} value={why}>{whys[why]}</DropdownMenuRadioItem>)}
+              </DropdownMenuRadioGroup>
+            </Menu>
+            {/* The second click of a double-click on Not for me lands here. */}
+            <Button key="undo" variant="ghost" onClick={event => { if (event.detail < 2) undo() }}>Undo</Button>
+          </> : <>
+            {/* Once it's in the library, the button says where, and can move it. */}
+            <Menu key="add" label={current ? statuses[current] + ', change status' : 'Add to library'} textTrigger align="start"
+              trigger={<>{CurrentIcon && <CurrentIcon aria-hidden="true" />}{current ? statuses[current] : 'Add to library'}<ChevronDown className="text-muted-foreground" aria-hidden="true" /></>}>
+              {(Object.keys(statuses) as Status[]).filter(status => status !== current).map(status => {
+                const Icon = statusIcons[status]
+                const action = listActions[status]
+                return <DropdownMenuItem key={status} onSelect={() => action === 'read' ? read() : press(action)}>
+                  <Icon aria-hidden="true" />{statuses[status]}
+                </DropdownMenuItem>
+              })}
+            </Menu>
+            {canDecline && <Button key="no" variant="ghost" onClick={() => press('no')}>Not for me</Button>}
+          </>}
         </div>
       </div>
     </div>
   </article>
-}
-
-// Where a turned-down book was, above its replacement: an optional reason, or a way back. Not a message that times out, so
-// there's no rush to answer.
-export function GoneBook({ title, undo, because }: Gone) {
-  return <div role="group" aria-label="Why not this book?" className="grid gap-3 border-t py-6">
-    <p role="status" className="text-sm">Turned down <span className="font-medium">{title}</span>. Why?</p>
-    <div className="flex flex-wrap items-center gap-2">
-      {(Object.keys(whys) as Why[]).map(why => <Button key={why} variant="outline" onClick={() => because(why)}>{whys[why]}</Button>)}
-      <Button variant="ghost" onClick={undo}>Undo</Button>
-    </div>
-  </div>
 }
 
 // The rating and when it was finished, both optional.
