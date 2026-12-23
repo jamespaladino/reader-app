@@ -103,7 +103,7 @@ export function classifyJob(body: unknown): Job {
   }
 }
 
-const suggestedShape = z.object({
+export const suggestedShape = z.object({
   fiction: z.boolean(), title: z.string().trim().min(1).max(500), author: z.string().trim().min(1).max(200),
   genres: z.array(z.string().trim().min(1).max(60)).transform(genres => genres.slice(0, 3)), reason: z.string().trim().min(1).max(600),
 })

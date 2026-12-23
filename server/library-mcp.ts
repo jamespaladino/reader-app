@@ -1,11 +1,13 @@
 // The Holster MCP server: tools that let an MCP client (Claude Desktop, Claude Code and others) search the reader's
-// library, open a book with its highlights and conversations, summarize their reading, and save a note to a book.
+// library, open a book with its highlights and conversations, summarize their reading, recommend what to read next, and save a
+// note to a book.
 // Saving a note is the only change it can make.
 import { McpServer, type CallToolResult } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { normalize, selectLibrary, sorts, statuses, type Entry, type Sort, type Status } from '../src/library.ts'
 import { notebookLimits } from '../src/notebook/types.ts'
 import type { Highlight, LibraryData, LibrarySource } from './library-source.ts'
+import { briefInput, rankInput, rankRecommendations, recommendationBrief } from './recommend-mcp.ts'
 
 const statusNames = Object.keys(statuses) as [Status, ...Status[]]
 const sortNames = Object.keys(sorts) as [Sort, ...Sort[]]
@@ -173,7 +175,8 @@ export function libraryOutline({ entries }: LibraryData) {
 const instructions = `Holster is the user's personal reading library. Each book has a status (To Read, Reading or Read), an optional
 1–5 rating, completion dates, publisher metadata, saved highlights (passages) and conversations with Holster's reading
 companion. Use search_library or library_stats to find books, then get_book with a book's id for its details,
-highlights and conversations. The holster://library resource is the whole library as an outline. add_note saves text
+highlights and conversations. When the user wants book recommendations or asks what to read next, always use
+Holster's own method instead of recommending from memory: get_recommendation_brief, then rank_recommendations. The holster://library resource is the whole library as an outline. add_note saves text
 to a book's Notebook, where it shows under Notes on the book's page; use it only when the user asks to save something,
 and save what they asked for. Every other tool is read-only.`.replace(/\n/g, ' ')
 
@@ -251,6 +254,20 @@ export function createLibraryServer(source: LibrarySource) {
       ...messages.map(message => `\n**${message.role === 'user' ? 'Reader' : 'Companion'}:** ${message.content.trim()}`),
     ].join('\n')
   }))
+
+  server.registerTool('get_recommendation_brief', {
+    title: 'Start recommendations',
+    description: 'Start here whenever the user wants book recommendations or asks what to read next. Returns Holster\'s rules for choosing and what it knows about the reader. Choose candidates with them, then call rank_recommendations. Every argument is optional: fill in only what the user has said, and don\'t quiz them first.',
+    inputSchema: briefInput,
+    annotations: readOnly,
+  }, tool((_, args: Parameters<typeof recommendationBrief>[1]) => recommendationBrief(source, args)))
+
+  server.registerTool('rank_recommendations', {
+    title: 'Finish recommendations',
+    description: 'The second step, after get_recommendation_brief. Checks your candidates on Open Library, leaves out books the user has read, and returns the ones to recommend, in order. Can take up to a minute.',
+    inputSchema: rankInput,
+    annotations: { readOnlyHint: true, openWorldHint: true },
+  }, tool((_, args: Parameters<typeof rankRecommendations>[1]) => rankRecommendations(source, args)))
 
   server.registerTool('add_note', {
     title: 'Add note',

@@ -2,12 +2,13 @@
 // page doesn't lose a request that's been paid for, start it twice, or leave an old copy of the feedback behind.
 import { blankReading, changeStatus, duplicate, localToday, type Entry, type Status } from '../library'
 import { batchSize } from '../open-library'
-import { answersMix, answersTarget, readingTarget, recentShare } from './nutrition'
+import { targetFor as targetFrom } from './nutrition'
 import { addPlaces, countDecline, currentPool, dropEmptyPlaces, excluded, explainRank, giveReason, keepGoing, needsMore, newPool, placeOf, promptOf, recordFeedback, refill, setShort, settle, takeWay, undoDecline } from './pool'
 import { answered, wantsNovelty } from './questions'
 import { readerSummary } from './reader'
 import { classifyBatch, type SuggestRequest } from './requests'
-import { linkedWorkId, matchKey, type Services } from './services'
+import { linkedWorkId, matchKey } from './match'
+import type { Services } from './services'
 import { wayOf, type Answers, type Candidate, type Classification, type ClassifyOutput, type RunOutput, type Saved, type SearchOutput, type SetId, type SuggestionsModel, type Way, type Why } from './types'
 
 export type SessionState = {
@@ -66,10 +67,7 @@ export function createSession(services: Services) {
       const classification = entry.status === 'finished' && classificationOf(entry)
       return classification ? [{ entry, classification }] : []
     })
-    const year = Number(localToday().slice(0, 4))
-    const reading = readingTarget(classified, year)
-    return { ...recentShare(classified, year), reading, wanted: answers && answersMix(answers),
-      target: answers ? answersTarget(reading, answers) : reading }
+    return targetFrom(classified, Number(localToday().slice(0, 4)), answers)
   }
 
   async function classify() {

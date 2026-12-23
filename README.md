@@ -99,10 +99,12 @@ Restart `npm run dev` (or `npm run build && npm run preview`) after changing the
 
 ## Use your library from Claude (MCP)
 
-Holster has an [MCP](https://modelcontextprotocol.io) server, so Claude or another MCP client can read your library and answer questions about it ("what did I rate highest last year?", "find my highlights about habits", "suggest what to read next from my To Read list"), and save notes to a book ("save that answer as a note on Endurance"). Saving a note is the only change it can make: it can't edit or delete anything. It needs accounts and sync (above): the demo library lives in the browser and can't be reached. There are two ways to run it, with the same tools:
+Holster has an [MCP](https://modelcontextprotocol.io) server, so Claude or another MCP client can read your library and answer questions about it ("what did I rate highest last year?", "find my highlights about habits", "what should I read next?"), and save notes to a book ("save that answer as a note on Endurance"). Saving a note is the only change it can make: it can't edit or delete anything. It needs accounts and sync (above): the demo library lives in the browser and can't be reached. There are two ways to run it, with the same tools:
 
 - **Hosted**, for claude.ai, the Claude apps on phone and desktop, and any client that supports remote MCP servers with OAuth: a Supabase Edge Function. You sign in to Holster when you connect.
 - **Local**, for Claude Desktop and Claude Code on the computer that has this folder: `server/mcp.ts`, run by the client over stdio.
+
+**Recommendations** use the same method as the Recommendations page, except that your AI proposes the books instead of Holster's. `get_recommendation_brief` gives it the rules, your target mix and your taste; `rank_recommendations` checks its proposals on Open Library, drops what you've read, and ranks the rest. It costs nothing in Holster's AI budget. It can't see Not for me or anything else you've done on the page, because that stays in the browser. The code is `server/recommend-mcp.ts`.
 
 ### Hosted server
 
@@ -110,7 +112,7 @@ Set up once (the Supabase CLI is needed: `brew install supabase/tap/supabase`, t
 
 1. In the Supabase dashboard, **Authentication → URL Configuration**: set **Site URL** to the address Holster is served from, such as `https://<user>.github.io/<repo>`. Supabase sends you to the consent screen at that address.
 2. **Authentication → OAuth Server**: enable it, set **Authorization Path** to `/oauth/consent/index.html`, and turn on **dynamic client registration** (Claude registers itself when you add the connector). The project needs asymmetric JWT signing keys (ES256 or RS256, under **Project Settings → JWT Keys**); new projects have them.
-3. Deploy the function from this folder: `supabase functions deploy holster-mcp --no-verify-jwt --project-ref <project-ref>` (the project ref is the subdomain of `VITE_SUPABASE_URL`). `--no-verify-jwt` lets clients reach the OAuth metadata before they have a token; the function checks every other request's token itself. Deploy again after changing `server/` or `src/library.ts`.
+3. Deploy the function from this folder: `supabase functions deploy holster-mcp --no-verify-jwt --project-ref <project-ref>` (the project ref is the subdomain of `VITE_SUPABASE_URL`). `--no-verify-jwt` lets clients reach the OAuth metadata before they have a token; the function checks every other request's token itself. Deploy again after changing `server/`, `src/suggestions/` or `src/library.ts`.
 4. Push to `main` so GitHub Pages has the consent screen.
 
 Then connect: in claude.ai, **Settings → Connectors → Add custom connector**, paste `https://<project-ref>.supabase.co/functions/v1/holster-mcp` (also shown, with a copy button, under **Settings → Connected apps** in Holster) and select **Connect**. Holster opens; sign in if asked, check the request and select **Allow**. Connectors added on claude.ai are available in the Claude apps too. **Connected apps** lists every app you've allowed, with **Disconnect** to revoke its access.

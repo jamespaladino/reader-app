@@ -46,7 +46,7 @@ what it develops in a reader, and have no benefits.
 | Admin | See what the recommendations are based on and what they cost | insights, runs, rules |
 
 One sentence under the title says what the Artist, Warrior and Philosopher are. Then come
-the two ways of asking, **Answer questions** and **Create your own prompt**, and then the books.
+the two ways of asking, **Guide me** and **Create your own prompt**, and then the books.
 The page has no tabs. Errors show at the top.
 
 **Admin** has three tabs. **Insights**, which opens first, holds **Reading nutrition**, which may move to
@@ -65,7 +65,7 @@ never in a published build.
   wrap onto new lines. Pick any number; tapping one again clears it. Last is **Type**, with
   Fiction and Nonfiction as two large tiles. Choosing both is the same as neither. **Search for books** is the only button and
   always works. On a phone it stays at the bottom of the screen.
-- **prompt:** a switch at the top of the page, **Answer questions** or **Create your own prompt**,
+- **prompt:** a switch at the top of the page, **Guide me** or **Create your own prompt**,
   shows one way of asking at a time. The prompt is a message box, up to 500 characters, with
   **Search for books**, which works once something is typed.
 - **prompted:** five books for the prompt, in place of the message box. The same list as for the
@@ -226,6 +226,19 @@ Another 15 are requested only when you press Search for books or Show more, or T
 when the answers are different, or after three Not for me in a row in that set (not counting any
 answered Not right now or Already know it), which also drops the candidates not yet shown.
 
+### Recommendations over MCP
+
+Holster's MCP server gives the reader's own AI, such as Claude, the same method. Added on 2026-12-23.
+
+- **get_recommendation_brief** returns the rules, the target and the reader summary the page would send. It takes a
+  prompt, any of the page's answers, Fiction or Nonfiction, and titles already suggested, all optional.
+- **rank_recommendations** takes about 15 candidates from the AI, already classified. It applies the page's checks,
+  matching, exclusions and ranking, and returns five in order, then the rest for when more are asked for.
+- Holster makes no AI request and saves nothing. New classifications aren't added to the shared table, because any AI
+  can call this.
+- Not for me, and other feedback from the page, isn't used: it's in the browser. Read books with no Open Library
+  link aren't counted in the target.
+
 ## Stack
 
 Nothing new in the app itself. Playwright is added for tests.
@@ -276,7 +289,7 @@ Suggestions
 - Back returns to the questions with the answers kept.
 - Create your own prompt shows a message box, and Search for books works once something is typed.
 - A prompt's five books take the place of the box, and Back returns to it as typed.
-- Switching between Answer questions and Create your own prompt shows each one's own books again.
+- Switching between Guide me and Create your own prompt shows each one's own books again.
 
 Actions
 - To Read and Reading keep the book in the list and show its new status, which can be changed.

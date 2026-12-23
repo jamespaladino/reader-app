@@ -5,7 +5,8 @@ import type { UsageSummary } from '../ai/types'
 import { answersMix, answersTarget, readingTarget, recentShare } from './nutrition'
 import { explainRank, newPool } from './pool'
 import { readerSummary } from './reader'
-import { keepRun, matchKey, type Services } from './services'
+import { matchKey } from './match'
+import { keepRun, type Services } from './services'
 import { blankSaved, type Answers, type Candidate, type Classification, type Made, type RunOutput, type Saved, type SearchOutput, type SetId, type Weights } from './types'
 
 const classification = (Artist: number, Warrior: number, Philosopher: number, benefits: string, rationale: string): Classification =>

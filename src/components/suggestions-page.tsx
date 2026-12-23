@@ -148,7 +148,7 @@ function Classify({ model }: { model: SuggestionsModel }) {
 function WaySwitch({ way, choose }: { way: Way; choose: (way: Way) => void }) {
   return <ToggleGroup type="single" variant="outline" role="radiogroup" aria-label="Way of asking"
     value={way} onValueChange={chosen => { if (chosen) choose(chosen as Way) }}>
-    <ToggleGroupItem value="questions">Answer questions</ToggleGroupItem>
+    <ToggleGroupItem value="questions">Guide me</ToggleGroupItem>
     <ToggleGroupItem value="prompt">Create your own prompt</ToggleGroupItem>
   </ToggleGroup>
 }

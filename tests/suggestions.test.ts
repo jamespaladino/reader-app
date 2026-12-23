@@ -5,7 +5,7 @@ import { answersMix, answersTarget, averageWeights, nutritionRows, readingTarget
 import { addPlaces, countDecline, declineOf, explainRank, giveReason, keepGoing, needsMore, newPool, rank, recordFeedback, refill, settle, undoDecline, upgrade } from '../src/suggestions/pool.ts'
 import { answered, questions, sameAnswers } from '../src/suggestions/questions.ts'
 import { readerSummary } from '../src/suggestions/reader.ts'
-import { tidyNames } from '../src/suggestions/services.ts'
+import { tidyNames } from '../src/suggestions/match.ts'
 import { blankSaved, type Action, type Candidate, type Classification, type Saved, type Weights } from '../src/suggestions/types.ts'
 
 const mix = (Artist: number, Warrior: number, Philosopher: number): Weights => ({ Artist, Warrior, Philosopher })

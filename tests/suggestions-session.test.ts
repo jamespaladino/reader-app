@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { blankBook, blankReading, type Entry, type Metadata } from '../src/library.ts'
 import { currentPool, newPool } from '../src/suggestions/pool.ts'
-import { createServices, keepRun, matchKey, type Services } from '../src/suggestions/services.ts'
+import { matchKey } from '../src/suggestions/match.ts'
+import { createServices, keepRun, type Services } from '../src/suggestions/services.ts'
 import { createSession, workIdOf } from '../src/suggestions/session.ts'
 import { blankSaved, type Candidate, type ClassifyOutput, type RunOutput, type Saved, type SearchOutput } from '../src/suggestions/types.ts'
 

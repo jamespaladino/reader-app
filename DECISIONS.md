@@ -59,8 +59,9 @@ reverts and anything that was rejected, since git records what changed but not w
 - 2026-12-23: Diagnostics and Usage became one list, Runs, at James's request: each run shows its cost and
   opens to show its output. Outputs are a record of the run, so later feedback doesn't re-rank them. Rules
   isn't about any one run, so it has its own tab.
-- 2026-12-23: The two ways are Answer questions and Create your own prompt. James chose the second;
-  the first matches it by saying what you do. He may still change it.
+- 2026-12-23: Over MCP the reader's AI picks the books and Holster ranks them, so it costs nothing and works
+  hosted. James chose this over Holster running its own search. Not for me is left out until it's in Supabase.
+- 2026-12-23: The two ways are Guide me and Create your own prompt, both chosen by James.
 - 2026-12-23: James's structure review. Questions come first, with Submit or Skip, then one
   set of five in their place. This drops the side-by-side comparison and phone tabs; Change
   answers and the other choice show the other set without a new request.

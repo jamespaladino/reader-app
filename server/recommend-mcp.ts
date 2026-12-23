@@ -1,0 +1,103 @@
+// Recommendations over MCP. The reader's own AI proposes the books and Holster does the rest, with the same code as the
+// Recommendations page: the brief says what to look for, and ranking checks the proposals and picks from them. No AI is called here.
+// Not for me and the page's other feedback stay in the browser, so neither tool knows about them.
+import { z } from 'zod'
+import { blankBook, duplicate, localToday, statuses, type Entry } from '../src/library.ts'
+import { enoughCandidates, findBooks, linkedWorkId, tidyNames } from '../src/suggestions/match.ts'
+import { targetFor } from '../src/suggestions/nutrition.ts'
+import { excluded, explainRank, setSize } from '../src/suggestions/pool.ts'
+import { suggestInstructions } from '../src/suggestions/prompts.ts'
+import { questions, wantedType, wantsNovelty } from '../src/suggestions/questions.ts'
+import { readerSummary } from '../src/suggestions/reader.ts'
+import { candidateCount, promptLimit } from '../src/suggestions/requests.ts'
+import { blankSaved, type Answers, type Candidate, type Classification, type QuestionId } from '../src/suggestions/types.ts'
+import type { LibrarySource } from './library-source.ts'
+import { checkClassified, suggestedShape } from './suggestions.ts'
+
+const choices = (id: QuestionId) => {
+  const { text, options } = questions.find(question => question.id === id)!
+  return z.array(z.enum(options.map(option => option.label) as [string, ...string[]])).optional().describe(text)
+}
+const ask = {
+  prompt: z.string().trim().min(1).max(promptLimit).optional().describe('What the user asked for, in their own words. Leave out when they only asked what to read next.'),
+  develop: choices('develop'), lacking: choices('lacking'), energy: choices('energy'), experience: choices('experience'),
+  type: z.enum(['Fiction', 'Nonfiction']).optional().describe('Only when they want just one of the two.'),
+  already_suggested: z.array(z.string().max(500)).max(60).optional().describe('Titles already suggested in this conversation, so they aren\'t suggested again.'),
+}
+export const briefInput = z.object(ask)
+export const rankInput = z.object({ ...ask, candidates: z.array(z.object({
+  title: z.string().describe('Without its subtitle.'), author: z.string().describe('Full name.'), fiction: z.boolean(), genres: z.array(z.string()),
+  artist: z.number(), warrior: z.number(), philosopher: z.number().describe('The three weights are multiples of 5 that total 100.'),
+  benefits: z.array(z.string()).describe('3 to 6.'), rationale: z.string().describe('Why the weights fall as they do.'), reason: z.string().describe('Why it suits this reader.'),
+})).min(1).max(30) })
+type Ask = z.infer<typeof briefInput>
+
+// Where the reader stands: the same target and summary as a search on the page.
+async function readerFor(source: LibrarySource, { prompt, type, already_suggested: suggested = [], ...chosen }: Ask) {
+  const { entries } = await source.load()
+  const finished = entries.filter(entry => entry.status === 'finished')
+  const known = await source.classifications([...new Set(finished.flatMap(entry => linkedWorkId(entry.book) ?? []))])
+  const classify = (entry: Entry): Classification | undefined => known[linkedWorkId(entry.book) ?? '']
+  const classified = finished.flatMap(entry => { const classification = classify(entry); return classification ? [{ entry, classification }] : [] })
+  const answers: Answers = { ...chosen, ...(type && { type: [type] }) }
+  const { target } = targetFor(classified, Number(localToday().slice(0, 4)), answers)
+  const summary = readerSummary(entries, blankSaved, target, answers, prompt)
+  return { entries, classify, answers, target, suggested, finished: finished.length, classified: classified.length,
+    summary: { ...summary, avoid: [...summary.avoid, ...suggested] } }
+}
+
+export async function recommendationBrief(source: LibrarySource, args: Ask) {
+  const reader = await readerFor(source, args)
+  return [
+    `Follow these rules to choose ${candidateCount} candidates. Then call rank_recommendations with them, and with the same prompt, answers, type and already_suggested you gave here. Don't show the candidates to the user: ranking decides which ${setSize} they see.`,
+    ...reader.classified < reader.finished ? [`The target is based on ${reader.classified} of ${reader.finished} Read books. The user can classify the rest on Holster's Recommendations page.`] : [],
+    '# Rules', suggestInstructions(args.prompt), '# The reader', JSON.stringify(reader.summary),
+  ].join('\n\n')
+}
+
+export async function rankRecommendations(source: LibrarySource, { candidates: proposed, ...args }: z.infer<typeof rankInput>) {
+  const { entries, classify, answers, target, suggested } = await readerFor(source, args)
+  const left: string[] = []
+  const wanted = wantedType(answers)
+  const outside = (candidate: Pick<Candidate, 'book' | 'workId'>) => excluded(candidate as Candidate, blankSaved, entries) ? 'already read or being read'
+    : suggested.some(title => duplicate({ ...blankBook, title, authors: candidate.book.authors }, candidate.book)) ? 'already suggested' : undefined
+
+  // Open Library lists translators as authors, and its years can be wrong, so only the author proposed is named.
+  const authorOf = new Map<string, string>()
+  const usable = proposed.flatMap(item => {
+    const classified = checkClassified(item), parsed = suggestedShape.safeParse(item)
+    const why = !classified || !parsed.success ? 'its weights don’t total 100, it has fewer than 3 benefits, or something is missing'
+      : wanted && parsed.data.fiction !== (wanted === 'fiction') ? 'not ' + wanted
+      : outside({ workId: '', book: { ...blankBook, title: item.title, authors: [item.author] } })
+    if (why) left.push(`${item.title} (${why})`)
+    return why || !classified || !parsed.success ? [] : [{ ...parsed.data, ...classified }]
+  })
+  const found = await findBooks(usable.map(({ title, author }) => ({ ...blankBook, title, authors: [author] })), enoughCandidates)
+  const candidates = new Map<string, Candidate>()
+  usable.forEach(({ title, author, genres, reason, weights, benefits, rationale }, index) => {
+    const book = found[index], workId = book?.external_id
+    const why = !book || !workId ? 'not found on Open Library' : outside({ workId, book })
+    if (why) left.push(`${title} (${why})`)
+    else if (!candidates.has(workId!)) {
+      authorOf.set(workId!, author)
+      candidates.set(workId!, { workId: workId!, book: tidyNames(book!, { title, author }), genres, reason, classification: { weights, benefits, rationale, model: 'mcp' } })
+    }
+  })
+  // A work that's already classified keeps its classification, as on the page. New ones aren't saved, since any AI can call this.
+  const saved = await source.classifications([...candidates.keys()])
+  const ranked = explainRank([...candidates.values()].map(item => ({ ...item, classification: saved[item.workId] ?? item.classification })),
+    target, [], { entries, classify }, wantsNovelty(answers)).map(item => item.candidate)
+
+  const line = ({ workId, book, reason, classification }: Candidate, index: number) => {
+    const owned = entries.find(entry => duplicate(entry.book, book))
+    return [`${index + 1}. ${book.title} — ${authorOf.get(workId)}${owned ? ` · on their ${statuses[owned.status]} list, id ${owned.id}` : ''}`,
+      `   Why: ${reason}`, `   Develops: ${classification.benefits.join(', ')}`].join('\n')
+  }
+  const short = ranked.length < setSize && `Only ${ranked.length} of the ${setSize} needed. For more, call get_recommendation_brief again with every title so far in already_suggested.`
+  return [
+    ...ranked.length ? [`Recommend these in this order, each with why it suits them. Don't mention the ranking, weights or target.`, ranked.slice(0, setSize).map(line).join('\n')] : ['None of the candidates can be recommended.'],
+    ...ranked.length > setSize ? ['If they ask for more, use these next:', ranked.slice(setSize).map((item, index) => line(item, index + setSize)).join('\n')] : [],
+    ...short ? [short] : [],
+    ...left.length ? ['Left out: ' + left.join('; ') + '.'] : [],
+  ].join('\n\n')
+}

@@ -72,3 +72,9 @@ export function answersTarget(reading: Weights, answers: Answers): Weights {
   if (!wanted) return reading
   return toHundred(combine(name => (1 - answersPart) * reading[name] + answersPart * wanted[name]), 5)
 }
+
+// The target a search uses, with the steps that led to it.
+export function targetFor(books: { entry: Entry; classification: Classification }[], thisYear: number, answers?: Answers) {
+  const reading = readingTarget(books, thisYear)
+  return { ...recentShare(books, thisYear), reading, wanted: answers && answersMix(answers), target: answers ? answersTarget(reading, answers) : reading }
+}

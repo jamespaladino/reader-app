@@ -7,7 +7,7 @@ import { demoEntries } from '../src/demo'
 const resource = 'https://project.supabase.co/functions/v1/holster-mcp'
 const tokens: string[] = []
 const source: LibrarySource = {
-  load: async () => ({ entries: demoEntries(), highlights: [], conversations: [] }), messages: async () => [],
+  load: async () => ({ entries: demoEntries(), highlights: [], conversations: [] }), messages: async () => [], classifications: async () => ({}),
   addNote: async () => ({ id: 'n1', title: 'Note' }),
 }
 const readers: string[] = []
