@@ -200,12 +200,12 @@ function Questions({ model, close, search }: Pane) {
 
   return <FormSheet page={page} title="Guide me" description="Choose as many as you like, or none." close={close}
     action={<Button onClick={search}>Search for books</Button>}>
-    <section aria-label="Questions" className="grid grid-cols-1 gap-6">{questions.map(question => {
+    <section aria-label="Questions" className="grid grid-cols-1 gap-9 pt-2">{questions.map(question => {
       // Type is two large tiles side by side; the others are pills that wrap. A toggle rises when focused, so each
       // group is isolated to keep it under the phone's top bar.
       const tiles = question.id === 'type'
       return <div key={question.id} className="grid gap-3">
-        <h2 id={id + question.id} className="text-base leading-snug font-medium">{question.text}</h2>
+        <h2 id={id + question.id} className="font-sans text-sm leading-snug font-medium">{question.text}</h2>
         <ToggleGroup type="multiple" variant="outline" role="group" aria-labelledby={id + question.id}
           className={cn('isolate w-full', tiles ? 'grid grid-cols-2' : 'flex-wrap')}
           value={model.answers[question.id] ?? []} onValueChange={chosen => model.answer(question.id, chosen)}>
