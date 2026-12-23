@@ -84,6 +84,10 @@ reverts and anything that was rejected, since git records what changed but not w
 - 2026-12-23: Each visit to Recommendations starts fresh, at James's request: readers come back after finishing a book, with
   a new question. What was asked isn't stored, and earlier sets aren't reused, only reachable from See your last
   recommendations. The library, feedback and ratings are what carries over.
+- 2026-12-23: The top of Recommendations now draws on James's three-part philosophy (you are what you read, discover what's
+  missing, your next book has a purpose), cut to two sentences. It no longer names the Artist, Warrior and Philosopher,
+  which the reader doesn't need in order to choose. The two ways look like Fiction and Nonfiction, with an
+  icon and no subtext.
 - 2026-12-23: James's structure review. Questions come first, with Submit or Skip, then one
   set of five in their place. This drops the side-by-side comparison and phone tabs; Change
   answers and the other choice show the other set without a new request.

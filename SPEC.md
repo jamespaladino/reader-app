@@ -48,8 +48,8 @@ what it develops in a reader, and have no benefits.
 
 **Recommendations** is a flow of three steps, one on the page at a time, with **Back** above the title of the last two:
 
-1. **Choose:** the title, one sentence saying what the Artist, Warrior and Philosopher are, and two large buttons,
-   **Guide me** and **Ask**.
+1. **Choose:** the title, two sentences saying that books nourish how we feel, act and think, and that you can ask or be
+   guided, and two large buttons like Fiction and Nonfiction, **Guide me** and **Ask**.
 2. **Guide me** or **Ask:** the questions or the message box, with **Search for books**.
 3. **Recommendations:** why these books, then the list.
 
@@ -283,7 +283,7 @@ AI answers. The sample library has 9 Read books: 3 in 2026, 2 in 2025, 1 in 2024
 Opening it
 - The page opens at `/recommendations` and isn't in the sidebar. It has no tabs.
 - The Admin page opens at `/admin` on Insights, with Runs and Rules beside it, and isn't in the sidebar.
-- It says what the Artist, Warrior and Philosopher are.
+- It says what books do for you, and the two ways to find the next one.
 - The Runs tab shows this month's spending against the budget, and what each run cost.
 - Opening a search shows its summary, how the target was made, what the AI was sent, and every book
   found with its classification and score. Opening a Classify shows each book's classification.

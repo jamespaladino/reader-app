@@ -3,7 +3,6 @@ import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } f
 import { MessageCircle, Signpost, type LucideIcon } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from '@/components/ui/item'
 import { Progress } from '@/components/ui/progress'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
@@ -18,7 +17,7 @@ import { BlankState, FormField, Page, PageLoader } from './common'
 import { count, LeftOut, ModelError } from './suggestions-shared'
 import { greyscale, ReadDialog, runAction, SuggestedBook, type ButtonAction } from './suggested-book'
 
-const about = 'Books feed three capacities: the Artist feels and expresses, the Warrior acts, and the Philosopher understands.'
+const about = 'Books nourish the way we feel, act and think. Tell Holster what you’re seeking, or let your reading history guide you.'
 
 // The page's steps take each other's place, and focus moves to whichever arrives. Each is named for screen readers.
 const section = (label: string) => ({ 'data-section': true, tabIndex: -1, 'aria-label': label })
@@ -142,24 +141,23 @@ function Classify({ model }: { model: SuggestionsModel }) {
   </div>
 }
 
+// A large choice, two to a row: the ways of asking, and Fiction and Nonfiction.
+const tile = 'min-h-24 text-base'
+
 // The first step: the two ways of asking, being compared.
 // Ask has the same icon as on a book's page.
-const ways: { way: Way; icon: LucideIcon; title: string; description: string }[] = [
-  { way: 'questions', icon: Signpost, title: 'Guide me', description: 'Pick from a few short questions.' },
-  { way: 'prompt', icon: MessageCircle, title: 'Ask', description: 'Say it in your own words.' },
+const ways: { way: Way; icon: LucideIcon; label: string }[] = [
+  { way: 'questions', icon: Signpost, label: 'Guide me' },
+  { way: 'prompt', icon: MessageCircle, label: 'Ask' },
 ]
 
 function Ways({ choose, last }: { choose: (way: Way) => void; last?: () => void }) {
-  return <section {...section('Ways to ask')} className={cn(sectionStyle, 'grid max-w-xl grid-cols-1 gap-3 sm:grid-cols-2')}>
-    {ways.map(({ way, icon: Icon, title, description }) => <Item asChild key={way} variant="outline" className="flex-nowrap p-4 text-left hover:bg-muted">
-      <button type="button" onClick={() => choose(way)}>
-        <ItemMedia><Icon className="size-5" aria-hidden="true" /></ItemMedia>
-        <ItemContent>
-          <ItemTitle className="text-base">{title}</ItemTitle>
-          <ItemDescription>{description}</ItemDescription>
-        </ItemContent>
-      </button>
-    </Item>)}
+  return <section {...section('Ways to ask')} className={cn(sectionStyle, 'grid max-w-xl grid-cols-1 gap-6')}>
+    <div className="grid grid-cols-2 gap-2">
+      {ways.map(({ way, icon: Icon, label }) => <Button key={way} variant="outline" className={cn(tile, 'gap-2 bg-transparent dark:bg-transparent dark:hover:bg-muted')} onClick={() => choose(way)}>
+        <Icon aria-hidden="true" />{label}
+      </Button>)}
+    </div>
     {last && <Button variant="ghost" className="-ml-2.5 justify-self-start" onClick={last}>See your last recommendations</Button>}
   </section>
 }
@@ -202,7 +200,7 @@ function Questions({ model, swap }: { model: SuggestionsModel; swap: () => void 
           className={cn('isolate w-full', tiles ? 'grid grid-cols-2' : 'flex-wrap')}
           value={model.answers[question.id] ?? []} onValueChange={chosen => model.answer(question.id, chosen)}>
           {question.options.map(({ label }) => <ToggleGroupItem key={label} value={label}
-            className={cn(option, tiles ? 'min-h-24 text-base' : 'rounded-full px-3')}>{label}</ToggleGroupItem>)}
+            className={cn(option, tiles ? tile : 'rounded-full px-3')}>{label}</ToggleGroupItem>)}
         </ToggleGroup>
       </div>
     })}
