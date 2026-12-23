@@ -3,8 +3,7 @@
 import { blankReading, changeStatus, localToday, type Entry } from '../library'
 import { batchSize } from '../open-library'
 import { answersTarget, readingTarget } from './nutrition'
-import { applyAction, needsMore, newPool, refill, settle, undoDecline } from './pool'
-import { sameAnswers } from './questions'
+import { clearPlace, currentPool, needsMore, newPool, putBack, recordFeedback, refill, settle, undoDecline } from './pool'
 import { readerSummary } from './reader'
 import { classifyBatch } from './requests'
 import { linkedWorkId, matchKey, type Services } from './services'
@@ -26,6 +25,8 @@ export function workIdOf({ book }: Entry, saved: Saved) { return linkedWorkId(bo
 export function createSession(services: Services) {
   let state: SessionState = { saved: services.load(), classifications: {}, finding: {} }
   let entries: Entry[] = []
+  // Books being added to the library. Kept in memory only: if the app closes first, the book can be suggested again.
+  const adding = new Set<string>()
   const listeners = new Set<() => void>()
   const set = (change: Partial<SessionState>) => { state = { ...state, ...change }; listeners.forEach(listener => listener()) }
 
@@ -36,7 +37,7 @@ export function createSession(services: Services) {
   // Changes what's saved, starting from storage because another tab may have written since.
   function update(change: (saved: Saved) => Saved) {
     const stored = services.load()
-    const next = settle(change(stored), { entries, classify: classificationOf })
+    const next = settle(change(stored), { entries, classify: classificationOf, adding })
     if (next !== stored) services.save(next)
     if (next !== state.saved) set({ saved: next })
   }
@@ -86,13 +87,16 @@ export function createSession(services: Services) {
 
   async function find(id: SetId, kind: 'set' | 'more') {
     if (state.finding[id]) return
+    // Stays false when another tab is already doing it.
+    let ran = false
     set({ failure: undefined, finding: { ...state.finding, [id]: kind } })
     try {
       await services.alone(id, async () => {
+        ran = true
         update(current => current)
         const before = state.saved
         // Another tab may have just filled it.
-        if (kind === 'more' && !needsMore(before.pools[id])) return
+        if (kind === 'more' && !needsMore(currentPool(before, id))) return
         const answers = id === 'answers' ? kind === 'set' ? before.answers : before.pools.answers?.answers ?? {} : undefined
         const target = targetFor(id, answers ?? {})
         const candidates: Candidate[] = await services.suggest(readerSummary(entries, before, target, answers))
@@ -105,29 +109,45 @@ export function createSession(services: Services) {
       })
     } catch (error) {
       // A set that's short asks for more by itself once the error clears.
-      set({ failure: { message: message(error), retry: needsMore(state.saved.pools[id]) ? undefined : () => void find(id, kind) } })
+      set({ failure: { message: message(error), retry: kind === 'more' || needsMore(currentPool(state.saved, id)) ? undefined : () => void find(id, kind) } })
     } finally {
       set({ finding: { ...state.finding, [id]: undefined } })
     }
+    // Different answers were submitted in the meantime.
+    if (ran && !state.failure && state.saved.showing === id && !currentPool(state.saved, id)) void find(id, 'set')
   }
 
   // Shows a kind of set, and finds one only if there isn't one already.
   function show(id: SetId) {
+    set({ failure: undefined })
     update(current => ({ ...current, showing: id }))
-    const pool = state.saved.pools[id]
-    if (!pool || (id === 'answers' && !sameAnswers(pool.answers, state.saved.answers))) void find(id, 'set')
+    if (!currentPool(state.saved, id)) void find(id, 'set')
   }
 
+  // The book's place is filled straight away. Adding it to the library can take several seconds, so that carries on
+  // behind, and the book comes back if it fails.
   const act: SuggestionsModel['act'] = async (id, workId, action, extra) => {
     const pool = state.saved.pools[id]
     const candidate = pool?.candidates.find(item => item.workId === workId)
-    if (!pool || !candidate) return
-    const index = pool.shown.indexOf(workId)
-    if (action === 'read') await services.addBook(candidate.book, { ...blankReading, ...extra, status: 'finished' })
-    if (action === 'reading') await services.addBook(candidate.book, changeStatus(blankReading, 'reading'))
-    if (action === 'want') await services.addBook(candidate.book, blankReading)
-    update(current => applyAction(current, id, workId, action, extra?.rating))
-    if (action === 'no') return () => update(current => undoDecline(current, { set: id, poolId: pool.id, index, candidate }))
+    const index = pool?.shown.indexOf(workId) ?? -1
+    if (!pool || !candidate || index < 0) throw new Error('This suggestion has already been replaced.')
+    const placed = { set: id, poolId: pool.id, index, candidate }
+    if (action === 'no') {
+      update(current => recordFeedback(clearPlace(current, id, workId, true), id, candidate, 'no'))
+      return () => update(current => undoDecline(current, placed))
+    }
+    adding.add(workId)
+    update(current => clearPlace(current, id, workId))
+    try {
+      await services.addBook(candidate.book, action === 'read' ? { ...blankReading, ...extra, status: 'finished' }
+        : changeStatus(blankReading, action))
+    } catch (error) {
+      adding.delete(workId)
+      update(current => putBack(current, placed))
+      throw error
+    }
+    adding.delete(workId)
+    update(current => recordFeedback(current, id, candidate, action, extra?.rating))
   }
 
   return {

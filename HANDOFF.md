@@ -4,17 +4,15 @@ Rewritten at the end of every session, so the next one starts where this one sto
 
 ## Where things stand
 
-- Branch: `suggestions`, in the structure pass. The page, server routes, calculations and
-  migration 008 are built. Two review rounds are done and their findings are fixed.
-- James is deciding each item with `kit review .review/review.json`. His answers are saved
-  to `.review/decisions.json`.
+- Branch: `suggestions`. The structure pass is submitted. It includes James's review
+  decisions, the 25 acceptance tests he approved on 2026-12-23, and fixes from three
+  reviews.
 
-## Next
+## Next, once the structure pass is approved
 
-1. Act on `.review/decisions.json`: screen work goes to `frontend-dev`. Record the
-   decisions in `DECISIONS.md`.
-2. Run `npm run check`, then `gate submit`, and stop for James.
-3. In the style pass, remove the `greyscale` class in `suggested-book.tsx`.
+1. Ask James for the style direction. Remove the `greyscale` class in `suggested-book.tsx`.
+2. In the style pass, settle the faint radio buttons, which are shared across Holster.
+3. Later, in its own spec: classify books on import, then remove Classify from this page.
 
 ## Before real use
 
@@ -23,8 +21,11 @@ Rewritten at the end of every session, so the next one starts where this one sto
 
 ## Left as it is
 
-- Adding a book waits for its description, which took over three seconds when Google Books
-  was refusing requests. The button shows a spinner.
+- Errors show at the top of the page, so they can be off screen. James will revisit this.
+- Covers come from Open Library, whose image server wasn't answering on 2026-12-23. A cover
+  stays a grey box until the request fails, which can take a minute.
+- The last fixes (submitting changed answers, server off, adding behind the scenes) have
+  tests but weren't reviewed again.
 - Classify stays at 0 while unlinked books are being matched, because none are done yet.
 - Not tested: real AI answers, real Supabase, a screen reader, or browsers other than
   Chromium.

@@ -1,13 +1,14 @@
 // Choosing which candidates show, and what each action changes. Everything here is a plain function of what's saved.
 import { archetypes } from '../insights/classification.ts'
 import { blankBook, duplicate, normalize, type Entry } from '../library.ts'
-import { wantsNovelty } from './questions.ts'
+import { sameAnswers, wantsNovelty } from './questions.ts'
 import type { Action, Candidate, Classification, Feedback, Pool, Saved, SetId, Weights } from './types.ts'
 
 export const setSize = 5
 export const declineLimit = 3
 
-export type Taste = { entries: Entry[]; classify(entry: Entry): Classification | undefined }
+// `adding`: work IDs on their way to the library, which are no longer suggested.
+export type Taste = { entries: Entry[]; classify(entry: Entry): Classification | undefined; adding?: Set<string> }
 
 const distance = (a: Weights, b: Weights) => archetypes.reduce((sum, name) => sum + Math.abs(a[name] - b[name]), 0)
 const keys = (values: string[]) => values.map(normalize).filter(Boolean)
@@ -57,7 +58,7 @@ export function settle(saved: Saved, taste: Taste): Saved {
     const pool = pools[id]
     if (!pool) continue
     const other = new Set(pools[id === 'reading' ? 'answers' : 'reading']?.shown)
-    const usable = pool.candidates.filter(candidate => !excluded(candidate, saved, taste.entries))
+    const usable = pool.candidates.filter(candidate => !taste.adding?.has(candidate.workId) && !excluded(candidate, saved, taste.entries))
     const kept = pool.shown.map(workId => usable.some(candidate => candidate.workId === workId) ? workId : null)
     const next = rank(
       usable.filter(({ workId }) => !kept.includes(workId) && !other.has(workId)),
@@ -69,6 +70,12 @@ export function settle(saved: Saved, taste: Taste): Saved {
     }
   }
   return changed ? { ...saved, pools } : saved
+}
+
+// The set there is for a kind, if any. One made from other answers doesn't count.
+export function currentPool(saved: Saved, id: SetId) {
+  const pool = saved.pools[id]
+  return pool && (id === 'reading' || sameAnswers(pool.answers, saved.answers)) ? pool : undefined
 }
 
 export const needsMore = (pool: Pool | undefined) => !!pool && (pool.declines >= declineLimit || pool.shown.includes(null))
@@ -84,32 +91,38 @@ export function refill(pool: Pool, target: Weights, candidates: Candidate[]): Po
     candidates: [...showing, ...candidates.filter(candidate => !showing.some(({ workId }) => workId === candidate.workId))] }
 }
 
-export function applyAction(saved: Saved, set: SetId, workId: string, action: Action, rating: number | null = null): Saved {
+// Empties a book's place. Three declines in a row ask for more; anything else starts the count again.
+export function clearPlace(saved: Saved, set: SetId, workId: string, declined = false): Saved {
   const pool = saved.pools[set]
-  const candidate = pool?.candidates.find(item => item.workId === workId)
-  if (!pool || !candidate) return saved
-  const next: Pool = { ...pool,
+  if (!pool) return saved
+  return { ...saved, pools: { ...saved.pools, [set]: { ...pool,
     shown: pool.shown.map(id => id === workId ? null : id),
-    declines: action === 'no' ? pool.declines + 1 : 0 }
-  const feedback = [...saved.feedback, {
-    workId, action, set, at: new Date().toISOString(), title: candidate.book.title, authors: candidate.book.authors,
-    genres: candidate.genres, benefits: candidate.classification.benefits, ...(action === 'read' && { rating }),
-  }]
-  return { ...saved, feedback, pools: { ...saved.pools, [set]: next } }
+    declines: declined ? pool.declines + 1 : 0 } } }
 }
 
-export type Declined = { set: SetId; poolId: string; index: number; candidate: Candidate }
+export function recordFeedback(saved: Saved, set: SetId, { workId, book, genres, classification }: Candidate, action: Action, rating: number | null = null): Saved {
+  return { ...saved, feedback: [...saved.feedback, { workId, action, set, at: new Date().toISOString(), title: book.title, authors: book.authors,
+    genres, benefits: classification.benefits, ...(action === 'read' && { rating }) }] }
+}
 
-// Takes back a Not interested: the book returns to its place, and its replacement goes back in the pool.
-export function undoDecline(saved: Saved, { set, poolId, index, candidate }: Declined): Saved {
-  const feedback = saved.feedback.filter(item => !(item.workId === candidate.workId && item.action === 'no'))
+export type Placed = { set: SetId; poolId: string; index: number; candidate: Candidate }
+
+// Returns a book to its place, and its replacement to the pool.
+export function putBack(saved: Saved, { set, poolId, index, candidate }: Placed): Saved {
   const pool = saved.pools[set]
-  if (pool?.id !== poolId) return { ...saved, feedback }
-  return { ...saved, feedback, pools: { ...saved.pools, [set]: { ...pool,
-    declines: Math.max(0, pool.declines - 1),
+  if (pool?.id !== poolId) return saved
+  return { ...saved, pools: { ...saved.pools, [set]: { ...pool,
     shown: pool.shown.map((id, place) => place === index ? candidate.workId : id),
     candidates: pool.candidates.some(item => item.workId === candidate.workId) ? pool.candidates : [...pool.candidates, candidate],
   } } }
+}
+
+// Takes back a Not interested.
+export function undoDecline(saved: Saved, placed: Placed): Saved {
+  const feedback = saved.feedback.filter(item => !(item.workId === placed.candidate.workId && item.action === 'no'))
+  const pool = saved.pools[placed.set]
+  const pools = pool?.id === placed.poolId ? { ...saved.pools, [placed.set]: { ...pool, declines: Math.max(0, pool.declines - 1) } } : saved.pools
+  return putBack({ ...saved, feedback, pools }, placed)
 }
 
 export function describeResults(feedback: Feedback[], set: SetId) {

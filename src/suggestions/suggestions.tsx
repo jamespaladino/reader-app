@@ -22,7 +22,7 @@ function servicesFor(account: string, userId: string | undefined, library: Libra
     // Already on the To Read list, so its status changes in place.
     if (existing) {
       const { status, rating, finished_at, finished_year } = reading
-      if (status !== existing.status) await update(existing, { status, rating, finished_at, finished_year })
+      if (status !== existing.status) await update(existing, { status, finished_at, finished_year, ...(rating && { rating }) })
       return
     }
     // The description and subjects, as when adding a book from search. The book is added without them if that fails.

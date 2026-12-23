@@ -89,7 +89,7 @@ export type SuggestionsModel = {
   // Why AI requests can't be made here. The AI buttons are left out when set.
   unavailable?: string
   classify(): void
-  // Resolves once saved, with a way to take it back after Not interested. Rejects when the book couldn't be added
-  // to the library.
+  // Replaces the book at once. Resolves when it's in the library, or with a way to take back a Not interested. Rejects
+  // when it couldn't be added, with the book back in its place.
   act(set: SetId, workId: string, action: Action, reading?: Pick<Reading, 'rating' | 'finished_at' | 'finished_year'>): Promise<(() => void) | undefined>
 }

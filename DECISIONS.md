@@ -3,6 +3,18 @@
 One line per decision, newest first: the date, what was decided and why. Include
 reverts and anything that was rejected, since git records what changed but not why.
 
+- 2026-12-23: A suggested book is replaced at once and added to the library behind the
+  scenes, because adding waits on three lookups. If it fails, the book comes back. James
+  asked for this.
+- 2026-12-23: James's structure review. Questions come first, with Submit or Skip, then one
+  set of five in their place. This drops the side-by-side comparison and phone tabs; Change
+  answers and the other choice show the other set without a new request.
+- 2026-12-23: Each book has two buttons: Add to library (To Read, Reading, Read) and Not
+  interested. Suggest another is cut, because Not interested covers it.
+- 2026-12-23: Classify stays on the page only until books are classified on import, which is
+  separate work. The top of the page explains the archetypes, for now.
+- 2026-12-23: Kept for the experiment, likely to change: numbers without bars, books in a
+  dialog, and errors at the top of the page.
 - 2026-12-22: Requests and saved state live in one session per account, not in the page.
   Review found that leaving the page, or a second tab, could lose feedback or pay twice.
 - 2026-12-22: Mock answers stay in this browser, because rows in the shared table can't be

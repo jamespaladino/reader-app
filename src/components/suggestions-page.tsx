@@ -1,7 +1,6 @@
 // The Suggestions page (see SPEC.md). It shows a SuggestionsModel and holds no logic of its own.
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { toast } from 'sonner'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { FieldLabel, Field } from '@/components/ui/field'
@@ -12,11 +11,10 @@ import { Spinner } from '@/components/ui/spinner'
 import { archetypes } from '@/insights/classification'
 import { cn } from '@/lib/utils'
 import { questions } from '@/suggestions/questions'
-import { setNames, type NutritionRow, type Candidate, type SetView, type SuggestionsModel, type Weights } from '@/suggestions/types'
+import { setNames, type NutritionRow, type Candidate, type SetId, type SetView, type SuggestionsModel, type Weights } from '@/suggestions/types'
 import { ArchetypeWeightRows } from './archetype-weights'
-import { errorMessage } from './book-forms'
 import { BlankState, Cover, ListCard, Modal, Page, PageLoader } from './common'
-import { Benefits, greyscale, ReadDialog, SuggestedBook, useBookActions, type ButtonAction } from './suggested-book'
+import { Benefits, greyscale, ReadDialog, runAction, SuggestedBook, type ButtonAction } from './suggested-book'
 
 const about = 'Books feed three capacities: the Artist feels and expresses, the Warrior acts, and the Philosopher understands.'
 
@@ -38,9 +36,8 @@ function Mix({ weights, className }: { weights: Weights; className?: string }) {
 }
 
 export function SuggestionsPage({ model }: { model: SuggestionsModel }) {
-  const books = useBookActions(model.act)
   // The book whose Read dialog is open, and the place it was opened from.
-  const [asking, setAsking] = useState<{ index: number; candidate: Candidate }>()
+  const [asking, setAsking] = useState<{ set: SetId; index: number; candidate: Candidate }>()
   const askedAt = useRef<number>(undefined)
   // Submit, Skip or Change answers has been pressed, so focus follows the section that arrives.
   const swapped = useRef(false)
@@ -87,13 +84,13 @@ export function SuggestionsPage({ model }: { model: SuggestionsModel }) {
 
       <Nutrition model={model} />
       {model.asking && <Questions model={model} swap={() => { swapped.current = true }} />}
-      {set && <SuggestionSet set={set} saving={books.saving}
+      {set && <SuggestionSet set={set}
         changeAnswers={model.changeAnswers && (() => { swapped.current = true; model.changeAnswers?.() })}
-        press={(candidate, action) => void books.run(set.id, candidate, action).catch(error => toast.error(errorMessage(error)))}
-        read={(index, candidate) => { askedAt.current = index; setAsking({ index, candidate }) }} />}
+        press={(candidate, action) => void runAction(model.act, set.id, candidate, action)}
+        read={(index, candidate) => { askedAt.current = index; setAsking({ set: set.id, index, candidate }) }} />}
     </div>
-    {set && asking && <ReadDialog title={asking.candidate.book.title} close={() => setAsking(undefined)}
-      save={reading => books.run(set.id, asking.candidate, 'read', reading)} />}
+    {asking && <ReadDialog title={asking.candidate.book.title} close={() => setAsking(undefined)}
+      save={reading => void runAction(model.act, asking.set, asking.candidate, 'read', reading)} />}
   </Page>
 }
 
@@ -231,7 +228,11 @@ function Questions({ model, swap }: { model: SuggestionsModel; swap: () => void 
     <div className="-mt-4 flex flex-wrap gap-2">
       <Button disabled={!model.canSubmit} onClick={() => { swap(); model.submit() }}>Submit</Button>
       <Button variant="outline" onClick={() => { swap(); model.skip() }}>Skip</Button>
-      {answered && <Button variant="ghost" onClick={model.clearAnswers}>Clear answers</Button>}
+      {/* This button goes once pressed, so focus moves to the heading. */}
+      {answered && <Button variant="ghost" onClick={event => {
+        event.currentTarget.closest('section')?.querySelector<HTMLElement>('[data-section-heading]')?.focus({ preventScroll: true })
+        model.clearAnswers()
+      }}>Clear answers</Button>}
     </div>
   </section>
 }
@@ -249,8 +250,8 @@ function Finding({ label, className }: { label: string; className?: string }) {
   </div>
 }
 
-function SuggestionSet({ set, saving, changeAnswers, press, read }: {
-  set: SetView; saving: (workId: string) => boolean; changeAnswers?: () => void
+function SuggestionSet({ set, changeAnswers, press, read }: {
+  set: SetView; changeAnswers?: () => void
   press: (candidate: Candidate, action: ButtonAction) => void; read: (index: number, candidate: Candidate) => void
 }) {
   const heading = useId()
@@ -269,7 +270,7 @@ function SuggestionSet({ set, saving, changeAnswers, press, read }: {
       </div>
     </div>
     {set.books.map((item, index) => <Place key={index} index={index} content={item ? item.candidate.workId + ' ' + item.onToRead : ''}>
-      {item ? <SuggestedBook candidate={item.candidate} onToRead={item.onToRead} saving={saving(item.candidate.workId)}
+      {item ? <SuggestedBook candidate={item.candidate} onToRead={item.onToRead}
           press={action => press(item.candidate, action)} read={() => read(index, item.candidate)} />
         : starting ? index === 0 && <Finding label="Finding books…" className="border-t py-6" />
         : set.finding && <Finding label="Finding another book…" className="border-t py-6" />}

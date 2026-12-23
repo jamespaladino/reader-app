@@ -72,7 +72,9 @@ suits you, naming a book you've read where that helps. Two buttons:
 | Add to library | A menu of To Read, Reading and Read. To Read and Reading add it there and count as interest. Read first asks for a rating and a year or date, both optional |
 | Not interested | Never suggested again, and similar books rank lower. The message offers Undo |
 
-Every action brings one replacement and leaves the other four where they are. Doing
+Every action brings one replacement straight away and leaves the other four where they are.
+The book is added to the library behind the scenes. If that fails, it returns to its place
+and a message says so. Doing
 nothing is never treated as feedback.
 
 Once you've acted on a book, a line under the set counts the results. Books already read

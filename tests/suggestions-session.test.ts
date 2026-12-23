@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { blankBook, blankReading, type Entry, type Metadata } from '../src/library.ts'
+import { currentPool } from '../src/suggestions/pool.ts'
 import { createServices, matchKey, type Services } from '../src/suggestions/services.ts'
 import { createSession } from '../src/suggestions/session.ts'
 import { blankSaved, type Candidate, type Saved } from '../src/suggestions/types.ts'
@@ -71,6 +72,68 @@ describe('a session', () => {
     session.show('answers'); await settled()
     expect(services.suggest).toHaveBeenCalledTimes(3)
     expect(storage.saved.showing).toBe('answers')
+  })
+
+  it('replaces a book at once, and records it when it reaches the library', async () => {
+    let added = () => {}
+    const { session, storage } = setup(undefined, { addBook: () => new Promise<void>(resolve => { added = resolve }) })
+    await session.find('reading', 'set')
+    const before = storage.saved.pools.reading!.shown
+    const adding = session.act('reading', before[1]!, 'read', { rating: 5, finished_at: null, finished_year: null })
+    expect(storage.saved.pools.reading!.shown[1]).not.toBe(before[1])
+    expect(storage.saved.pools.reading!.shown).not.toContain(null)
+    expect(storage.saved.feedback).toEqual([])
+    added()
+    await adding
+    expect(storage.saved.feedback).toMatchObject([{ workId: before[1], action: 'read', rating: 5 }])
+  })
+
+  it('puts a book back when it can’t be added', async () => {
+    const { session, storage } = setup(undefined, { addBook: async () => { throw new Error('offline') } })
+    await session.find('reading', 'set')
+    const before = storage.saved.pools.reading!.shown
+    await expect(session.act('reading', before[1]!, 'want')).rejects.toThrow('offline')
+    expect(storage.saved.pools.reading!.shown).toEqual(before)
+    expect(storage.saved.feedback).toEqual([])
+    await expect(session.act('reading', 'OL999W', 'want')).rejects.toThrow('already been replaced')
+  })
+
+  const answer = (session: ReturnType<typeof setup>['session'], develop: string) => session.update(current => ({ ...current, answers: { develop } }))
+  const settled = (session: ReturnType<typeof setup>['session']) => vi.waitFor(() => expect(Object.values(session.get().finding).some(Boolean)).toBe(false))
+
+  it('finds a set for new answers submitted while the old one was being topped up', async () => {
+    const waiting: ((found: Candidate[]) => void)[] = []
+    const { session, storage } = setup(undefined, { suggest: () => new Promise(resolve => { waiting.push(resolve) }) })
+    answer(session, 'Courage and confidence')
+    session.show('answers')
+    waiting.shift()!(range(1, 4))
+    await settled(session)
+    session.retry()
+    void session.find('answers', 'more')
+    answer(session, 'Clarity and understanding')
+    session.show('answers')
+    waiting.shift()!(range(20, 10))
+    await vi.waitFor(() => expect(waiting).toHaveLength(1))
+    waiting.shift()!(range(40, 15))
+    await settled(session)
+    expect(storage.saved.pools.answers!.answers).toEqual({ develop: 'Clarity and understanding' })
+  })
+
+  it('never passes off a set made from other answers, and drops an old error when another set is shown', async () => {
+    let down = false
+    const suggest = vi.fn(async () => { if (down) throw new Error('down'); return range(1, 15) })
+    const { session } = setup(undefined, { suggest })
+    session.show('reading'); await settled(session)
+    answer(session, 'Courage and confidence')
+    session.show('answers'); await settled(session)
+    down = true
+    answer(session, 'Clarity and understanding')
+    session.show('answers'); await settled(session)
+    expect(currentPool(session.get().saved, 'answers')).toBeUndefined()
+    expect(session.get().failure?.retry).toBeDefined()
+    session.show('reading')
+    expect(session.get().failure).toBeUndefined()
+    expect(suggest).toHaveBeenCalledTimes(3)
   })
 
   it('undoes Not interested after the page has been left and opened again', async () => {

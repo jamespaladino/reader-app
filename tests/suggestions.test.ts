@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { archetypes } from '../src/insights/classification.ts'
 import { blankBook, blankReading, type Entry, type Status } from '../src/library.ts'
 import { answersTarget, averageWeights, nutritionRows, readingTarget, toHundred } from '../src/suggestions/nutrition.ts'
-import { applyAction, describeResults, needsMore, newPool, rank, refill, settle, undoDecline } from '../src/suggestions/pool.ts'
+import { clearPlace, describeResults, needsMore, newPool, rank, recordFeedback, refill, settle, undoDecline } from '../src/suggestions/pool.ts'
 import { questions } from '../src/suggestions/questions.ts'
 import { readerSummary } from '../src/suggestions/reader.ts'
 import { tidyNames } from '../src/suggestions/services.ts'
-import { blankSaved, type Candidate, type Classification, type Saved, type Weights } from '../src/suggestions/types.ts'
+import { blankSaved, type Action, type Candidate, type Classification, type Saved, type Weights } from '../src/suggestions/types.ts'
 
 const mix = (Artist: number, Warrior: number, Philosopher: number): Weights => ({ Artist, Warrior, Philosopher })
 const classified = (weights: Weights, benefits = ['empathy', 'courage', 'wisdom']): Classification => ({ weights, benefits, rationale: 'Because.', model: 'test' })
@@ -27,6 +27,8 @@ const taste = (entries: Entry[] = []) => ({ entries, classify: () => undefined }
 const range = (from: number, count: number) => Array.from({ length: count }, (_, index) => candidate(from + index))
 const start = (candidates: Candidate[], entries: Entry[] = []): Saved =>
   settle({ ...blankSaved, pools: { reading: newPool(mix(30, 40, 30), candidates) } }, taste(entries))
+const applyAction = (saved: Saved, set: 'reading', workId: string, action: Action, rating?: number) =>
+  recordFeedback(clearPlace(saved, set, workId, action === 'no'), set, saved.pools[set]!.candidates.find(item => item.workId === workId)!, action, rating)
 const shown = (saved: Saved) => saved.pools.reading!.shown
 
 describe('nutrition', () => {

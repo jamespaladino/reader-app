@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { duplicate, type Entry } from '../library'
 import { averageWeights, nutritionRows } from './nutrition'
-import { describeResults, needsMore, setSize } from './pool'
+import { currentPool, describeResults, needsMore, setSize } from './pool'
 import type { Services } from './services'
 import { createSession, workIdOf } from './session'
 import type { SetId, SetView, SuggestionsModel } from './types'
@@ -64,7 +64,7 @@ export function useSuggestions(entries: Entry[], services: Services, start?: 'cl
     session.update(current => current)
     if (!ready || unavailable || failure) return
     const id = session.get().saved.showing
-    if (id && !finding[id] && needsMore(session.get().saved.pools[id])) void session.find(id, 'more')
+    if (id && !finding[id] && needsMore(currentPool(session.get().saved, id))) void session.find(id, 'more')
   }, [entries, saved, loading, ready, unavailable, failure, finding, session])
 
   const started = useRef(false)
@@ -75,8 +75,10 @@ export function useSuggestions(entries: Entry[], services: Services, start?: 'cl
     else session.show('reading')
   })
 
-  const id = saved.showing
-  const pool = id && saved.pools[id]
+  // Without the AI the questions can't be asked, so a set that's already there shows instead.
+  const id = unavailable && !(saved.showing && currentPool(saved, saved.showing))
+    ? (['answers', 'reading'] as const).find(id => currentPool(saved, id)) : saved.showing
+  const pool = id && currentPool(saved, id)
   const starting = !!id && (finding[id] === 'set' || (!!finding[id] && !pool))
   function view(id: SetId): SetView {
     const shown = starting || !pool ? Array<null>(setSize).fill(null)
