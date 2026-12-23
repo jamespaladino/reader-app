@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 
-export type State = 'empty' | 'unclassified' | 'classifying' | 'nutrition' | 'suggesting' | 'suggestions' | 'answered'
+export type State = 'empty' | 'unclassified' | 'classifying' | 'choose' | 'nutrition' | 'suggesting' | 'suggestions' | 'answered'
   | 'prompt' | 'prompted' | 'replacing' | 'error' | 'unavailable'
 
 export const open = (page: Page, state: State) => page.goto('/preview.html?screen=recommendations&state=' + state)
@@ -12,7 +12,11 @@ export const readingSet = (page: Page) => page.getByRole('region', { name: 'From
 export const answersSet = (page: Page) => page.getByRole('region', { name: 'With your answers' })
 export const promptSet = (page: Page) => page.getByRole('region', { name: 'From your prompt' })
 export const promptBox = (page: Page) => page.getByRole('textbox', { name: 'What do you want to read?' })
-export const ask = (page: Page, way: 'Guide me' | 'Create your own prompt') => page.getByRole('radio', { name: way, exact: true }).click()
+// The first step's two buttons. Each opens a pane: a dialog, or a page of its own on a phone.
+export const way = (page: Page, name: 'Guide me' | 'Ask') => page.getByRole('region', { name: 'Ways to ask' }).getByRole('button', { name: new RegExp('^' + name + '\\b') })
+export const pane = (page: Page, name: 'Guide me' | 'Ask') => page.getByRole('dialog', { name, exact: true })
+export const back = (page: Page) => page.getByRole('button', { name: 'Back', exact: true })
+export const title = (page: Page) => page.getByRole('heading', { level: 1 })
 export const books = (set: Locator) => set.getByRole('article')
 export const titles = (set: Locator) => books(set).getByRole('heading').allInnerTexts()
 

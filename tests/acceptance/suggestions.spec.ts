@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { act, answersSet, ask, books, expectWeights, more, nutrition, open, openAdmin, promptBox, promptSet, questions, readingSet, search, titles } from './helpers'
+import { act, answersSet, back, books, expectWeights, more, nutrition, open, openAdmin, pane, promptBox, promptSet, questions, readingSet, search, title, titles, way } from './helpers'
 
 test.describe('opening it', () => {
   test('the page opens at /recommendations with no tabs, and is not in the sidebar', async ({ page }) => {
@@ -10,10 +10,11 @@ test.describe('opening it', () => {
     await expect(page.getByRole('link', { name: 'Recommendations' })).toHaveCount(0)
   })
 
-  test('it says what the Artist, Warrior and Philosopher are', async ({ page }) => {
-    await open(page, 'nutrition')
-    // The percentage rows name them too, so this skips anything with a number.
-    await expect(page.getByText(/^[^%]*Artist[^%]*Warrior[^%]*Philosopher[^%]*$/)).toBeVisible()
+  test('it says what books do for you, and the two ways to find the next one', async ({ page }) => {
+    await open(page, 'choose')
+    await expect(page.getByText(/feel, act and think.*seeking.*guide you/)).toBeVisible()
+    await expect(way(page, 'Guide me')).toHaveText('Guide me')
+    await expect(way(page, 'Ask')).toHaveText('Ask')
   })
 
   test('the Admin page opens at /admin on Insights, and is not in the sidebar', async ({ page }) => {
@@ -137,14 +138,27 @@ test.describe('reading nutrition', () => {
     }))
     await page.route('https://covers.openlibrary.org/**', route => route.fulfill({ status: 404 }))
     await page.goto('/#recommendations')
+    await expect(way(page, 'Ask')).toHaveCount(0)
     await page.getByRole('button', { name: 'Classify 3 books' }).click()
-    await expect(questions(page)).toBeVisible()
+    await expect(way(page, 'Guide me')).toBeVisible()
     await page.goto('/#admin')
     const lifetime = nutrition(page).getByRole('button', { name: /^Lifetime/ })
     await expect(lifetime).toContainText('3 books')
     await expectWeights(lifetime)
     await page.reload()
     await expect(lifetime).toContainText('3 books')
+
+    // Each visit to the page starts fresh.
+    await page.goto('/#recommendations')
+    await way(page, 'Ask').click()
+    await promptBox(page).fill('Something funny')
+    await pane(page, 'Ask').getByRole('button', { name: 'Close' }).click()
+    await page.goto('/#home')
+    await expect(way(page, 'Ask')).toHaveCount(0)
+    await page.goto('/#recommendations')
+    await expect(title(page)).toHaveText('Recommendations')
+    await way(page, 'Ask').click()
+    await expect(promptBox(page)).toHaveValue('')
   })
 })
 
@@ -211,17 +225,17 @@ test.describe('suggestions', () => {
     await expect(questions(page)).toHaveCount(0)
   })
 
-  test('every question is optional, takes several one-word answers, and each clears when tapped again', async ({ page }) => {
+  test('every question is optional, takes several short answers, and each clears when tapped again', async ({ page }) => {
     await open(page, 'nutrition')
     const options = questions(page).locator('button[aria-pressed]')
     const chosen = questions(page).locator('button[aria-pressed="true"]')
-    await expect(options).toHaveCount(19)
-    for (const label of await options.allInnerTexts()) expect(label).toMatch(/^\w+$/)
+    await expect(options).toHaveCount(29)
+    for (const label of await options.allInnerTexts()) expect(label).toMatch(/^[\w-]+( \w+)?$/)
     await expect(chosen).toHaveCount(0)
-    await options.filter({ hasText: 'Emotion' }).click()
+    await options.filter({ hasText: /^Emotion$/ }).click()
     await options.filter({ hasText: 'Surprise' }).click()
     await expect(chosen).toHaveText(['Emotion', 'Surprise'])
-    await options.filter({ hasText: 'Emotion' }).click()
+    await options.filter({ hasText: /^Emotion$/ }).click()
     await expect(chosen).toHaveText(['Surprise'])
     await expect(search(page)).toBeEnabled()
     await expect(page.getByRole('button', { name: /skip|clear|submit/i })).toHaveCount(0)
@@ -232,16 +246,18 @@ test.describe('suggestions', () => {
     await questions(page).getByRole('button', { name: 'Nonfiction' }).click()
     await search(page).click()
     await expect(books(answersSet(page))).toHaveCount(5)
-    await page.getByRole('button', { name: 'Back', exact: true }).click()
+    await back(page).click()
+    await way(page, 'Guide me').click()
     await expect(questions(page).getByRole('button', { name: 'Nonfiction' })).toHaveAttribute('aria-pressed', 'true')
     await expect(questions(page).getByRole('button', { name: 'Fiction', exact: true })).toHaveAttribute('aria-pressed', 'false')
   })
 
-  test('Back returns to the questions with the answers kept', async ({ page }) => {
+  test('after Back, Guide me shows the answers as they were', async ({ page }) => {
     await open(page, 'answered')
     await expect(books(answersSet(page))).toHaveCount(5)
     const before = await titles(answersSet(page))
-    await page.getByRole('button', { name: 'Back', exact: true }).click()
+    await back(page).click()
+    await way(page, 'Guide me').click()
     await expect(questions(page).getByRole('button', { name: 'Courage', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByRole('article')).toHaveCount(0)
     await search(page).click()
@@ -250,27 +266,97 @@ test.describe('suggestions', () => {
   })
 })
 
-test.describe('your own prompt', () => {
-  test('a prompt gets five books, and Back returns to it as typed', async ({ page }) => {
-    await open(page, 'nutrition')
-    await ask(page, 'Create your own prompt')
+test.describe('the flow', () => {
+  test('each way opens a pane, searching there shows the books, and Back returns to the start', async ({ page }) => {
+    await open(page, 'choose')
+    await expect(title(page)).toHaveText('Recommendations')
+    await expect(questions(page)).toHaveCount(0)
+    await expect(search(page)).toHaveCount(0)
+    await expect(back(page)).toHaveCount(0)
+
+    await way(page, 'Guide me').click()
+    await expect(pane(page, 'Guide me')).toBeVisible()
+    await search(page).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(books(readingSet(page))).toHaveCount(5)
+    await expect(way(page, 'Ask')).toHaveCount(0)
+
+    await back(page).click()
+    await expect(way(page, 'Ask')).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByRole('article')).toHaveCount(0)
+  })
+
+  test('closing a pane keeps what was entered, and sends nothing', async ({ page }) => {
+    await open(page, 'choose')
+    await way(page, 'Guide me').click()
+    await questions(page).getByRole('button', { name: 'Courage', exact: true }).click()
+    await pane(page, 'Guide me').getByRole('button', { name: 'Cancel' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByRole('article')).toHaveCount(0)
+    await expect(page.getByRole('region', { name: 'Ways to ask' })).toBeFocused()
+    await way(page, 'Ask').click()
+    await promptBox(page).fill('Something funny')
+    await page.keyboard.press('Escape')
+    await way(page, 'Ask').click()
+    await expect(promptBox(page)).toHaveValue('Something funny')
+    await page.keyboard.press('Escape')
+    await way(page, 'Guide me').click()
+    await expect(questions(page).locator('button[aria-pressed="true"]')).toHaveText(['Courage'])
+  })
+
+  test('on a phone each pane fills the screen, and the phone’s own back closes it', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 600 })
+    await open(page, 'choose')
+    await way(page, 'Ask').click()
+    await expect(title(page)).toHaveText('Ask')
+    await expect(promptBox(page)).toBeInViewport({ ratio: 1 })
+    await page.goBack()
+    await expect(title(page)).toHaveText('Recommendations')
+    await way(page, 'Guide me').click()
+    await expect(title(page)).toHaveText('Guide me')
+    await questions(page).getByRole('button', { name: 'Nonfiction' }).click()
+    await search(page).click()
+    await expect(books(answersSet(page))).toHaveCount(5)
+    await expect(title(page)).toBeInViewport()
+  })
+
+  test('the books arrive at the top of the page, with focus on them', async ({ page }) => {
+    await open(page, 'choose')
+    await way(page, 'Guide me').press('Enter')
+    await search(page).press('Enter')
+    await expect(readingSet(page)).toBeFocused()
+    await expect(title(page)).toBeInViewport()
+  })
+})
+
+test.describe('asking in your own words', () => {
+  test('a prompt gets five books, and after Back, Ask shows it as typed', async ({ page }) => {
+    await open(page, 'choose')
+    await way(page, 'Ask').click()
+    await expect(pane(page, 'Ask')).toBeVisible()
     await expect(questions(page)).toHaveCount(0)
     await expect(search(page)).toBeDisabled()
     await promptBox(page).fill('Something funny about getting older')
     await search(page).click()
     await expect(books(promptSet(page))).toHaveCount(5)
-    await page.getByRole('button', { name: 'Back', exact: true }).click()
+    await back(page).click()
+    await way(page, 'Ask').click()
     await expect(promptBox(page)).toHaveValue('Something funny about getting older')
   })
 
-  test('switching shows each way’s own books again', async ({ page }) => {
+  test('going back and searching the other way shows each one’s own books again', async ({ page }) => {
     await open(page, 'prompted')
     await expect(books(promptSet(page))).toHaveCount(5)
     const prompted = await titles(promptSet(page))
-    await ask(page, 'Guide me')
+    await back(page).click()
+    await way(page, 'Guide me').click()
+    await search(page).click()
     await expect(books(answersSet(page))).toHaveCount(5)
     await expect(promptSet(page)).toHaveCount(0)
-    await ask(page, 'Create your own prompt')
+    await back(page).click()
+    await way(page, 'Ask').click()
+    await search(page).click()
     await expect(books(promptSet(page))).toHaveCount(5)
     expect(await titles(promptSet(page))).toEqual(prompted)
   })

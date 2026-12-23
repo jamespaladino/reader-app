@@ -108,8 +108,18 @@
         "tests/acceptance/helpers.ts",
         "tests/acceptance/suggestions.spec.ts"
       ]
+    },
+    {
+      "date": "2026-12-23T23:37:23.764Z",
+      "stage": "structure",
+      "event": "tests-locked",
+      "note": "changed tests approved",
+      "files": [
+        "tests/acceptance/helpers.ts",
+        "tests/acceptance/suggestions.spec.ts"
+      ]
     }
   ],
   "review": "/Users/jamespaladino/dev/lifestyle-app/.gate/shots/structure-4/index.html",
-  "acceptanceHash": "82dfd35fb85908ef6ee56630538f0cd907ed41a6141f8775e8b40823975f9faa"
+  "acceptanceHash": "91b2d5aefd342c3b0b6175680df5492927249eabbd22c142e9262739778c9676"
 }

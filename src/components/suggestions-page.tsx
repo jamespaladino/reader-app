@@ -198,7 +198,7 @@ function Questions({ model, close, search }: Pane) {
   const page = usePhonePage(close)
   const id = useId()
 
-  return <FormSheet page={page} title="Guide me" description="Choose as many as you like, or none." close={close}
+  return <FormSheet page={page} title="Guide me" close={close}
     action={<Button onClick={search}>Search for books</Button>}>
     <section aria-label="Questions" className="grid grid-cols-1 gap-9 pt-2">{questions.map(question => {
       // Type is two large tiles side by side; the others are pills that wrap. A toggle rises when focused, so each
