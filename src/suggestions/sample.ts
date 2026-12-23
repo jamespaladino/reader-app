@@ -133,7 +133,6 @@ const setups: Record<string, Setup> = {
   unclassified: { saved: blankSaved, services: { classifications: async () => ({}) } },
   classifying: { services: { classifications: async () => ({}), classify: never }, start: 'classify' },
   choose: {},
-  returning: { saved: { ...answered, pools: { answers: answered.pools.answers }, answers: {}, showing: undefined, began: new Date(Date.now() + 1000).toISOString() } },
   nutrition: { saved: { ...base, way: 'questions' } },
   // The summary arrives a word at a time, and the books never do.
   suggesting: { services: { suggest: never, summarize: (_request, write) => {

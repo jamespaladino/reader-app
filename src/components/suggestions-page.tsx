@@ -1,19 +1,20 @@
 // The Recommendations page (see SPEC.md). It shows a SuggestionsModel and holds no logic of its own.
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { MessageCircle, Signpost, type LucideIcon } from 'lucide-react'
+import { ArrowUp, MessageCircle, Signpost, type LucideIcon } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Spinner } from '@/components/ui/spinner'
-import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { setSize } from '@/suggestions/pool'
 import { questions } from '@/suggestions/questions'
 import { promptLimit } from '@/suggestions/requests'
 import { setNames, type Candidate, type SetId, type SetView, type SuggestionsModel, type Way, type Why } from '@/suggestions/types'
 import { MessageResponse } from './ai-elements/message'
-import { BlankState, FormField, Page, PageLoader } from './common'
+import { PromptInput, PromptInputBody, PromptInputFooter, PromptInputSubmit, PromptInputTextarea } from './ai-elements/prompt-input'
+import { AskSheet, BlankState, FormSheet, Page, PageLoader, usePhonePage } from './common'
 import { count, LeftOut, ModelError } from './suggestions-shared'
 import { greyscale, ReadDialog, runAction, SuggestedBook, type ButtonAction } from './suggested-book'
 
@@ -30,7 +31,6 @@ export function SuggestionsPage({ model }: { model: SuggestionsModel }) {
   // A step has been left, so focus follows the section that arrives.
   const swapped = useRef(false)
   const { step } = model
-  const swap = () => { swapped.current = true }
 
   // The pressed button leaves with its section, as does a set whose first request fails.
   useEffect(() => {
@@ -60,33 +60,32 @@ export function SuggestionsPage({ model }: { model: SuggestionsModel }) {
   </Page>
 
   const { set } = model
-  const go = (move: () => void) => () => { swap(); move() }
-  const heading = step === 'choose' ? { title: 'Recommendations', description: about }
-    : step === 'set' ? { title: 'Recommendations' }
-    : model.way === 'prompt' ? { title: 'Ask' } : { title: 'Guide me', description: 'Choose as many as you like, or none.' }
+  const go = (move: () => void) => () => { swapped.current = true; move() }
+  const pane = { model, close: go(() => model.back?.()), search: go(model.search) }
 
-  return <Page {...heading} back={model.back && go(model.back)} className={greyscale}>
+  // A way of asking opens in a pane over the first step.
+  return <Page title="Recommendations" description={set ? undefined : about} back={set && model.back && go(model.back)} className={greyscale}>
     <div className="grid grid-cols-1 gap-6">
       <ModelError model={model} />
       {model.unavailable && <Alert role="note"><AlertDescription>{model.unavailable}</AlertDescription></Alert>}
 
       {/* Not a stop of its own when tabbing, but focus lands here when the Classify button goes. */}
       <div data-content tabIndex={-1} className="grid grid-cols-1 gap-10 rounded-lg outline-none focus-visible:ring-1 focus-visible:ring-ring">
-        {step === 'choose' && <>
-          {model.rows.length > 0 && !model.unavailable && <Ways choose={way => go(() => model.choose(way))()} last={model.last && go(model.last)} />}
+        {!set && <>
+          {model.rows.length > 0 && !model.unavailable && <Ways choose={model.choose} />}
           <Classify model={model} />
         </>}
-        {step === 'ask' && (model.way === 'prompt' ? <Prompt model={model} swap={swap} /> : <Questions model={model} swap={swap} />)}
         {set && <SuggestionSet key={set.id} set={set} more={model.more}
           because={(candidate, why) => model.because(set.id, candidate.workId, why)} undo={candidate => model.undo(set.id, candidate.workId)}
           press={(candidate, action, moved) => void runAction(model.act, set.id, candidate, action, { moved })}
           read={(index, candidate, moved) => { askedAt.current = index; setAsking({ set: set.id, index, candidate, moved }) }} />}
         {/* With nothing else to show, say why rather than leave the page blank. */}
-        {step === 'choose' && !model.classifying && !model.unclassified && (model.rows.length
+        {!set && !model.classifying && !model.unclassified && (model.rows.length
           ? model.unavailable && <p className="text-sm text-muted-foreground">No saved recommendations yet.</p>
           : <LeftOut books={model.unmatched} />)}
       </div>
     </div>
+    {step === 'ask' && (model.way === 'prompt' ? <Ask {...pane} /> : <Questions {...pane} />)}
     {asking && <ReadDialog title={asking.candidate.book.title} moved={asking.moved} close={() => setAsking(undefined)}
       save={reading => void runAction(model.act, asking.set, asking.candidate, 'read', { reading, moved: asking.moved })} />}
   </Page>
@@ -151,48 +150,59 @@ const ways: { way: Way; icon: LucideIcon; label: string }[] = [
   { way: 'prompt', icon: MessageCircle, label: 'Ask' },
 ]
 
-function Ways({ choose, last }: { choose: (way: Way) => void; last?: () => void }) {
-  return <section {...section('Ways to ask')} className={cn(sectionStyle, 'grid max-w-xl grid-cols-1 gap-6')}>
-    <div className="grid grid-cols-2 gap-2">
-      {ways.map(({ way, icon: Icon, label }) => <Button key={way} variant="outline" className={cn(tile, 'gap-2 bg-transparent dark:bg-transparent dark:hover:bg-muted')} onClick={() => choose(way)}>
-        <Icon aria-hidden="true" />{label}
-      </Button>)}
-    </div>
-    {last && <Button variant="ghost" className="-ml-2.5 justify-self-start" onClick={last}>See your last recommendations</Button>}
+function Ways({ choose }: { choose: (way: Way) => void }) {
+  return <section {...section('Ways to ask')} className={cn(sectionStyle, 'grid max-w-xl grid-cols-2 gap-2')}>
+    {ways.map(({ way, icon: Icon, label }) => <Button key={way} variant="outline" className={cn(tile, 'gap-2 bg-transparent dark:bg-transparent dark:hover:bg-muted')} onClick={() => choose(way)}>
+      <Icon aria-hidden="true" />{label}
+    </Button>)}
   </section>
 }
 
-// A way of asking: its fields, then Search for books.
-function AskForm({ label, disabled, search, children }: { label: string; disabled?: boolean; search: () => void; children: ReactNode }) {
-  return <section {...section(label)} className={cn(sectionStyle, 'grid max-w-xl grid-cols-1 gap-6')}>
-    {children}
-    {/* On phones the button stays just above the navigation bar, whose height and safe area the offset repeats. */}
-    <div className="sticky bottom-[calc(47px+.26rem+max(.26rem,env(safe-area-inset-bottom)))] border-t bg-background py-3 md:static md:border-0 md:py-0">
-      <Button className="w-full md:w-auto" disabled={disabled} onClick={search}>Search for books</Button>
+type Pane = { model: SuggestionsModel; close: () => void; search: () => void }
+
+// Like Ask on a book's page. The books take the pane's place rather than arriving in it.
+function Ask({ model, close, search }: Pane) {
+  const page = usePhonePage(close)
+  const blank = !model.prompt.trim()
+  return <AskSheet page={page} title="Ask" close={close}>
+    <BlankState className="flex-1" icon={<MessageCircle />} title="What do you want to read?" description="Say it in your own words, such as something funny about getting older." />
+    <div className={page.root ? 'px-4' : 'px-6'}>
+      <PromptInput onSubmit={() => { if (!blank) search() }}>
+        <PromptInputBody>
+          <PromptInputTextarea aria-label="What do you want to read?" placeholder="Ask for books" value={model.prompt} maxLength={promptLimit}
+            autoFocus={!page.root} className="min-h-14 px-3.5 pt-3.5 pb-2 text-sm md:text-sm" onChange={event => model.write(event.target.value)}
+            // On phones Return adds a new line, and the button searches.
+            onKeyDownCapture={event => { if (page.root && event.key === 'Enter') event.stopPropagation() }} />
+        </PromptInputBody>
+        <PromptInputFooter className="justify-end">
+          <Tooltip>
+            {/* aria-disabled rather than disabled: a disabled control would fade the whole input group. */}
+            <TooltipTrigger asChild><PromptInputSubmit aria-label="Search for books" aria-disabled={blank}
+              className="aria-disabled:pointer-events-none aria-disabled:opacity-50"><ArrowUp className="size-4" /></PromptInputSubmit></TooltipTrigger>
+            <TooltipContent>Search for books</TooltipContent>
+          </Tooltip>
+        </PromptInputFooter>
+      </PromptInput>
     </div>
-  </section>
+  </AskSheet>
 }
 
-function Prompt({ model, swap }: { model: SuggestionsModel; swap: () => void }) {
-  return <AskForm label="Your prompt" disabled={!model.prompt.trim()} search={() => { swap(); model.search() }}>
-    <FormField label="What do you want to read?">{id => <Textarea id={id} maxLength={promptLimit}
-      placeholder="Something funny about getting older" value={model.prompt} onChange={event => model.write(event.target.value)} />}</FormField>
-  </AskForm>
-}
-
-// A chosen option is filled solid, also under the pointer. Its border still changes when focused. The bottom scroll
-// margin keeps a focused option clear of the phone's Search button and navigation.
-const option = 'h-auto min-h-8 max-w-full shrink scroll-mb-32 py-1.5 whitespace-normal md:scroll-mb-0 '
+// A chosen option is filled solid, also under the pointer. Its border still changes when focused. The scroll
+// margin keeps a focused option clear of the phone's top bar.
+const option = 'h-auto min-h-8 max-w-full shrink scroll-mt-20 py-1.5 whitespace-normal '
   + 'data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground '
   + 'data-[state=on]:hover:bg-primary data-[state=on]:hover:text-primary-foreground data-[state=on]:focus-visible:border-ring'
 
-function Questions({ model, swap }: { model: SuggestionsModel; swap: () => void }) {
+// Like Add note.
+function Questions({ model, close, search }: Pane) {
+  const page = usePhonePage(close)
   const id = useId()
 
-  return <AskForm label="Questions" search={() => { swap(); model.search() }}>
-    {questions.map(question => {
+  return <FormSheet page={page} title="Guide me" description="Choose as many as you like, or none." close={close}
+    action={<Button onClick={search}>Search for books</Button>}>
+    <section aria-label="Questions" className="grid grid-cols-1 gap-6">{questions.map(question => {
       // Type is two large tiles side by side; the others are pills that wrap. A toggle rises when focused, so each
-      // group is isolated to keep it under the Search button and the navigation.
+      // group is isolated to keep it under the phone's top bar.
       const tiles = question.id === 'type'
       return <div key={question.id} className="grid gap-3">
         <h2 id={id + question.id} className="text-base leading-snug font-medium">{question.text}</h2>
@@ -203,8 +213,8 @@ function Questions({ model, swap }: { model: SuggestionsModel; swap: () => void 
             className={cn(option, tiles ? tile : 'rounded-full px-3')}>{label}</ToggleGroupItem>)}
         </ToggleGroup>
       </div>
-    })}
-  </AskForm>
+    })}</section>
+  </FormSheet>
 }
 
 function Finding({ label, className }: { label: string; className?: string }) {

@@ -20,7 +20,7 @@ Rewritten at the end of every session, so the next one starts where this one sto
   while the books are being found. Not reviewed yet.
 - Then the page became Recommendations (`/recommendations`), with Insights, Runs and Rules on
   an Admin page (`/admin`). Runs joins the old Diagnostics and Usage: each run's cost, and its output when opened. Usage and the monthly budget moved there from Settings. The code still says suggestions. Not reviewed yet.
-- Then Recommendations became a flow of three steps, one screen each, starting fresh on every visit. Not reviewed yet.
+- Then Recommendations became a flow of three steps, with Guide me and Ask in panes, starting fresh on every visit. Not reviewed yet.
 - The marketing page (`public/welcome`) is on its own branch, `marketing-page`, from `main`. Not pushed.
 - Not tried yet with the real AI: the separate summary request, and how soon it starts.
 - The MCP server has the recommendation method: `server/recommend-mcp.ts`. Deployed to the hosted

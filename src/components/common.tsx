@@ -239,6 +239,29 @@ export function FormSheet({ page, title, description, hideTitle = false, search,
   </Modal>
 }
 
+// A pane for asking, with a message box at the bottom: a book's conversation, and Ask on Recommendations. On phones it's a
+// full-screen page that stays above the keyboard; on larger screens it's a drawer from the right, filled to its edges.
+export function AskSheet({ page: { root, visible }, title, close, hidden = false, children }: {
+  page: ReturnType<typeof usePhonePage>; title: string; close: () => void
+  // On phones, while another page is on top of it.
+  hidden?: boolean
+  children: ReactNode
+}) {
+  const body = <div className={cn('flex min-h-0 flex-1 flex-col', !root && '-mx-6 -mb-6 pb-6')}
+    // On phones, clear the home indicator when Holster runs from the home screen.
+    style={root ? { paddingBottom: 'max(16px, env(safe-area-inset-bottom))' } : undefined}>{children}</div>
+  if (root) return createPortal(<section aria-label={title} className={cn('fixed inset-x-0 z-20 flex flex-col bg-background', hidden && 'invisible')}
+    style={{ top: visible?.top ?? 0, height: visible?.height ?? '100dvh' }}>
+    {/* Sticky so iOS colours the status bar from it. It ignores a full-screen layer and would keep the book page's colour. */}
+    <div className="sticky top-0 z-10 grid shrink-0 grid-cols-[3rem_minmax(0,1fr)_3rem] items-center gap-2 bg-background px-4 pt-(--bar-top) pb-2">
+      <Button variant="ghost" size="icon" className="-ml-2" aria-label="Close" onClick={close}><XIcon /></Button>
+      <h1 className="truncate text-center font-serif text-lg font-normal leading-tight">{title}</h1>
+    </div>
+    {body}
+  </section>, root)
+  return <Modal drawer="always" title={title} close={close}>{body}</Modal>
+}
+
 // A card of rows, like an iOS grouped list: phone Settings and Add book. Rows are separated by a line that starts
 // where their text does (after the icon, when the rows have icons).
 export function ListCard({ children, icons = false, className }: { children: ReactNode; icons?: boolean; className?: string }) {

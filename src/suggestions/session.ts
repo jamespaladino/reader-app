@@ -211,7 +211,7 @@ export function createSession(services: Services) {
         const pool = currentPool(state.saved, id)
         if (!pool || (kind === 'set' && !needsMore(pool))) return search()
         // Back may have been pressed since.
-        update(current => ({ ...current, showing: id }))
+        update(current => ({ ...current, way: undefined, showing: id }))
         if (needsMore(pool)) askAgain()
         else more()
       } } })
@@ -242,7 +242,8 @@ export function createSession(services: Services) {
   function show(id: SetId) {
     elsewhere.delete(id)
     set({ failure: undefined })
-    update(current => ({ ...current, way: wayOf(id), showing: id }))
+    // The way is done with, so Back, or a first request that fails, leads to the choice between them.
+    update(current => ({ ...current, way: undefined, showing: id }))
     if (currentPool(state.saved, id)) return
     if (state.finding[id]) queued.set(id, asked())
     else void find(id, 'set')
@@ -299,29 +300,9 @@ export function createSession(services: Services) {
   }
 
   // A new visit asks a new question, so nothing from the last one is filled in or reused.
-  let left: Visit | undefined
   function begin() {
-    if (state.saved.showing) left = visitOf(state.saved)
     set({ failure: undefined })
     update(current => ({ ...current, answers: {}, prompt: undefined, way: undefined, showing: undefined, began: new Date().toISOString() }))
-  }
-
-  // The visit to pick up again: one left while its books were being found, or the one that made the latest set.
-  function lastVisit(): Visit | undefined {
-    if (left?.showing && state.finding[left.showing] === 'set') return left
-    const [latest] = Object.entries(state.saved.pools).sort(([, a], [, b]) => b.id.localeCompare(a.id))
-    if (!latest) return
-    const [id, { answers = {}, prompt }] = latest as [SetId, Pool]
-    return { answers, prompt, way: wayOf(id), showing: id, began: undefined }
-  }
-  function resume() {
-    const visit = lastVisit()
-    if (visit) update(current => ({ ...current, ...visit }))
-  }
-
-  function back() {
-    // A set saved before the page was a flow may not say which way it came from.
-    update(current => ({ ...current, way: current.showing ? wayOf(current.showing) : current.way, showing: undefined }))
   }
 
   return {
@@ -337,6 +318,6 @@ export function createSession(services: Services) {
     retry() { const failure = state.failure; set({ failure: undefined }); failure?.retry?.() },
     // Another tab saved.
     changed() { elsewhere.clear(); update(current => current); set({}) },
-    update, learn, targetFor, classify, find, topUp, show, choose, search, more, back, begin, lastVisit, resume, act, because, undo,
+    update, learn, targetFor, classify, find, topUp, show, choose, search, more, begin, act, because, undo,
   }
 }

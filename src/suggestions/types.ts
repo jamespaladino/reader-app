@@ -81,7 +81,7 @@ export type Visit = {
   way?: Way
   // The set on the page. Missing on the steps before it.
   showing?: SetId
-  // When it began. Sets made before then aren't reused. Missing when an earlier visit has been picked up again.
+  // When it began. Sets made before then aren't reused. 
   began?: string
 }
 
@@ -135,7 +135,7 @@ export type SuggestionsModel = {
   unclassified: number
   unmatched: number
   classifying?: { done: number; total: number }
-  // The page is a flow: choosing a way of asking, its questions or prompt, then the set.
+  // The page is a flow: choosing a way of asking, its questions or prompt in a pane over that, then the set.
   step: 'choose' | 'ask' | 'set'
   answers: Answers
   // The options now chosen for a question, if any.
@@ -148,10 +148,8 @@ export type SuggestionsModel = {
   // nothing happens while it's blank. Asks the AI only when there's no such
   // set already.
   search(): void
-  // To the step before. A request already on its way carries on. Missing on the first step and when AI requests can't be made.
+  // To the first step, with what was asked kept. A request already on its way carries on. Missing on the first step and when AI requests can't be made.
   back?(): void
-  // To the latest books from an earlier visit. Only on the first step, when there are some.
-  last?(): void
   set?: SetView
   error?: string
   retry(): void

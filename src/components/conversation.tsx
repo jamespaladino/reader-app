@@ -2,7 +2,6 @@
 // The whole thread is saved in the Notebook; only the recent part is sent with each question.
 import { ArrowUp, Copy, KeyRound, MessageCircle, MoreHorizontal, PenLine, Plus, RotateCcw, Settings2, XIcon } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react'
-import { createPortal } from 'react-dom'
 // Streamdown's keyframes for words fading in as an answer streams.
 import 'streamdown/styles.css'
 import { toast } from 'sonner'
@@ -28,7 +27,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { BlankState, FormField, Modal, PageLoader, useHeight, usePhone, usePhonePage } from './common'
+import { AskSheet, BlankState, FormField, Modal, PageLoader, useHeight, usePhone, usePhonePage } from './common'
 import { EntryDialog, PhotoInput, type PhotoSource } from './capture'
 import { Conversation, ConversationContent, ConversationScrollButton } from './ai-elements/conversation'
 import { Message, MessageAction, MessageActions, MessageContent, MessageResponse } from './ai-elements/message'
@@ -470,9 +469,7 @@ export function ConversationView({ notebook, book, close, changed }: {
   // 16px on phones, 24px in the drawer, whose body padding the negative margins replace.
   const contextSheet = contextOpen && <ContextSheet close={() => setContextOpen(false)} apply={applyContext}
     initial={{ angleText: angle?.text ?? '', libraryOn }} />
-  const body = <div className={cn('flex min-h-0 flex-1 flex-col', !pageRoot && '-mx-6 -mb-6 pb-6')}
-    // On phones, clear the home indicator when Holster runs from the home screen.
-    style={pageRoot ? { paddingBottom: 'max(16px, env(safe-area-inset-bottom))' } : undefined}>
+  return <AskSheet page={{ root: pageRoot, visible }} title={title} close={close} hidden={noting !== undefined}>
     <div ref={area} className="relative flex min-h-0 flex-1 flex-col">
       {thread}
       <Popover open={Boolean(selected)} onOpenChange={open => { if (!open) setSelected(null) }}>
@@ -489,18 +486,7 @@ export function ConversationView({ notebook, book, close, changed }: {
     {contextSheet}
     {noting !== undefined && <EntryDialog notebook={notebook} entries={[book]} initialText={noting} close={() => setNoting(undefined)}
       saved={() => { toast.success('Note saved'); changed?.() }} />}
-  </div>
-
-  if (pageRoot) return createPortal(<section aria-label={title} className={cn('fixed inset-x-0 z-20 flex flex-col bg-background', noting !== undefined && 'invisible')}
-    style={{ top: visible?.top ?? 0, height: visible?.height ?? '100dvh' }}>
-    {/* Sticky so iOS colours the status bar from it. It ignores a full-screen layer and would keep the book page's colour. */}
-    <div className="sticky top-0 z-10 grid shrink-0 grid-cols-[3rem_minmax(0,1fr)_3rem] items-center gap-2 bg-background px-4 pt-(--bar-top) pb-2">
-      <Button variant="ghost" size="icon" className="-ml-2" aria-label="Close" onClick={close}><XIcon /></Button>
-      <h1 className="truncate text-center font-serif text-lg font-normal leading-tight">{title}</h1>
-    </div>
-    {body}
-  </section>, pageRoot)
-  return <Modal drawer="always" title={title} close={close}>{body}</Modal>
+  </AskSheet>
 }
 
 type Attachment = {

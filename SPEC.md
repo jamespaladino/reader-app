@@ -43,19 +43,20 @@ what it develops in a reader, and have no benefits.
 
 | Screen | Purpose | States |
 | --- | --- | --- |
-| Recommendations | Find what to read next | empty, unclassified, classifying, choose, returning, nutrition, suggesting, suggestions, answered, prompt, prompted, replacing, error, unavailable |
+| Recommendations | Find what to read next | empty, unclassified, classifying, choose, nutrition, suggesting, suggestions, answered, prompt, prompted, replacing, error, unavailable |
 | Admin | See what the recommendations are based on and what they cost | insights, runs, rules |
 
-**Recommendations** is a flow of three steps, one on the page at a time, with **Back** above the title of the last two:
+**Recommendations** is a flow of three steps. The second opens in a pane over the first, and the third has **Back** above its title:
 
 1. **Choose:** the title, two sentences saying that books nourish how we feel, act and think, and that you can ask or be
    guided, and two large buttons like Fiction and Nonfiction, **Guide me** and **Ask**.
-2. **Guide me** or **Ask:** the questions or the message box, with **Search for books**.
+2. **Guide me** or **Ask:** the questions, in a pane like Add note, or a message box, in a pane like Ask
+   on a book's page. Panes open from the right, or fill the screen on phones. Closing one keeps what was entered.
 3. **Recommendations:** why these books, then the list.
 
 Each visit is a new question. It starts at the first step with nothing filled in, and a search always finds new books,
 even for the same answers. Answers and the prompt aren't stored; the books found, what became of them and Not for me
-are, so later recommendations learn from them. Within a visit, **Back** keeps what was entered.
+are, so later recommendations learn from them. Within a visit, **Back** goes to the first step, and opening a pane again shows what was entered.
 The page has no tabs. Errors show at the top.
 
 **Admin** has three tabs. **Insights**, which opens first, holds **Reading nutrition**, which may move to
@@ -70,17 +71,15 @@ never in a published build.
   books are classified yet.
 - **classifying:** progress, as books done out of the total.
 - **choose:** the first step. Books are classified, and nothing is sent by choosing.
-- **returning:** the first step when an earlier visit found books. **See your last recommendations** below the two
-  buttons opens them again without a new request, or a search that was left running.
 - **nutrition:** the second step, after **Guide me**. The **Questions**, one
   above the other, all optional. Each of the four has a heading and tappable one-word options that
   wrap onto new lines. Pick any number; tapping one again clears it. Last is **Type**, with
-  Fiction and Nonfiction as two large tiles. Choosing both is the same as neither. **Search for books** is the only button and
-  always works. On a phone it stays at the bottom of the screen.
-- **prompt:** the second step, after **Ask**. A message box, up to 500 characters, with
-  **Search for books**, which works once something is typed.
-- **prompted:** five books for the prompt, in place of the message box. The same list as for the
-  questions, and **Back** returns to the prompt as typed. Each way keeps
+  Fiction and Nonfiction as two large tiles. Choosing both is the same as neither. **Search for books**
+  always works, and closes the pane. It's in the pane's footer beside Cancel, or its top bar on a phone.
+- **prompt:** the second step, after **Ask**. A message box at the bottom of the pane, up to 500 characters. Its
+  arrow is **Search for books**, which works once something is typed, as does Enter on a computer.
+- **prompted:** five books for the prompt, The same list as for the
+  questions, and **Back** then **Ask** shows the prompt as typed. Each way keeps
   its own set, so going back and searching the other way compares the two without a new request.
 - **insights:** the Insights tab. A Lifetime row, then a row per year, newest first. Each has
   its book count and three percentages. Selecting a row lists its books, and selecting a book
@@ -103,7 +102,7 @@ never in a published build.
 - **suggesting:** says it's finding books. Above that, a sentence or two on why these books
   starts almost at once and appears word by word as the AI writes it, and stays above the books when they arrive. The rest of the page stays usable.
 - **suggestions:** after searching with nothing chosen. Five books in place of the
-  questions, under the summary of why they were chosen. **Back** returns to the questions with the answers kept. The target and what the
+  first step, under the summary of why they were chosen. **Back** then **Guide me** shows the answers as they were. The target and what the
   five add up to aren't shown: they're how the suggestions work, not something to read.
 - **answered:** after searching with something chosen. The same, shaped by the answers.
   In the same visit, going back and searching the other way shows that set again without a new request, so the
@@ -311,12 +310,13 @@ Suggestions
   or Clear answers.
 - On a phone, Search for books is on screen without scrolling.
 - Fiction or Nonfiction alone is enough to search with, and is kept after going Back.
-- Back returns to the questions with the answers kept.
+- After Back, Guide me shows the answers as they were.
 - Ask shows a message box, and Search for books works once something is typed.
-- A prompt's five books take the place of the box, and Back returns to it as typed.
-- The page starts with Guide me and Ask, and shows one step at a time. Back goes back one step.
+- A prompt's five books take the place of the first step, and after Back, Ask shows it as typed.
+- The page starts with Guide me and Ask, each opening a pane that can be closed with what was entered kept. Searching
+  shows the books, and Back returns to the start.
 - Going back and searching the other way shows each one's own books again.
-- Coming back to the page starts at the first step with nothing filled in, and the last books can be opened again.
+- Coming back to the page starts at the first step with nothing filled in.
 
 Actions
 - To Read and Reading keep the book in the list and show its new status, which can be changed.

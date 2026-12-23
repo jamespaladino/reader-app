@@ -5,5 +5,6 @@ import { useSuggestions } from '@/suggestions/use-suggestions'
 
 export function RecommendationsScreen({ state }: { state: string }) {
   const { entries, services, start } = useMemo(() => sampleSetup(state), [state])
-  return <main className="main-content"><SuggestionsPage model={useSuggestions(entries, services, start)} /></main>
+  // As in the app, phones show panes as pages here.
+  return <main className="main-content"><SuggestionsPage model={useSuggestions(entries, services, start)} /><div id="entry-page-root" /></main>
 }

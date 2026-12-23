@@ -97,7 +97,7 @@ export function useSuggestions(entries: Entry[], services: Services, start?: 'vi
           canDecline: !status || (status === 'want' && !added && !saved.feedback.some(item => item.workId === candidate.workId && item.action !== 'no')) }
       }) }
   }
-  // Without a set to show, such as when the first request failed, the questions or the prompt come back.
+  // Without a set to show, such as when the first request failed, the first step comes back.
   const set = id && (starting || pool) ? view(id) : undefined
   const step = set ? 'set' : way && rows.length && !unavailable ? 'ask' : 'choose'
 
@@ -112,8 +112,7 @@ export function useSuggestions(entries: Entry[], services: Services, start?: 'vi
     write: prompt => session.update(current => ({ ...current, prompt })),
     search: session.search,
     more: unavailable ? undefined : session.more,
-    back: unavailable || step === 'choose' ? undefined : step === 'set' ? session.back : () => session.choose(),
-    last: step === 'choose' && !unavailable && session.lastVisit() ? session.resume : undefined,
+    back: unavailable || step === 'choose' ? undefined : () => session.choose(),
     error: failure?.message,
     retry: session.retry,
     classify: () => void session.classify(),

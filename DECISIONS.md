@@ -82,8 +82,10 @@ reverts and anything that was rejected, since git records what changed but not w
   summary and books. Create your own prompt became Ask. The switch above the books went, so comparing the two ways
   means going back, which still doesn't send a new request.
 - 2026-12-23: Each visit to Recommendations starts fresh, at James's request: readers come back after finishing a book, with
-  a new question. What was asked isn't stored, and earlier sets aren't reused, only reachable from See your last
-  recommendations. The library, feedback and ratings are what carries over.
+  a new question. What was asked isn't stored, and earlier sets aren't reused. The library, feedback and ratings are what carries over.
+- 2026-12-23: Guide me and Ask open in panes like a book page's Note and Ask, at James's request, sharing FormSheet and
+  AskSheet. Back from the books goes to the first step rather than reopening the pane. A first search that fails says so
+  there too, not behind a pane. James removed See your last recommendations, so earlier books can't be reopened.
 - 2026-12-23: The top of Recommendations now draws on James's three-part philosophy (you are what you read, discover what's
   missing, your next book has a purpose), cut to two sentences. It no longer names the Artist, Warrior and Philosopher,
   which the reader doesn't need in order to choose. The two ways look like Fiction and Nonfiction, with an
