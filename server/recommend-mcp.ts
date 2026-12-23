@@ -79,11 +79,13 @@ function basis({ entries, share, lifetime, target, classified, summary, answers 
   ].filter(Boolean).map(fact => '- ' + fact).join('\n')
 }
 
-const presentation = `Answer in four parts, whatever else you know about the user:
+const presentation = `Now write your reply to the user. They can't see this result, so all four parts, the books included, must be in the text of that one message. Don't call another tool first, unless it says below that there are too few books, and don't ask anything through a question or options tool: it would show in place of the books. Every new list needs the same full reply, also after they pick a direction.
+
+Answer in four parts, whatever else you know about the user:
 - Why this list: two or three sentences on what led to it and what it leans towards. If they asked for something, open with the need you heard in it. If not, open with what their reading has been light on, or how it has shifted. Use the facts under "What led to it", and what you know of them if it's relevant.
 - The books, in this order, with the first marked as your first pick. For each, its cover if you can show images, its title, author and genre, and one or two sentences on why it suits them and what it develops.
 - Why the first one: a short case for starting there, and which other book on the list to choose instead if they'd like a different kind of read. If they're partway through something similar, say so.
-- Which direction appeals to you? End with three or four options they can reply with, each a feeling and what it would bring, such as "I want to feel something: fiction, humanity, emotional depth", "I want to be challenged: ideas that make me question myself", "I want to be emboldened: courage, confidence, decisive action" or "Surprise me: something outside my usual reading". Choose ones that would change this list. If you can show options to select, use them.
+- Which direction appeals to you? End the message with three or four options, written as a list they can reply to, each a feeling and what it would bring, such as "I want to feel something: fiction, humanity, emotional depth", "I want to be challenged: ideas that make me question myself", "I want to be emboldened: courage, confidence, decisive action" or "Surprise me: something outside my usual reading". Choose ones that would change this list.
 Say what their reading has been light on, never that they lack something: reading can't show that. Don't mention the ranking, weights or target, and only say what the facts here or the user support. When they pick a direction, call get_recommendation_brief again with it, and with these titles in already_suggested.`
 
 export async function rankRecommendations(source: LibrarySource, { candidates: proposed, need: given, ...args }: z.infer<typeof rankInput>) {
@@ -129,7 +131,7 @@ export async function rankRecommendations(source: LibrarySource, { candidates: p
       ...genres.length ? [`   Genre: ${genres.slice(0, 2).join(', ')}`] : [], `   Why: ${reason}`, `   Develops: ${developsOf(candidate, asked).join(', ')}`,
       ...book.cover_url ? [`   Cover: ${book.cover_url}`] : []].join('\n')
   }
-  const short = ranked.length < setSize && `Only ${ranked.length} of the ${setSize} needed. For more, call get_recommendation_brief again with every title so far in already_suggested.`
+  const short = ranked.length < setSize && `Too few books: only ${ranked.length} of the ${setSize} needed. For more, call get_recommendation_brief again with every title so far in already_suggested.`
   const unheard = !!given && !need && given.benefits.length > 0
   return [
     ...ranked.length ? [presentation, '# What led to it', basis(reader), '# The books', ranked.slice(0, setSize).map(line).join('\n')] : ['None of the candidates can be recommended.'],

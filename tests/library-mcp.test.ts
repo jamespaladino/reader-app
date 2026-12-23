@@ -96,8 +96,11 @@ describe('recommendations', () => {
     expect(answer).toMatch(/1\. Brave[\s\S]*2\. Calm/)
     expect(answer).toContain('1. Brave — Ann Writer\n')
     expect(answer).not.toContain('3. ')
-    expect(answer).toContain('Only 2 of the 5 needed')
+    expect(answer).toContain('only 2 of the 5 needed')
     // Enough for an AI that knows nothing about the reader to say why, and to offer what's next.
+    // Claude once asked its follow-up question in a box of its own, and never wrote the books in a message.
+    expect(answer.startsWith('Now write your reply to the user. They can\'t see this result')).toBe(true)
+    expect(answer).toContain('don\'t ask anything through a question or options tool')
     for (const part of ['Why this list', 'your first pick', 'Which direction appeals to you?', 'Reading now: The Creative Act', 'Genre: Essays', 'Cover: https://covers.openlibrary.org/b/id/7-L.jpg'])
       expect(answer).toContain(part)
     expect(answer).toContain('They want: courage, confidence, assertiveness')

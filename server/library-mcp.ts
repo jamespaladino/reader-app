@@ -264,7 +264,7 @@ export function createLibraryServer(source: LibrarySource) {
 
   server.registerTool('rank_recommendations', {
     title: 'Finish recommendations',
-    description: 'The second step, after get_recommendation_brief. Give it the need behind what the user asked for, along with your candidates. Checks your candidates on Open Library, leaves out books the user has read, and returns the ones to recommend, in order. Can take up to a minute.',
+    description: 'The second step, after get_recommendation_brief. Give it the need behind what the user asked for, along with your candidates. Checks your candidates on Open Library, leaves out books the user has read, and returns the ones to recommend, in order. The user doesn\'t see the result: write the books out in your reply, before asking them anything. Can take up to a minute.',
     inputSchema: rankInput,
     annotations: { readOnlyHint: true, openWorldHint: true },
   }, tool((_, args: Parameters<typeof rankRecommendations>[1]) => rankRecommendations(source, args)))

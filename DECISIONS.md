@@ -71,6 +71,8 @@ reverts and anything that was rejected, since git records what changed but not w
 - 2026-12-23: Recent years count 3, 2 and 1. Left out 30- and 90-day trends (too few books, and some have only a
   year), percentages in answers, and gaps in specific benefits over time (saved ones have no shared vocabulary).
 - 2026-12-23: Explanations say what reading has been light on, never that the reader lacks something.
+- 2026-12-23: Over MCP, directions to refine are written in the message, not offered through a tool for questions.
+  In James's test Claude showed only the question box, and the books stayed in the tool call.
 - 2026-12-23: The two ways are Guide me and Create your own prompt, both chosen by James.
 - 2026-12-23: James's structure review. Questions come first, with Submit or Skip, then one
   set of five in their place. This drops the side-by-side comparison and phone tabs; Change
