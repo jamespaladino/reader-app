@@ -83,6 +83,8 @@ reverts and anything that was rejected, since git records what changed but not w
   means going back, which still doesn't send a new request.
 - 2026-12-23: Each visit to Recommendations starts fresh, at James's request: readers come back after finishing a book, with
   a new question. What was asked isn't stored, and earlier sets aren't reused. The library, feedback and ratings are what carries over.
+- 2026-12-23: The first question has fifteen options, chosen by James: five that lean to each archetype, without saying
+  so. The five there before keep their weights. Emotional openness is the one option of two words.
 - 2026-12-23: Guide me and Ask open in panes like a book page's Note and Ask, at James's request, sharing FormSheet and
   AskSheet. Back from the books goes to the first step rather than reopening the pane. A first search that fails says so
   there too, not behind a pane. James removed See your last recommendations, so earlier books can't be reopened.

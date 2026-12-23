@@ -72,7 +72,7 @@ never in a published build.
 - **classifying:** progress, as books done out of the total.
 - **choose:** the first step. Books are classified, and nothing is sent by choosing.
 - **nutrition:** the second step, after **Guide me**. The **Questions**, one
-  above the other, all optional. Each of the four has a heading and tappable one-word options that
+  above the other, all optional. Each of the four has a heading and tappable short options that
   wrap onto new lines. Pick any number; tapping one again clears it. Last is **Type**, with
   Fiction and Nonfiction as two large tiles. Choosing both is the same as neither. **Search for books**
   always works, and closes the pane. It's in the pane's footer beside Cancel, or its top bar on a phone.
@@ -194,10 +194,20 @@ Everything here is plain code, with no AI.
 | Question | Answer | Artist / Warrior / Philosopher | Benefits |
 | --- | --- | --- | --- |
 | 1. What would you most like to develop right now? | Creativity | 80 / 5 / 15 | creativity, self-expression, imagination |
-| | Courage | 10 / 80 / 10 | courage, confidence, assertiveness |
-| | Clarity | 5 / 10 / 85 | clarity, judgment, perspective |
 | | Connection | 70 / 10 / 20 | empathy, intimacy, connection |
+| | Emotional openness | 80 / 5 / 15 | emotional openness, emotional depth, vulnerability |
+| | Empathy | 75 / 5 / 20 | empathy, compassion, sensitivity |
+| | Playfulness | 80 / 10 / 10 | playfulness, play, humor |
+| | Courage | 10 / 80 / 10 | courage, confidence, assertiveness |
+| | Confidence | 10 / 80 / 10 | confidence, self-belief, agency |
 | | Discipline | 5 / 85 / 10 | discipline, execution, resilience |
+| | Resilience | 10 / 75 / 15 | resilience, endurance, perseverance |
+| | Assertiveness | 5 / 85 / 10 | assertiveness, agency, leadership |
+| | Clarity | 5 / 10 / 85 | clarity, judgment, perspective |
+| | Wisdom | 10 / 10 / 80 | wisdom, judgment, ethics |
+| | Self-awareness | 25 / 5 / 70 | self-awareness, self-knowledge, reflection |
+| | Perspective | 10 / 10 / 80 | perspective, reasoning, open-mindedness |
+| | Purpose | 10 / 20 / 70 | purpose, meaning, values |
 | 2. What feels most lacking in your everyday life? | Beauty | 80 / 10 / 10 | beauty, play, inspiration |
 | | Adventure | 10 / 80 / 10 | agency, courage, adventure |
 | | Meaning | 10 / 15 / 75 | meaning, perspective, wisdom |
@@ -306,7 +316,7 @@ Suggestions
 - No suggestions show until you search. With nothing chosen, Search for books shows five from
   your reading in place of the questions.
 - One answer is enough to get a set with your answers.
-- Every question is optional, takes any number of one-word answers, and each clears when tapped again. There's no Skip
+- Every question is optional, takes any number of short answers, one or two words each, and each clears when tapped again. There's no Skip
   or Clear answers.
 - On a phone, Search for books is on screen without scrolling.
 - Fiction or Nonfiction alone is enough to search with, and is kept after going Back.

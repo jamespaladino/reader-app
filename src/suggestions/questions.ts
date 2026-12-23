@@ -8,11 +8,22 @@ export const surprise = 'Surprise'
 
 export const questions: { id: QuestionId; text: string; options: Option[] }[] = [
   { id: 'develop', text: 'What would you most like to develop right now?', options: [
+    // Five that lean to each archetype: Artist, Warrior, then Philosopher. The page doesn't say so.
     { label: 'Creativity', weights: mix(80, 5, 15), benefits: ['creativity', 'self-expression', 'imagination'] },
-    { label: 'Courage', weights: mix(10, 80, 10), benefits: ['courage', 'confidence', 'assertiveness'] },
-    { label: 'Clarity', weights: mix(5, 10, 85), benefits: ['clarity', 'judgment', 'perspective'] },
     { label: 'Connection', weights: mix(70, 10, 20), benefits: ['empathy', 'intimacy', 'connection'] },
+    { label: 'Emotional openness', weights: mix(80, 5, 15), benefits: ['emotional openness', 'emotional depth', 'vulnerability'] },
+    { label: 'Empathy', weights: mix(75, 5, 20), benefits: ['empathy', 'compassion', 'sensitivity'] },
+    { label: 'Playfulness', weights: mix(80, 10, 10), benefits: ['playfulness', 'play', 'humor'] },
+    { label: 'Courage', weights: mix(10, 80, 10), benefits: ['courage', 'confidence', 'assertiveness'] },
+    { label: 'Confidence', weights: mix(10, 80, 10), benefits: ['confidence', 'self-belief', 'agency'] },
     { label: 'Discipline', weights: mix(5, 85, 10), benefits: ['discipline', 'execution', 'resilience'] },
+    { label: 'Resilience', weights: mix(10, 75, 15), benefits: ['resilience', 'endurance', 'perseverance'] },
+    { label: 'Assertiveness', weights: mix(5, 85, 10), benefits: ['assertiveness', 'agency', 'leadership'] },
+    { label: 'Clarity', weights: mix(5, 10, 85), benefits: ['clarity', 'judgment', 'perspective'] },
+    { label: 'Wisdom', weights: mix(10, 10, 80), benefits: ['wisdom', 'judgment', 'ethics'] },
+    { label: 'Self-awareness', weights: mix(25, 5, 70), benefits: ['self-awareness', 'self-knowledge', 'reflection'] },
+    { label: 'Perspective', weights: mix(10, 10, 80), benefits: ['perspective', 'reasoning', 'open-mindedness'] },
+    { label: 'Purpose', weights: mix(10, 20, 70), benefits: ['purpose', 'meaning', 'values'] },
   ] },
   { id: 'lacking', text: 'What feels most lacking in your everyday life?', options: [
     { label: 'Beauty', weights: mix(80, 10, 10), benefits: ['beauty', 'play', 'inspiration'] },
