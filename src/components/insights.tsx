@@ -1,4 +1,4 @@
-import { useMemo, type ComponentProps } from 'react'
+import { useMemo, type ComponentProps, type CSSProperties } from 'react'
 import { cn } from '@/lib/utils'
 import { localToday, type Entry } from '../library'
 import type { ProfileData } from '../insights/classification'
@@ -62,7 +62,7 @@ function Donut({ rows, noun, drill, drillOther, empty }: {
     </ChartContainer>
     <ItemGroup className="gap-1 has-data-[size=xs]:gap-1">{slices.map(slice => <div role="listitem" key={slice.key}>
       <Item asChild size="xs"><button type="button" className="w-full text-left hover:bg-muted" onClick={() => open(slice)}>
-        <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: slice.fill }} />
+        <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full bg-(--slice)" style={{ '--slice': slice.fill } as CSSProperties} />
         <ItemContent><ItemTitle className="font-normal wrap-anywhere">{slice.other ? 'Other (' + rest.length + ')' : slice.label}</ItemTitle></ItemContent>
         <ItemActions className="font-medium tabular-nums">{slice.count}</ItemActions>
       </button></Item>

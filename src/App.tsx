@@ -103,7 +103,8 @@ function Theme({ value, remember = false }: { value: Preferences['theme']; remem
     const apply = () => {
       const dark = value === 'dark' || (value === 'system' && scheme.matches)
       document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#1a1817' : '#f6f5f4')
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content',
+        getComputedStyle(document.documentElement).getPropertyValue('--background').trim())
     }
     apply()
     scheme.addEventListener('change', apply)
