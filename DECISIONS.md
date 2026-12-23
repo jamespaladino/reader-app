@@ -3,6 +3,8 @@
 One line per decision, newest first: the date, what was decided and why. Include
 reverts and anything that was rejected, since git records what changed but not why.
 
+- 2026-12-22: A Diagnostics tab shows why each book was suggested, so James can tune the archetypes
+  and decide what readers see. It and Usage only appear on the dev server.
 - 2026-12-23: A Usage tab shows what each run cost, while James tests the real API. Settings keeps
   the totals. It reads the server's existing cost log.
 - 2026-12-23: The "So far" line counting results is gone from the page, at James's request. The

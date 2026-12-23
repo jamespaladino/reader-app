@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { archetypes } from '../src/insights/classification.ts'
 import { blankBook, blankReading, type Entry, type Status } from '../src/library.ts'
 import { answersTarget, averageWeights, nutritionRows, readingTarget, toHundred } from '../src/suggestions/nutrition.ts'
-import { clearPlace, needsMore, newPool, rank, recordFeedback, refill, settle, undoDecline } from '../src/suggestions/pool.ts'
+import { clearPlace, diagnose, explainRank, needsMore, newPool, rank, recordFeedback, refill, settle, undoDecline } from '../src/suggestions/pool.ts'
 import { questions } from '../src/suggestions/questions.ts'
 import { readerSummary } from '../src/suggestions/reader.ts'
 import { tidyNames } from '../src/suggestions/services.ts'
@@ -30,6 +30,29 @@ const start = (candidates: Candidate[], entries: Entry[] = []): Saved =>
 const applyAction = (saved: Saved, set: 'reading', workId: string, action: Action, rating?: number) =>
   recordFeedback(clearPlace(saved, set, workId, action === 'no'), set, saved.pools[set]!.candidates.find(item => item.workId === workId)!, action, rating)
 const shown = (saved: Saved) => saved.pools.reading!.shown
+
+describe('diagnostics', () => {
+  it('says what earned each candidate its score', () => {
+    const loved = entry(1, { rating: 5 }, { authors: ['Ann'], genres: ['History'] })
+    const near = candidate(1, mix(10, 80, 10), { genres: ['history'], book: { ...blankBook, title: 'One', authors: ['Ann'] } })
+    const [ranked] = explainRank([near], mix(20, 65, 15), [], taste([loved]))
+    expect(ranked).toMatchObject({ gap: 15, score: 3, reasons: [{ label: 'Liked author: Ann', points: 2 }, { label: 'Liked genre: history', points: 1 }] })
+    const turnedDown = recordFeedback(blankSaved, 'reading', candidate(2), 'no').feedback
+    expect(explainRank([candidate(3)], mix(30, 40, 30), turnedDown, taste())[0]).toMatchObject({ gap: 0, score: -1.5 })
+  })
+
+  it('covers the latest set, or the one on the page, and marks what shows', () => {
+    expect(diagnose(blankSaved, taste())).toBeUndefined()
+    const pool = (at: string, from: number) => ({ ...newPool(mix(30, 40, 30), range(from, 15)), id: at })
+    const saved = settle({ ...blankSaved, pools: { reading: pool('2026-01-01', 1), answers: { ...pool('2026-01-02', 11), answers: {} } } }, taste())
+    expect(diagnose(saved, taste())!.set).toBe('answers')
+    const reading = diagnose({ ...saved, showing: 'reading' }, taste())!
+    expect(reading.set).toBe('reading')
+    expect(reading.candidates.filter(item => item.place === 'here').map(item => item.candidate.workId)).toEqual(saved.pools.reading!.shown)
+    expect(reading.candidates.filter(item => item.place === 'other').map(item => item.candidate.workId)).toEqual(
+      saved.pools.answers!.shown.filter(id => saved.pools.reading!.candidates.some(item => item.workId === id)))
+  })
+})
 
 describe('nutrition', () => {
   it('always totals 100, in whole steps', () => {

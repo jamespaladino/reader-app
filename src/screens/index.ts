@@ -17,7 +17,7 @@ export const screens: Screen[] = [
     id: "suggestions",
     name: "Suggestions",
     purpose: "See what your reading nourishes and find what to read next",
-    states: ["empty","unclassified","classifying","nutrition","insights","usage","suggesting","suggestions","answered","replacing","error","unavailable"],
+    states: ["empty","unclassified","classifying","nutrition","insights","diagnostics","usage","suggesting","suggestions","answered","replacing","error","unavailable"],
     Component: SuggestionsScreen,
   },
 ]

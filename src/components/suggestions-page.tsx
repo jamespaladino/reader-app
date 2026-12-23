@@ -8,16 +8,19 @@ import { Progress } from '@/components/ui/progress'
 import { Spinner } from '@/components/ui/spinner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { archetypes } from '@/insights/classification'
 import { cn } from '@/lib/utils'
 import { questions } from '@/suggestions/questions'
-import { setNames, type NutritionRow, type Candidate, type SetId, type SetView, type SuggestionsModel, type Weights } from '@/suggestions/types'
+import { setNames, type NutritionRow, type Candidate, type SetId, type SetView, type SuggestionsModel } from '@/suggestions/types'
 import { ArchetypeWeightRows } from './archetype-weights'
 import { BlankState, Cover, ListCard, Modal, Page, PageLoader } from './common'
+import { SuggestionsDiagnostics } from './suggestions-diagnostics'
 import { SuggestionsUsage } from './suggestions-usage'
-import { Benefits, greyscale, ReadDialog, runAction, SuggestedBook, type ButtonAction } from './suggested-book'
+import { Benefits, greyscale, Mix, ReadDialog, runAction, SuggestedBook, type ButtonAction } from './suggested-book'
 
 const about = 'Books feed three capacities: the Artist feels and expresses, the Warrior acts, and the Philosopher understands.'
+
+// Diagnostics and Usage are for whoever runs the experiment, so a published build leaves them out.
+const testing = import.meta.env.DEV
 
 // The questions and the suggestions take each other's place, and focus moves to whichever arrives. Neither has a heading
 // on screen, so each is named for screen readers.
@@ -29,16 +32,7 @@ const panel = { tabIndex: -1, className: 'rounded-lg text-base focus-visible:rin
 
 const count = (n: number) => n + (n === 1 ? ' book' : ' books')
 
-// The three named percentages in equal columns, so they can be compared down the page.
-function Mix({ weights, className }: { weights: Weights; className?: string }) {
-  return <span className={cn('flex flex-wrap justify-between gap-x-3 text-xs tabular-nums @lg:grid @lg:grid-cols-3 @lg:text-sm', className)}>
-    {archetypes.map(name => <span key={name} className="whitespace-nowrap">
-      <span className="text-muted-foreground">{name}</span> <span className="font-medium">{weights[name]}%</span>
-    </span>)}
-  </span>
-}
-
-export function SuggestionsPage({ model, tab = 'suggestions' }: { model: SuggestionsModel; tab?: 'suggestions' | 'insights' | 'usage' }) {
+export function SuggestionsPage({ model, tab = 'suggestions' }: { model: SuggestionsModel; tab?: 'suggestions' | 'insights' | 'diagnostics' | 'usage' }) {
   // The book whose Read dialog is open, and the place it was opened from.
   const [asking, setAsking] = useState<{ set: SetId; index: number; candidate: Candidate }>()
   const askedAt = useRef<number>(undefined)
@@ -91,7 +85,8 @@ export function SuggestionsPage({ model, tab = 'suggestions' }: { model: Suggest
         <TabsList>
           <TabsTrigger value="suggestions">Suggestions</TabsTrigger>
           <TabsTrigger value="insights">Insights</TabsTrigger>
-          <TabsTrigger value="usage">Usage</TabsTrigger>
+          {testing && <><TabsTrigger value="diagnostics">Diagnostics</TabsTrigger>
+            <TabsTrigger value="usage">Usage</TabsTrigger></>}
         </TabsList>
         <TabsContent value="suggestions" {...panel} className={cn(panel.className, 'grid grid-cols-1 gap-10')}>
           <Classify model={model} />
@@ -109,9 +104,12 @@ export function SuggestionsPage({ model, tab = 'suggestions' }: { model: Suggest
         <TabsContent value="insights" {...panel}>
           <Nutrition model={model} />
         </TabsContent>
+        {testing && <><TabsContent value="diagnostics" {...panel}>
+          <SuggestionsDiagnostics diagnosis={model.diagnose()} />
+        </TabsContent>
         <TabsContent value="usage" {...panel}>
           <SuggestionsUsage load={model.usage} requests={model.requests} />
-        </TabsContent>
+        </TabsContent></>}
       </Tabs>
     </div>
     {asking && <ReadDialog title={asking.candidate.book.title} close={() => setAsking(undefined)}

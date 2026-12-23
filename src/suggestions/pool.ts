@@ -2,7 +2,7 @@
 import { archetypes } from '../insights/classification.ts'
 import { blankBook, duplicate, normalize, type Entry } from '../library.ts'
 import { sameAnswers, wantsNovelty } from './questions.ts'
-import type { Action, Candidate, Classification, Feedback, Pool, Saved, SetId, Weights } from './types.ts'
+import type { Action, Candidate, Classification, Diagnosis, Feedback, Pool, Ranked, Saved, SetId, Weights } from './types.ts'
 
 export const setSize = 5
 export const declineLimit = 3
@@ -27,7 +27,7 @@ function traits(items: { authors: string[]; genres: string[]; benefits: string[]
 
 // Closest to the target first, in steps of 10 points. Within a step, books that share more with what the reader liked
 // and less with what they turned down. With "Surprise me", new authors and genres count in place of familiar ones.
-export function rank(candidates: Candidate[], target: Weights, feedback: Feedback[], taste: Taste, novelty = false) {
+export function explainRank(candidates: Candidate[], target: Weights, feedback: Feedback[], taste: Taste, novelty = false): Ranked[] {
   const described = (entry: Entry) => ({ authors: entry.book.authors, genres: entry.book.genres, benefits: taste.classify(entry)?.benefits ?? [] })
   const liked = traits([
     ...taste.entries.filter(entry => (entry.rating ?? 0) >= 4).map(described),
@@ -35,16 +35,44 @@ export function rank(candidates: Candidate[], target: Weights, feedback: Feedbac
   ])
   const disliked = traits(feedback.filter(item => item.action === 'no'))
   const known = traits(taste.entries.map(described))
-  const shared = (values: string[], set: Set<string>) => keys(values).filter(value => set.has(value)).length
-  const overlap = ({ book, genres, classification }: Candidate, with_: typeof liked) =>
-    2 * shared(book.authors, with_.authors) + Math.min(2, shared(genres, with_.genres)) + 0.5 * shared(classification.benefits, with_.benefits)
-  const score = (candidate: Candidate) => (novelty
-    ? (shared(candidate.book.authors, known.authors) ? 0 : 2) + (shared(candidate.genres, known.genres) ? 0 : 1)
-    : overlap(candidate, liked)) - overlap(candidate, disliked)
+  const shared = (values: string[], set: Set<string>) => values.filter(value => set.has(normalize(value)))
+  const overlap = ({ book, genres, classification }: Candidate, with_: typeof liked, whose: string, sign: 1 | -1) => [
+    { kind: 'author', values: shared(book.authors, with_.authors), worth: (count: number) => 2 * count },
+    { kind: 'genre', values: shared(genres, with_.genres), worth: (count: number) => Math.min(2, count) },
+    { kind: 'benefit', values: shared(classification.benefits, with_.benefits), worth: (count: number) => 0.5 * count },
+  ].flatMap(({ kind, values, worth }) => values.length ? [{ label: `${whose} ${kind}: ${values.join(', ')}`, points: sign * worth(values.length) }] : [])
+  const reasons = (candidate: Candidate) => [
+    ...novelty ? [
+      ...shared(candidate.book.authors, known.authors).length ? [] : [{ label: 'New author', points: 2 }],
+      ...shared(candidate.genres, known.genres).length ? [] : [{ label: 'New genre', points: 1 }],
+    ] : overlap(candidate, liked, 'Liked', 1),
+    ...overlap(candidate, disliked, 'Turned down', -1),
+  ]
   return candidates
-    .map((candidate, index) => ({ candidate, index, step: Math.round(distance(candidate.classification.weights, target) / 20), score: score(candidate) }))
-    .sort((a, b) => a.step - b.step || b.score - a.score || a.index - b.index)
-    .map(item => item.candidate)
+    .map((candidate, index) => {
+      const why = reasons(candidate)
+      const apart = distance(candidate.classification.weights, target)
+      return { index, step: Math.round(apart / 20),
+        ranked: { candidate, gap: apart / 2, reasons: why, score: why.reduce((sum, reason) => sum + reason.points, 0) } }
+    })
+    .sort((a, b) => a.step - b.step || b.ranked.score - a.ranked.score || a.index - b.index)
+    .map(item => item.ranked)
+}
+export const rank = (...of: Parameters<typeof explainRank>) => explainRank(...of).map(item => item.candidate)
+
+// The latest set, or the one on the page, with every candidate that could still be suggested in the order they rank now.
+export function diagnose(saved: Saved, taste: Taste): Diagnosis | undefined {
+  const made = (['answers', 'reading'] as const).filter(id => saved.pools[id])
+  const set = made.find(id => id === saved.showing) ?? made.sort((a, b) => saved.pools[b]!.id.localeCompare(saved.pools[a]!.id))[0]
+  const pool = set && saved.pools[set]
+  if (!pool) return
+  const other = saved.pools[set === 'reading' ? 'answers' : 'reading']?.shown ?? []
+  const usable = pool.candidates.filter(candidate => !isAdding(taste.adding, candidate) && !excluded(candidate, saved, taste.entries))
+  return { set, at: pool.id, target: pool.target, answers: pool.answers, made: pool.made,
+    candidates: explainRank(usable, pool.target, saved.feedback, taste, wantsNovelty(pool.answers ?? {})).map(item => {
+      const { workId } = item.candidate
+      return { ...item, place: pool.shown.includes(workId) ? 'here' : other.includes(workId) ? 'other' : undefined }
+    }) }
 }
 
 // Read, reading, turned down, or added to To Read from here.

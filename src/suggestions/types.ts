@@ -2,6 +2,7 @@
 import type { Entry, Metadata, Reading } from '../library.ts'
 import type { UsageSummary } from '../ai/types.ts'
 import type { Weights } from '../insights/classification.ts'
+import type { SuggestRequest } from './requests.ts'
 
 export type { Weights }
 export type Classification = { weights: Weights; benefits: string[]; rationale: string; model: string }
@@ -24,6 +25,16 @@ export type Feedback = {
 export type Answers = Partial<Record<QuestionId, string>>
 export type QuestionId = 'develop' | 'lacking' | 'energy' | 'experience' | 'type'
 
+// How the latest request for a set was made, for the Diagnostics tab.
+export type Made = {
+  // Undefined when there was nothing to go on.
+  recent?: Weights
+  reading: Weights
+  wanted?: Weights
+  // What the AI was sent, with the final target.
+  sent: SuggestRequest
+}
+
 export type Pool = {
   id: string
   target: Weights
@@ -34,6 +45,8 @@ export type Pool = {
   declines: number
   // The answers this set was made from.
   answers?: Answers
+  // Missing on sets saved before Diagnostics.
+  made?: Made
 }
 
 export type Saved = {
@@ -55,6 +68,13 @@ export type SetView = {
   id: SetId
   books: ({ candidate: Candidate; onToRead: boolean } | null)[]
   finding: boolean
+}
+
+// One candidate as the ranking sees it. `gap` is how many points would have to move to match the target.
+export type Ranked = { candidate: Candidate; gap: number; score: number; reasons: { label: string; points: number }[] }
+export type Diagnosis = {
+  set: SetId; at: string; target: Weights; answers?: Answers; made?: Made
+  candidates: (Ranked & { place: 'here' | 'other' | undefined })[]
 }
 
 // Everything the page shows and does. The component holds no logic of its own.
@@ -86,6 +106,8 @@ export type SuggestionsModel = {
   classify(): void
   // AI requests finished since the app opened.
   requests: number
+  // Why the latest set holds the books it does.
+  diagnose(): Diagnosis | undefined
   // What requests have cost so far.
   usage(): Promise<UsageSummary>
   // Replaces the book at once. Resolves when it's in the library, or with a way to take back a Not interested. Rejects

@@ -39,18 +39,28 @@ export function nutritionRows(books: NutritionRow['books']): NutritionRow[] {
   return [row('Lifetime', books), ...years.map(year => row(String(year), books.filter(book => completionYear(book.entry) === year)))]
 }
 
-// Leans away from what was read most lately: twice an equal third minus the recent share.
-export function readingTarget(books: { entry: Entry; classification: Classification }[], thisYear: number): Weights {
+// The average of the last few years' books, or of all of them when those are too few. Not rounded.
+export function recentShare(books: { entry: Entry; classification: Classification }[], thisYear: number): Weights | undefined {
   const recent = books.filter(({ entry }) => (completionYear(entry) ?? 0) > thisYear - recentYears)
   const basis = recent.length >= recentMinimum ? recent : books
-  if (!basis.length) return toHundred(combine(() => 1), 5)
-  const share = mean(basis.map(book => book.classification.weights))
+  return basis.length ? mean(basis.map(book => book.classification.weights)) : undefined
+}
+
+// Leans away from what was read most lately: twice an equal third minus the recent share.
+export function readingTarget(books: { entry: Entry; classification: Classification }[], thisYear: number): Weights {
+  const share = recentShare(books, thisYear)
+  if (!share) return toHundred(combine(() => 1), 5)
   return toHundred(combine(name => Math.max(10, 200 / 3 - share[name])), 5)
 }
 
-export function answersTarget(reading: Weights, answers: Answers): Weights {
+// What the answers ask for by themselves. Undefined when none of them says anything about the mix.
+export function answersMix(answers: Answers): Weights | undefined {
   const weighted = chosenOptions(answers).flatMap(option => option.weights ?? [])
-  if (!weighted.length) return reading
-  const wanted = mean(weighted)
+  return weighted.length ? mean(weighted) : undefined
+}
+
+export function answersTarget(reading: Weights, answers: Answers): Weights {
+  const wanted = answersMix(answers)
+  if (!wanted) return reading
   return toHundred(combine(name => 0.4 * reading[name] + 0.6 * wanted[name]), 5)
 }

@@ -6,9 +6,9 @@ Rewritten at the end of every session, so the next one starts where this one sto
 
 - Branch: `suggestions`. James rejected the structure pass three times, each for a change he
   wanted: an Insights tab, tappable questions, then a Usage tab showing what each run costs.
-  All are built, and a reviewer has checked them.
-- The Usage tab is there while James tests the real API. Remove it, or keep it, once he's done.
-- One new acceptance test, for the Usage tab, waits for James to install and approve it.
+  A Diagnostics tab was added at his request, to tune the archetypes and decide what readers see.
+- Usage and Diagnostics only appear on the dev server. Remove them, or keep them, once he's done.
+- New acceptance tests, for those two tabs, wait for James to install and approve it.
 
 ## Next, once the structure pass is approved
 
@@ -18,8 +18,8 @@ Rewritten at the end of every session, so the next one starts where this one sto
 
 ## Real use
 
-- James has added the API key and run migration 008. His first paid run hadn't happened as of
-  2026-12-22, so real answers are untested. Never send requests to his server on port 5173.
+- James has added the API key and run migration 008. His first paid runs worked on 2026-12-22:
+  classifying cost about $0.011 and a search $0.003. Never send requests to his server on port 5173.
 
 ## Left as it is
 

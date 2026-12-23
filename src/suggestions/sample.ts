@@ -2,7 +2,9 @@
 // as in the app; only what it's connected to is made up, and nothing is saved.
 import { blankBook, blankReading, type Entry } from '../library'
 import type { UsageSummary } from '../ai/types'
+import { answersMix, answersTarget, readingTarget, recentShare } from './nutrition'
 import { newPool } from './pool'
+import { readerSummary } from './reader'
 import { matchKey, type Services } from './services'
 import { blankSaved, type Candidate, type Classification, type Saved } from './types'
 
@@ -81,10 +83,12 @@ const [readingIdeas, answersIdeas, moreIdeas] = [candidates(forReading, 101), ca
 
 const matches = Object.fromEntries(entries.filter(entry => entry.id === 'sample-8').map(entry => [matchKey(entry.book), null]))
 const base: Saved = { ...blankSaved, matches }
-const target = { Artist: 10, Warrior: 55, Philosopher: 35 }
+const read = entries.flatMap(entry => { const found = classified[entry.book.external_id ?? '']; return found ? [{ entry, classification: found }] : [] })
+const target = readingTarget(read, 2026)
 const one: Saved = { ...base, showing: 'reading', pools: { reading: newPool(target, readingIdeas) } }
 const answers = { develop: 'Courage and confidence', experience: 'To be challenged into action' }
-const answered: Saved = { ...base, showing: 'answers', answers, pools: { ...one.pools, answers: newPool({ Artist: 10, Warrior: 70, Philosopher: 20 }, answersIdeas, answers) } }
+const answered: Saved = { ...base, showing: 'answers', answers, pools: { ...one.pools, answers: { ...newPool(answersTarget(target, answers), answersIdeas, answers),
+  made: { recent: recentShare(read, 2026), reading: target, wanted: answersMix(answers), sent: readerSummary(entries, base, answersTarget(target, answers), answers) } } } }
 const short: Saved = { ...base, showing: 'reading', pools: { reading: newPool(target, readingIdeas.slice(0, 4)) } }
 
 const run = (id: string, at: string, feature: string, requests: number, costUsd: number, inputTokens: number, outputTokens: number, stopped = false) =>
@@ -107,6 +111,7 @@ const setups: Record<string, Setup> = {
   suggesting: { services: { suggest: never }, start: 'suggest' },
   suggestions: { saved: one },
   answered: { saved: answered },
+  diagnostics: { saved: answered },
   replacing: { saved: short, services: { suggest: never } },
   error: { saved: short, services: { suggest: async () => { throw new Error('Open Library is temporarily unavailable. Try again in a moment.') } } },
   unavailable: { saved: one, services: { status: async () => ({ mock: false,

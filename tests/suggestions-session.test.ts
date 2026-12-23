@@ -240,6 +240,15 @@ describe('a session', () => {
     expect(storage.saved.pools.reading!.shown).not.toContain('OL99W')
   })
 
+  it('keeps what the AI was sent with the set', async () => {
+    const { session, services, storage } = setup()
+    await session.find('reading', 'set')
+    const pool = storage.saved.pools.reading!
+    expect(services.suggest).toHaveBeenCalledWith(pool.made!.sent)
+    expect(pool.made!.sent.target).toEqual(pool.target)
+    expect(session.diagnose()!.made).toEqual(pool.made)
+  })
+
   it('counts each AI request as it finishes, and gives one Classify a single run ID', async () => {
     const runs: string[] = []
     const classify = vi.fn(async (books: { workId: string }[], run: string) => {

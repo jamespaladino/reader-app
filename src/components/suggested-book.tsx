@@ -7,14 +7,25 @@ import { Button } from '@/components/ui/button'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { Field, FieldTitle } from '@/components/ui/field'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { archetypes } from '@/insights/classification'
+import { cn } from '@/lib/utils'
 import { blankReading, statuses, type Reading, type Status } from '@/library'
-import type { Action, Candidate, SetId, SuggestionsModel } from '@/suggestions/types'
+import type { Action, Candidate, SetId, SuggestionsModel, Weights } from '@/suggestions/types'
 import { Completion, errorMessage } from './book-forms'
 import { Cover, FormField, Menu, Modal } from './common'
 import { statusIcons } from './status-icons'
 
 // The structure pass is greyscale: the weight bars take a neutral token. The style pass removes this.
 export const greyscale = '[--artist:var(--muted-foreground)] [--warrior:var(--muted-foreground)] [--philosopher:var(--muted-foreground)]'
+
+// The three named percentages in equal columns, so they can be compared down the page.
+export function Mix({ weights, className }: { weights: Weights; className?: string }) {
+  return <span className={cn('flex flex-wrap justify-between gap-x-3 text-xs tabular-nums @lg:grid @lg:grid-cols-3 @lg:text-sm', className)}>
+    {archetypes.map(name => <span key={name} className="whitespace-nowrap">
+      <span className="text-muted-foreground">{name}</span> <span className="font-medium">{weights[name]}%</span>
+    </span>)}
+  </span>
+}
 
 export function Benefits({ benefits }: { benefits: string[] }) {
   return <ul aria-label="Benefits" className="flex flex-wrap gap-1.5">

@@ -2,8 +2,8 @@
 // page doesn't lose a request that's been paid for, start it twice, or leave an old copy of the feedback behind.
 import { blankReading, changeStatus, localToday, type Entry } from '../library'
 import { batchSize } from '../open-library'
-import { answersTarget, readingTarget } from './nutrition'
-import { clearPlace, currentPool, excluded, isAdding, needsMore, newPool, putBack, recordFeedback, refill, settle, undoDecline } from './pool'
+import { answersMix, answersTarget, readingTarget, recentShare } from './nutrition'
+import { clearPlace, currentPool, diagnose, excluded, isAdding, needsMore, newPool, putBack, recordFeedback, refill, settle, undoDecline } from './pool'
 import { readerSummary } from './reader'
 import { classifyBatch } from './requests'
 import { linkedWorkId, matchKey, type Services } from './services'
@@ -46,13 +46,15 @@ export function createSession(services: Services) {
     if (next !== state.saved) set({ saved: next })
   }
 
-  function targetFor(id: SetId, answers: Answers) {
+  function targetFor(answers?: Answers) {
     const classified = entries.flatMap(entry => {
       const classification = entry.status === 'finished' && classificationOf(entry)
       return classification ? [{ entry, classification }] : []
     })
-    const reading = readingTarget(classified, Number(localToday().slice(0, 4)))
-    return id === 'answers' ? answersTarget(reading, answers) : reading
+    const year = Number(localToday().slice(0, 4))
+    const reading = readingTarget(classified, year)
+    return { recent: recentShare(classified, year), reading, wanted: answers && answersMix(answers),
+      target: answers ? answersTarget(reading, answers) : reading }
   }
 
   async function classify() {
@@ -104,12 +106,13 @@ export function createSession(services: Services) {
         // Another tab may have just filled it.
         if (kind === 'more' && !needsMore(currentPool(before, id))) return
         const answers = id === 'answers' ? kind === 'set' ? before.answers : before.pools.answers?.answers ?? {} : undefined
-        const target = targetFor(id, answers ?? {})
-        const candidates: Candidate[] = await counted(services.suggest(readerSummary(entries, before, target, answers)))
+        const { target, ...steps } = targetFor(answers)
+        const sent = readerSummary(entries, before, target, answers)
+        const candidates: Candidate[] = await counted(services.suggest(sent))
         update(current => {
           const pool = current.pools[id]
           return { ...current, pools: { ...current.pools,
-            [id]: kind === 'more' && pool ? refill(pool, target, candidates) : newPool(target, candidates, answers) } }
+            [id]: { ...kind === 'more' && pool ? refill(pool, target, candidates) : newPool(target, candidates, answers), made: { ...steps, sent } } } }
         })
         if (needsMore(state.saved.pools[id])) throw new Error("Couldn't find enough new books. Try again.")
       })
@@ -164,6 +167,7 @@ export function createSession(services: Services) {
   }
 
   return {
+    diagnose: () => diagnose(state.saved, { entries, classify: classificationOf, adding }),
     get: () => state,
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener) } },
     // The library as it is now, for work that finishes after the page has changed.

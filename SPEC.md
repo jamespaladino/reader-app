@@ -3,6 +3,7 @@
 Approved on 2026-12-22. Changed on 2026-12-23 after James's structure review: one set at a
 time, and two buttons on each book. Reading nutrition then moved to an Insights tab, and the
 questions became tappable options with Fiction or Nonfiction and one Search for books button.
+Tabs for Usage and Diagnostics were added on 2026-12-22, for James while he runs the experiment.
 
 ## Goal
 
@@ -35,12 +36,13 @@ what it develops in a reader, and have no benefits.
 
 | Screen | Purpose | States |
 | --- | --- | --- |
-| Suggestions | See what your reading nourishes and find what to read next | empty, unclassified, classifying, nutrition, insights, usage, suggesting, suggestions, answered, replacing, error, unavailable |
+| Suggestions | See what your reading nourishes and find what to read next | empty, unclassified, classifying, nutrition, insights, diagnostics, usage, suggesting, suggestions, answered, replacing, error, unavailable |
 
 One sentence under the title says what the Artist, Warrior and Philosopher are. Then come
-three tabs: **Suggestions**, which opens first, holds the **Questions** and then the
+these tabs: **Suggestions**, which opens first, holds the **Questions** and then the
 suggestions, and **Insights** holds **Reading nutrition**, which may move to Holster's own
-Insights later. Errors show above the tabs.
+Insights later. **Diagnostics** and **Usage** are for James and only appear on the dev server,
+never in a published build. Errors show above the tabs.
 
 - **empty:** no books marked Read. Says to mark some, with a link to the Library.
 - **unclassified:** some Read books have no classification. **Classify 12 books** starts
@@ -58,6 +60,12 @@ Insights later. Errors show above the tabs.
   its book count and three percentages. Selecting a row lists its books, and selecting a book
   shows its weights, benefits and rationale. One line says how many books were left out for
   having no Open Library match.
+- **diagnostics:** the Diagnostics tab, about the set on the page or the latest one. The target's
+  steps: recent reading, reading target, answers, final target, and what the five shown add up
+  to. What the AI was sent. Then every candidate that could still be suggested, in ranked order,
+  with the shown ones marked: its weights, primary nutrient, benefits, genres, rationale and
+  reason, how far it is from the target, and its taste score with what earned it. Before a search,
+  it says to search.
 - **usage:** the Usage tab, there while the real API is being tested. This month's spending
   against the budget, then a row per run, newest first, up to 50: what it did, when, its tokens
   and its cost. A run is one press of a button, however many requests it takes. Replacements
@@ -107,7 +115,8 @@ A Read book with no work ID is looked up on Open Library when you press Classify
 is remembered for this page only and doesn't change the book.
 
 **Suggestions**, in this browser per account: your answers, a pool for each kind of set, what's showing, and
-each action with its set, date and any rating.
+each action with its set, date and any rating. Each pool keeps what its latest request sent, for
+Diagnostics.
 
 ### How the numbers work
 
@@ -193,6 +202,8 @@ Opening it
 - It says what the Artist, Warrior and Philosopher are.
 - It opens on Suggestions, with reading nutrition in the Insights tab.
 - The Usage tab shows this month's spending against the budget, and what each run cost.
+- The Diagnostics tab shows how the target was made, what the AI was sent, and every candidate
+  with its classification and score. Before a search, it says to search.
 - With no Read books, it says to mark some and links to the Library.
 
 Reading nutrition
