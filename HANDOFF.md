@@ -4,11 +4,11 @@ Rewritten at the end of every session, so the next one starts where this one sto
 
 ## Where things stand
 
-- Branch: `suggestions`. James rejected the structure pass twice: first for an Insights tab,
-  then for questions like his Mood Search reference. Both are built, with his later cuts: a
-  Back button, and no percentages, section headings or results line around the suggestions.
-- James approved the 28 acceptance tests, and the structure pass is submitted again. The Back
-  button, the removals and the last review's fixes have tests but weren't reviewed again.
+- Branch: `suggestions`. James rejected the structure pass three times, each for a change he
+  wanted: an Insights tab, tappable questions, then a Usage tab showing what each run costs.
+  All are built, and a reviewer has checked them.
+- The Usage tab is there while James tests the real API. Remove it, or keep it, once he's done.
+- One new acceptance test, for the Usage tab, waits for James to install and approve it.
 
 ## Next, once the structure pass is approved
 
@@ -16,10 +16,10 @@ Rewritten at the end of every session, so the next one starts where this one sto
 2. In the style pass, settle the faint radio buttons, which are shared across Holster.
 3. Later, in its own spec: classify books on import, then remove Classify from this page.
 
-## Before real use
+## Real use
 
-- James runs `supabase/migrations/008_book_classifications.sql` and adds
-  `ANTHROPIC_API_KEY` to `.env.local`.
+- James has added the API key and run migration 008. His first paid run hadn't happened as of
+  2026-12-22, so real answers are untested. Never send requests to his server on port 5173.
 
 ## Left as it is
 

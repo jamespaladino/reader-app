@@ -110,7 +110,7 @@ export function SuggestionsPage({ model, tab = 'suggestions' }: { model: Suggest
           <Nutrition model={model} />
         </TabsContent>
         <TabsContent value="usage" {...panel}>
-          <SuggestionsUsage load={model.usage} progress={model.busy ? model.classifying?.done ?? 0 : undefined} />
+          <SuggestionsUsage load={model.usage} requests={model.requests} />
         </TabsContent>
       </Tabs>
     </div>

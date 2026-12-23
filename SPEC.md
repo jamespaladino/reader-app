@@ -61,7 +61,9 @@ Insights later. Errors show above the tabs.
 - **usage:** the Usage tab, there while the real API is being tested. This month's spending
   against the budget, then a row per run, newest first, up to 50: what it did, when, its tokens
   and its cost. A run is one press of a button, however many requests it takes. Replacements
-  that need more candidates are listed as a search. Says so when there are none yet.
+  that need more candidates are listed as a search. A run that stopped early shows the most it
+  could have cost. Says so when there are none yet. If loading fails, it says so with **Try
+  again**, and keeps the costs already showing.
 - **suggesting:** says it's finding books. The rest of the page stays usable.
 - **suggestions:** after searching with nothing chosen. Five books in place of the
   questions. **Back** returns to the questions with the answers kept. The target and what the

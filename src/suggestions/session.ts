@@ -15,6 +15,8 @@ export type SessionState = {
   classifying?: { done: number; total: number }
   // A whole new set, or more candidates for one that's showing.
   finding: Partial<Record<SetId, 'set' | 'more'>>
+  // AI requests finished since the app opened, whether or not they worked.
+  requests: number
   failure?: { message: string; retry?: () => void }
 }
 
@@ -23,7 +25,7 @@ export const message = (error: unknown) => error instanceof Error ? error.messag
 export function workIdOf({ book }: Entry, saved: Saved) { return linkedWorkId(book) ?? saved.matches[matchKey(book)] }
 
 export function createSession(services: Services) {
-  let state: SessionState = { saved: services.load(), classifications: {}, finding: {} }
+  let state: SessionState = { saved: services.load(), classifications: {}, finding: {}, requests: 0 }
   let entries: Entry[] = []
   // Books being added to the library. Kept in memory only: if the app closes first, the book can be suggested again.
   const adding = new Set<Candidate>()
@@ -33,6 +35,8 @@ export function createSession(services: Services) {
   const workId = (entry: Entry) => workIdOf(entry, state.saved)
   const classificationOf = (entry: Entry) => state.classifications[workId(entry) ?? '']
   const learn = (found: Record<string, Classification>) => set({ classifications: { ...state.classifications, ...found } })
+
+  const counted = <Result>(request: Promise<Result>) => request.finally(() => set({ requests: state.requests + 1 }))
 
   // Changes what's saved, starting from storage because another tab may have written since.
   function update(change: (saved: Saved) => Saved) {
@@ -75,7 +79,7 @@ export function createSession(services: Services) {
       progress(todo.filter(entry => shared[workId(entry) ?? '']).length)
       const rest = [...byWork].filter(([id]) => !shared[id]).map(([workId, book]) => ({ workId, book }))
       for (let at = 0; at < rest.length; at += classifyBatch) {
-        const results = await services.classify(rest.slice(at, at + classifyBatch), run)
+        const results = await counted(services.classify(rest.slice(at, at + classifyBatch), run))
         if (!Object.keys(results).length) throw new Error('No books could be classified. Try again.')
         learn(results)
         progress(todo.filter(entry => results[workId(entry) ?? '']).length)
@@ -101,7 +105,7 @@ export function createSession(services: Services) {
         if (kind === 'more' && !needsMore(currentPool(before, id))) return
         const answers = id === 'answers' ? kind === 'set' ? before.answers : before.pools.answers?.answers ?? {} : undefined
         const target = targetFor(id, answers ?? {})
-        const candidates: Candidate[] = await services.suggest(readerSummary(entries, before, target, answers))
+        const candidates: Candidate[] = await counted(services.suggest(readerSummary(entries, before, target, answers)))
         update(current => {
           const pool = current.pools[id]
           return { ...current, pools: { ...current.pools,

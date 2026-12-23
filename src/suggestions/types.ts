@@ -84,8 +84,8 @@ export type SuggestionsModel = {
   // Why AI requests can't be made here. The AI buttons are left out when set.
   unavailable?: string
   classify(): void
-  // AI requests are being made.
-  busy: boolean
+  // AI requests finished since the app opened.
+  requests: number
   // What requests have cost so far.
   usage(): Promise<UsageSummary>
   // Replaces the book at once. Resolves when it's in the library, or with a way to take back a Not interested. Rejects

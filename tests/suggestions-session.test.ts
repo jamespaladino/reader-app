@@ -240,6 +240,23 @@ describe('a session', () => {
     expect(storage.saved.pools.reading!.shown).not.toContain('OL99W')
   })
 
+  it('counts each AI request as it finishes, and gives one Classify a single run ID', async () => {
+    const runs: string[] = []
+    const classify = vi.fn(async (books: { workId: string }[], run: string) => {
+      runs.push(run)
+      if (runs.length === 3) throw new Error('Stopped')
+      return Object.fromEntries(books.map(({ workId }) => [workId, candidate(1).classification]))
+    })
+    const { session } = setup(undefined, { classify, match: async books => Object.fromEntries(books.map(book => [matchKey(book), 'OL' + book.title + 'W'])) })
+    session.setEntries(Array.from({ length: 45 }, (_, index) => entry({ title: String(index + 1) })))
+    await session.classify()
+    expect(runs).toHaveLength(3)
+    expect(new Set(runs).size).toBe(1)
+    expect(session.get().requests).toBe(3)
+    await session.classify()
+    expect(runs[3]).not.toBe(runs[0])
+  })
+
   it('looks a book up again once its title is corrected', async () => {
     const match = vi.fn(async (books: Metadata[]) => Object.fromEntries(books.map(book => [matchKey(book), null])))
     const { session } = setup(undefined, { match })
