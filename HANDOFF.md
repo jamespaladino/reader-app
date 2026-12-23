@@ -25,7 +25,8 @@ Rewritten at the end of every session, so the next one starts where this one sto
   server on 2026-12-23 from this branch, ahead of `main`. James tried it in Claude and ChatGPT and
   it worked. Since then its answers explain why, argue for a first pick and offer directions to refine, modelled on ChatGPT's answer: also deployed on 2026-12-23. James calls it a massive improvement.
 - Then a prompt's need, and the benefits asked for, began to shape the target and the ranking, on the page and
-  over MCP, and recent years count 3, 2 and 1. Built and tested, but not deployed to MCP, not tried with a real AI and not reviewed.
+  over MCP, and recent years count 3, 2 and 1. Deployed to MCP on 2026-12-23, with
+  a fix for Claude asking its follow-up question without writing the books. Neither has been tried with a real AI since, or reviewed.
   About MCP in general: Not reviewed. Next step, if he wants it: move feedback to a
   Supabase table so MCP and other devices know about Not for me.
 - `.review/new-tests.patch` holds the updated acceptance tests. They wait for James to install
