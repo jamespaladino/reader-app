@@ -1,0 +1,121 @@
+// A made-up reader for the preview (/preview.html), one starting point per state. The page itself runs on the same logic
+// as in the app; only what it's connected to is made up, and nothing is saved.
+import { blankBook, blankReading, type Entry } from '../library'
+import { newPool } from './pool'
+import type { Services } from './services'
+import { blankSaved, type Candidate, type Classification, type Saved } from './types'
+
+const classification = (Artist: number, Warrior: number, Philosopher: number, benefits: string, rationale: string): Classification =>
+  ({ weights: { Artist, Warrior, Philosopher }, benefits: benefits.split(', '), rationale, model: 'sample' })
+
+type Read = [title: string, author: string, year: number | null, rating: number | null, genre: string, classification: Classification | null]
+const library: Read[] = [
+  ['Gilead', 'Marilynne Robinson', 2026, 5, 'Fiction', classification(60, 5, 35, 'tenderness, gratitude, reflection', 'A dying father’s letter invites patience, forgiveness and close attention to ordinary life.')],
+  ['Stoner', 'John Williams', 2026, 5, 'Fiction', classification(55, 15, 30, 'empathy, integrity, self-knowledge', 'A quiet life told with great feeling, and a study of holding to what you love.')],
+  ['The Remains of the Day', 'Kazuo Ishiguro', 2026, 4, 'Fiction', classification(60, 5, 35, 'empathy, self-awareness, regret', 'An unreliable narrator teaches the reader to notice what is left unsaid.')],
+  ['Meditations', 'Marcus Aurelius', 2025, 5, 'Philosophy', classification(5, 35, 60, 'self-command, perspective, equanimity', 'Private notes on judgment and duty that ask to be practised, not only understood.')],
+  ['Bluets', 'Maggie Nelson', 2025, 4, 'Essays', classification(70, 0, 30, 'sensitivity, self-expression, attention', 'Fragments on colour and grief that widen how feeling can be put into words.')],
+  ['The Courage to Be', 'Paul Tillich', 2024, 3, 'Philosophy', classification(10, 30, 60, 'meaning, courage, acceptance', 'Argues that courage is the ground of a meaningful life, in demanding prose.')],
+  ['Invisible Cities', 'Italo Calvino', 2022, 4, 'Fiction', classification(75, 0, 25, 'imagination, wonder, play', 'Short prose poems that exercise invention more than argument.')],
+  ['Man’s Search for Meaning', 'Viktor E. Frankl', null, 5, 'Psychology', classification(20, 30, 50, 'meaning, resilience, perspective', 'A witness’s account that turns suffering into a question about purpose.')],
+  // Nothing on Open Library matches this one.
+  ['Letters from my grandfather', 'Family papers', 2025, null, 'Memoir', null],
+]
+const made = '2026-01-01T12:00:00Z'
+const workId = (index: number) => 'OL' + index + 'W'
+const entries: Entry[] = library.map(([title, author, year, rating, genre], index) => ({ ...blankReading,
+  id: 'sample-' + index, book_id: 'sample-' + index, created_at: made, updated_at: made, status: 'finished', finished_year: year, rating,
+  book: { ...blankBook, id: 'sample-' + index, created_at: made, updated_at: made, title, authors: [author], genres: [genre],
+    external_source: 'open_library', external_id: library[index][5] ? workId(index + 1) : null } }))
+const classified = Object.fromEntries(library.flatMap(([, , , , , value], index) => value ? [[workId(index + 1), value]] : []))
+
+type Idea = [title: string, author: string, artist: number, warrior: number, philosopher: number, benefits: string, reason: string]
+const forReading: Idea[] = [
+  ['Endurance', 'Alfred Lansing', 10, 75, 15, 'resilience, leadership, courage', 'Shackleton’s crew live out the steadiness Marcus Aurelius only describes.'],
+  ['The Old Man and the Sea', 'Ernest Hemingway', 35, 50, 15, 'perseverance, dignity, courage', 'As spare as Stoner, but its hero acts instead of enduring.'],
+  ['True Grit', 'Charles Portis', 35, 60, 5, 'determination, boldness, humour', 'A voice as strong as the one in Gilead, with far more nerve.'],
+  ['Discourses and Selected Writings', 'Epictetus', 5, 50, 45, 'self-command, discipline, judgment', 'The teacher behind Meditations, and more practical than his famous reader.'],
+  ['Wind, Sand and Stars', 'Antoine de Saint-Exupéry', 35, 45, 20, 'courage, camaraderie, wonder', 'Lyrical like Invisible Cities, but earned in a cockpit.'],
+  ['The Right Stuff', 'Tom Wolfe', 25, 65, 10, 'nerve, ambition, composure', 'Shows courage as a habit, where The Courage to Be treats it as an idea.'],
+  ['West with the Night', 'Beryl Markham', 40, 50, 10, 'independence, boldness, wonder', 'Prose to match the novels you rate highest, from a life of taking off.'],
+  ['The War of Art', 'Steven Pressfield', 25, 60, 15, 'discipline, creativity, resolve', 'Turns the feeling in Bluets into a daily practice.'],
+  ['Letters from a Stoic', 'Seneca', 10, 40, 50, 'equanimity, judgment, courage', 'Warmer than Meditations and full of things to try.'],
+  ['Into Thin Air', 'Jon Krakauer', 20, 60, 20, 'judgment, resilience, humility', 'A hard look at when determination stops being a virtue.'],
+  ['Shoe Dog', 'Phil Knight', 20, 70, 10, 'initiative, persistence, risk-taking', 'A memoir about starting before you feel ready.'],
+  ['Hiroshima', 'John Hersey', 35, 25, 40, 'compassion, resilience, moral attention', 'As restrained as Ishiguro, about people who had to act.'],
+  ['The Long Walk', 'Sławomir Rawicz', 15, 75, 10, 'endurance, solidarity, will', 'Survival told plainly, a companion to Frankl.'],
+  ['Personal Memoirs', 'Ulysses S. Grant', 10, 65, 25, 'leadership, clarity, steadiness', 'Clear prose from someone who had to decide.'],
+  ['A Time of Gifts', 'Patrick Leigh Fermor', 50, 35, 15, 'adventure, curiosity, openness', 'An eighteen-year-old walks across Europe, with Calvino’s eye for cities.'],
+]
+const forAnswers: Idea[] = [
+  ['Deep Survival', 'Laurence Gonzales', 10, 65, 25, 'composure, judgment, courage', 'Explains how people like Frankl keep going when others stop.'],
+  ['The Obstacle Is the Way', 'Ryan Holiday', 5, 75, 20, 'agency, discipline, resilience', 'Meditations turned into instructions.'],
+  ['Watership Down', 'Richard Adams', 40, 50, 10, 'leadership, courage, loyalty', 'A novel about finding the confidence to lead.'],
+  ['Educated', 'Tara Westover', 30, 45, 25, 'self-trust, courage, independence', 'Where Stoner accepts his lot, Westover refuses hers.'],
+  ['Long Walk to Freedom', 'Nelson Mandela', 15, 60, 25, 'conviction, leadership, patience', 'Conviction tested over decades, in a voice as calm as Gilead’s.'],
+  ['Touching the Void', 'Joe Simpson', 15, 75, 10, 'will, resilience, composure', 'One decision after another, with no time for doubt.'],
+  ['Beowulf', 'Seamus Heaney', 45, 50, 5, 'courage, honour, wonder', 'The oldest story here about walking towards the thing you fear.'],
+  ['The Hero with a Thousand Faces', 'Joseph Campbell', 35, 30, 35, 'courage, meaning, imagination', 'Follows the pattern behind the stories you already love.'],
+  ['Open', 'Andre Agassi', 30, 55, 15, 'self-knowledge, perseverance, honesty', 'Winning for years before choosing the life.'],
+  ['My Own Words', 'Ruth Bader Ginsburg', 10, 50, 40, 'assertiveness, reasoning, persistence', 'Firm without raising its voice.'],
+  ['Shackleton’s Boat Journey', 'F. A. Worsley', 10, 80, 10, 'courage, skill, teamwork', 'The most daring part of the voyage, by the man who steered it.'],
+  ['The Gift of Fear', 'Gavin de Becker', 10, 60, 30, 'self-trust, assertiveness, awareness', 'Practical confidence in your own judgment.'],
+  ['Circe', 'Madeline Miller', 55, 35, 10, 'independence, courage, empathy', 'A quiet character learns to use her power.'],
+  ['The Art of Learning', 'Josh Waitzkin', 15, 60, 25, 'composure, discipline, curiosity', 'How to perform when it counts.'],
+  ['Wild', 'Cheryl Strayed', 45, 45, 10, 'resilience, self-trust, healing', 'Grief like that in Bluets, walked off over a thousand miles.'],
+]
+const more: Idea[] = [
+  ['The Tiger', 'John Vaillant', 25, 55, 20, 'courage, respect, attention', 'A hunt told with a novelist’s patience.'],
+  ['Kon-Tiki', 'Thor Heyerdahl', 20, 70, 10, 'daring, initiative, wonder', 'An idea nobody believed, tested at sea.'],
+  ['The Worst Journey in the World', 'Apsley Cherry-Garrard', 25, 60, 15, 'endurance, loyalty, reflection', 'Polar courage with Stoner’s sadness.'],
+  ['Gates of Fire', 'Steven Pressfield', 25, 70, 5, 'courage, discipline, loyalty', 'What holds people together under pressure.'],
+  ['The Boys in the Boat', 'Daniel James Brown', 25, 65, 10, 'teamwork, resilience, trust', 'Nine people learning to rely on each other.'],
+]
+const candidates = (ideas: Idea[], from: number): Candidate[] => ideas.map(([title, author, artist, warrior, philosopher, benefits, reason], index) => {
+  const id = workId(from + index)
+  return { workId: id, reason, genres: [], classification: classification(artist, warrior, philosopher, benefits, reason),
+    book: { ...blankBook, title, authors: [author], external_source: 'open_library', external_id: id } }
+})
+const [readingIdeas, answersIdeas, moreIdeas] = [candidates(forReading, 101), candidates(forAnswers, 201), candidates(more, 301)]
+
+const matches = { 'sample-8': null }
+const base: Saved = { ...blankSaved, matches }
+const target = { Artist: 10, Warrior: 55, Philosopher: 35 }
+const one: Saved = { ...base, pools: { reading: newPool(target, readingIdeas) } }
+const answers = { develop: 'Courage and confidence', experience: 'To be challenged into action' }
+const two: Saved = { ...base, answers, pools: { ...one.pools, answers: newPool({ Artist: 10, Warrior: 70, Philosopher: 20 }, answersIdeas, answers) } }
+const short: Saved = { ...base, pools: { reading: newPool(target, readingIdeas.slice(0, 4)) } }
+
+const never = () => new Promise<never>(() => {})
+type Setup = { saved?: Saved; entries?: Entry[]; services?: Partial<Services>; start?: 'classify' | 'suggest' }
+const setups: Record<string, Setup> = {
+  empty: { entries: [], saved: blankSaved },
+  unclassified: { saved: blankSaved, services: { classifications: async () => ({}) } },
+  classifying: { services: { classifications: async () => ({}), classify: never }, start: 'classify' },
+  nutrition: {},
+  suggesting: { services: { suggest: never }, start: 'suggest' },
+  suggestions: { saved: one },
+  compared: { saved: two },
+  replacing: { saved: short, services: { suggest: never } },
+  error: { saved: short, services: { suggest: async () => { throw new Error('Open Library is temporarily unavailable. Try again in a moment.') } } },
+  unavailable: { saved: one, services: { unavailable: async () =>
+    'The companion server is not running. Start Holster with npm run dev or npm run preview.' } },
+}
+
+export function sampleSetup(state: string) {
+  const setup = setups[state] ?? {}
+  let saved = setup.saved ?? base
+  const services: Services = {
+    load: () => saved,
+    save: next => { saved = next },
+    unavailable: async () => undefined,
+    classifications: async ids => Object.fromEntries(ids.flatMap(id => classified[id] ? [[id, classified[id]]] : [])),
+    classify: async books => Object.fromEntries(books.map(({ workId }) => [workId, classified[workId]])),
+    match: async list => Object.fromEntries(list.map(entry => [entry.id, null])),
+    suggest: async ({ avoid }) => [...readingIdeas, ...answersIdeas, ...moreIdeas].filter(({ book }) => !avoid.includes(book.title))
+      .slice(avoid.length ? 10 : 0).slice(0, 15),
+    addBook: async () => {},
+    ...setup.services,
+  }
+  return { entries: setup.entries ?? entries, services, start: setup.start }
+}

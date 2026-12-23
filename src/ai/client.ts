@@ -40,6 +40,15 @@ export async function setMonthlyBudget(limitUsd: number): Promise<UsageSummary> 
   return response.json()
 }
 
+// One request with one JSON answer, such as classifying books.
+export async function postCompanion<T>(route: string, body: unknown): Promise<T> {
+  const response = await fetch(base + route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    .catch(() => undefined)
+  if (!response) throw new CompanionError('The companion server is not running. Start Holster with npm run dev or npm run preview.')
+  if (!response.ok) throw await failure(response)
+  return response.json()
+}
+
 // Streams one answer. Resolves with the final event; throws CompanionError for errors the reader should see and
 // an AbortError when stopped.
 export async function streamChat(request: ChatRequest, onText: (text: string) => void, signal: AbortSignal) {

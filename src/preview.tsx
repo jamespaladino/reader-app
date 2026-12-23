@@ -3,12 +3,14 @@
 import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 
-import "./index.css"
+import "./styles.css"
+import { Toaster } from "@/components/ui/sonner"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { screens } from "@/screens"
 
 const params = new URLSearchParams(window.location.search)
 const theme = params.get("theme") === "dark" ? "dark" : "light"
-document.documentElement.classList.toggle("dark", theme === "dark")
+document.documentElement.dataset.theme = theme
 
 const screen = screens.find((s) => s.id === params.get("screen"))
 const state = params.get("state") ?? screen?.states[0] ?? ""
@@ -38,6 +40,6 @@ function Index() {
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <>{screen ? <screen.Component state={state} /> : <Index />}</>
+    <TooltipProvider>{screen ? <screen.Component state={state} /> : <Index />}<Toaster theme={theme} /></TooltipProvider>
   </StrictMode>,
 )

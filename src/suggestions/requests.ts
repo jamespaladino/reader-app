@@ -1,0 +1,28 @@
+// What the page and the companion server exchange. Shared by both, so keep it free of browser- or Node-only code.
+import type { Weights } from '../insights/classification.ts'
+
+export const classifyBatch = 20
+export const candidateCount = 15
+
+export type ClassifyRequest = {
+  books: { id: string; title: string; authors: string[]; description?: string; genres: string[] }[]
+}
+export type Classified = { weights: Weights; benefits: string[]; rationale: string }
+export type ClassifyResponse = { model: string; books: (Classified & { id: string })[] }
+
+type Title = { title: string; author?: string; rating?: number }
+export type SuggestRequest = {
+  target: Weights
+  benefits: string[]
+  // Prefer authors and genres that are new to the reader.
+  novelty: boolean
+  authors: string[]
+  genres: string[]
+  read: Title[]
+  toRead: Title[]
+  interested: string[]
+  declined: string[]
+  // Titles not to suggest: reading now, already showing, or already acted on.
+  avoid: string[]
+}
+export type SuggestResponse = { model: string; books: (Classified & { title: string; author: string; genres: string[]; reason: string })[] }
