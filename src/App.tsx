@@ -1,4 +1,4 @@
-import { ArrowDownUp, Book as BookIcon, BookOpen, ChartNoAxesColumn, ChevronDown, SunMoon, ChevronsUpDown, Command as CommandIcon, Copy, Diameter, Eye, File, ArrowDownToLine, LayoutGrid, MoreHorizontal, Rows3, House, LibraryBig, List, LogOut, Notebook, Pause, Pen, PenLine, Play, Plus, Search, Settings, Settings2, Star, Trash2, X, CircleCheck, ListChecks, Unplug } from 'lucide-react'
+import { ArrowDownUp, Book as BookIcon, BookOpen, ChartNoAxesColumn, ChevronDown, SunMoon, ChevronsUpDown, Command as CommandIcon, Copy, Diameter, Eye, File, ArrowDownToLine, LayoutGrid, MoreHorizontal, Rows3, House, LibraryBig, List, LogOut, Notebook, Pause, Pen, PenLine, Play, Plus, Search, Settings, Settings2, Star, Trash2, X, CircleCheck, ListChecks, Code } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { blankReading, changeStatus, defaults, duplicate, emptyFilters, metadataOf, selectLibrary, sorts, statuses, type Entry, type Metadata, type Preferences, type Reading, type Sort, type Status } from './library'
@@ -18,7 +18,6 @@ import { LibraryContext } from './library-context'
 import { LibraryFilterMenu, type FilterGroup } from './components/library-filters'
 import { archetypes, classification, labels, unclassified, type ProfileData } from './insights/classification'
 import { createProfileStore } from './insights/store'
-import { createImportHistory } from './import-history'
 import { createRecentBooks } from './recent-books'
 import { datesMatch, defaultFinishedInsightFilters, type DateRange } from './insights/statistics'
 import { emptyClassFilters, libraryDrillFilters, matchesClassFilters, type InsightDrill } from './insights/library-drill'
@@ -45,9 +44,9 @@ import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { toast } from 'sonner'
 import { Textarea } from '@/components/ui/textarea'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { BlankState, ConfirmDelete, Cover, FormField, Menu, MenuSub, Modal, Page, PageLoader, Popover, SelectionCheckbox, Stars, usePhone, WithTooltip } from './components/common'
-import { PhoneSettings } from './components/settings-page'
+import { PhoneSettings, SettingsHeader } from './components/settings-page'
+import { DeleteAccountRow } from './components/delete-account'
 import { authorizationIdFrom, ConnectedAppsSettings, consentRoute, OAuthConsent } from './components/oauth'
 
 const BookSearch = lazy(() => import('./components/book-search'))
@@ -292,10 +291,10 @@ function AccountSettings({ user }: { user: Session['user'] }) {
   }
 
   return <section>
-    <h2>Account</h2>
+    <SettingsHeader title="Account" />
     <div className="settings-data-rows">
       <dl><div className="settings-data-row">
-        <dt className="text-sm font-medium">Email</dt>
+        <dt className="settings-item-title">Email</dt>
         <dd className="flex min-w-0 max-w-[70vw] flex-wrap items-center justify-end gap-2 text-right text-sm text-muted-foreground">
           <span className="min-w-0 wrap-anywhere">{email}</span>
           <Button variant="outline" size="icon-sm" aria-label="Change email" title="Change email"
@@ -304,7 +303,7 @@ function AccountSettings({ user }: { user: Session['user'] }) {
       </div></dl>
       <form onSubmit={event => { event.preventDefault(); void saveName() }}>
         <Field orientation="horizontal" className="settings-data-row">
-          <FieldLabel htmlFor={nameId}>Name</FieldLabel>
+          <FieldLabel htmlFor={nameId} className="settings-item-title">Name</FieldLabel>
           <Input id={nameId} value={name} autoComplete="given-name" maxLength={80} readOnly={saving} aria-busy={saving}
             className="w-[min(15rem,60vw)]" aria-invalid={Boolean(feedback)} aria-describedby={feedback ? nameId + '-error' : undefined}
             onChange={event => { setName(event.target.value); setFeedback('') }}
@@ -312,6 +311,7 @@ function AccountSettings({ user }: { user: Session['user'] }) {
         </Field>
         {feedback && <p id={nameId + '-error'} role="alert" className="text-right text-sm text-destructive">{feedback}</p>}
       </form>
+      <DeleteAccountRow userId={user.id} />
     </div>
     {changingEmail && <ChangeEmail currentEmail={email} close={() => setChangingEmail(false)} />}
   </section>
@@ -326,11 +326,7 @@ function Workspace({ session }: { session: Session | null }) {
   const [entries, setEntries] = useState<Entry[]>([])
   const profileStore = useMemo(() => createProfileStore(account), [account])
   const [profile, setProfile] = useState(() => profileStore.load())
-  const importHistory = useMemo(() => createImportHistory(account), [account])
   const recentBooks = useMemo(() => createRecentBooks(account), [account])
-  const [pastImports, setPastImports] = useState(() => importHistory.load())
-  const [viewingImports, setViewingImports] = useState(false)
-  useEffect(() => setPastImports(importHistory.load()), [importHistory])
   const [classFilters, setClassFilters] = useState(emptyClassFilters)
   const [classSort, setClassSort] = useState<ClassificationSort>()
   const [libraryPeriod, setLibraryPeriod] = useState<DateRange>()
@@ -386,7 +382,7 @@ function Workspace({ session }: { session: Session | null }) {
   const [bulkDraft, setBulkDraft] = useState<Partial<Reading>>({})
   const bulkSave = useRef<ReturnType<typeof setTimeout>>(undefined)
   const [bulkEdit, setBulkEdit] = useState<{ field: ReadingEdit; items: Entry[]; reading: Reading } | null>(null)
-  const [deleting, setDeleting] = useState<Entry[] | 'library' | null>(null)
+  const [deleting, setDeleting] = useState<Entry[] | null>(null)
   const [modalError, setModalError] = useState('')
   const [busy, setBusy] = useState(false)
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('holster-sidebar') === 'collapsed')
@@ -674,15 +670,14 @@ function Workspace({ session }: { session: Session | null }) {
     setBusy(true)
     setModalError('')
     try {
-      const removedIds = (deleting === 'library' ? currentEntries.current : deleting).map(item => item.id)
+      const removedIds = deleting.map(item => item.id)
       await notebook.deleteBooks(removedIds, async () => {
-        if (deleting === 'library') await store.clear()
-        else if (deleting.length === 1) await store.remove(deleting[0])
+        if (deleting.length === 1) await store.remove(deleting[0])
         else await store.removeMany(deleting)
       })
       reloadVersion.current++
-      const ids = new Set((deleting === 'library' ? currentEntries.current : deleting).map(item => item.id))
-      const remaining = deleting === 'library' ? [] : currentEntries.current.filter(item => !ids.has(item.id))
+      const ids = new Set(deleting.map(item => item.id))
+      const remaining = currentEntries.current.filter(item => !ids.has(item.id))
       currentEntries.current = remaining
       setEntries(remaining)
       if (entry && ids.has(entry.id)) window.location.hash = 'all'
@@ -691,15 +686,14 @@ function Workspace({ session }: { session: Session | null }) {
       try {
         updateProfile(latest => ({
           ...latest,
-          books: deleting === 'library' ? {} : Object.fromEntries(Object.entries(latest.books).filter(([id]) => !ids.has(id))),
-          authors: deleting === 'library' ? {} : Object.fromEntries(Object.entries(latest.authors).filter(([id]) => !ids.has(id.split(':', 1)[0]))),
+          books: Object.fromEntries(Object.entries(latest.books).filter(([id]) => !ids.has(id))),
+          authors: Object.fromEntries(Object.entries(latest.authors).filter(([id]) => !ids.has(id.split(':', 1)[0]))),
         }))
       } catch { setError('The books were deleted, but Holster could not clear the associated local classification data.') }
-      if (deleting === 'library') toast.success('Library deleted.')
-      else if (deleting.length === 1) toast.success(deleting[0].book.title, { description: 'Removed from your library' })
+      if (deleting.length === 1) toast.success(deleting[0].book.title, { description: 'Removed from your library' })
       else toast.success(deleting.length + ' books removed from your library')
     } catch (cause) {
-      if (deleting !== 'library' && deleting.length > 1) await reload().catch(() => {})
+      if (deleting.length > 1) await reload().catch(() => {})
       setModalError(errorMessage(cause))
     }
     finally { setBusy(false) }
@@ -824,7 +818,7 @@ function Workspace({ session }: { session: Session | null }) {
   const accountLabel = session ? accountName(session.user) ?? session.user.email ?? 'Account' : 'Demo account'
   // Settings' sections, shared by the Settings page and, on phones, the settings drawer.
   const appearanceSettings = <section>
-    <h2>Appearance</h2>
+    <SettingsHeader title="Appearance" />
     <div className="settings-data-rows">
       <div className="settings-data-row">
         <div><h3>Theme</h3><p>Select your app color scheme.</p></div>
@@ -836,16 +830,12 @@ function Workspace({ session }: { session: Session | null }) {
   </section>
   const dataSettings = <>
     <section>
-      <h2>Import & Export</h2>
+      <SettingsHeader title="Import & Export" />
       <div className="settings-data-rows">
         <div className="settings-data-row">
           <div><h3>Import</h3><p>Bring books and reading history in from a Markdown list.</p></div>
           <Button variant="outline" onClick={startImport}><ArrowDownToLine size={16} /> Import</Button>
         </div>
-        {pastImports.length > 0 && <div className="settings-data-row">
-          <div><h3>Previous imports</h3><p>{pastImports.length === 1 ? '1 import' : pastImports.length + ' imports'}</p></div>
-          <Button variant="outline" onClick={() => setViewingImports(true)}>View imports</Button>
-        </div>}
         <div className="settings-data-row">
           <div><h3>Export</h3><p>Save your books and reading history. Markdown and JSON also include your reading profile.</p></div>
           <Menu trigger={<><File size={15} /> Export <ChevronDown size={14} /></>} label="Export library" textTrigger>
@@ -860,26 +850,8 @@ function Workspace({ session }: { session: Session | null }) {
         </div>
       </div>
     </section>
-    {viewingImports && <Modal title="Previous imports" close={() => setViewingImports(false)}>
-      <Table>
-        <TableHeader><TableRow><TableHead>Date</TableHead><TableHead className="text-right">Imported</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
-        <TableBody>
-          {pastImports.map(record => <TableRow key={record.at}>
-            <TableCell>{new Date(record.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</TableCell>
-            <TableCell className="text-right tabular-nums">{record.imported}</TableCell>
-            <TableCell>{record.failed ? record.failed + ' failed' : 'Complete'}</TableCell>
-          </TableRow>)}
-        </TableBody>
-      </Table>
-    </Modal>}
   </>
-  const activitySettings = importStatus && <section><h2>Activity</h2><JobActivity status={importStatus} icon={ArrowDownToLine} open={() => { window.location.hash = 'import' }} /></section>
-  const deleteSettings = <section>
-    <div className="settings-data-row settings-standalone-row">
-      <div><h2>Delete library</h2><p>Permanently remove all books, highlights, ratings, and reading history. Your account and preferences stay intact.</p></div>
-      <Button variant="destructive" disabled={!entries.length} onClick={() => { setModalError(''); setDeleting('library') }}><Trash2 size={16} /> Delete library</Button>
-    </div>
-  </section>
+  const activitySettings = importStatus && <section><SettingsHeader title="Activity" /><JobActivity status={importStatus} icon={ArrowDownToLine} open={() => { window.location.hash = 'import' }} /></section>
   const themeLabel = { system: 'System', light: 'Light', dark: 'Dark' }[theme]
   // The library's display choices, shared by the display popover and the phone's menu.
   const gridView = prefs.preferred_library_view !== 'list'
@@ -1053,7 +1025,6 @@ function Workspace({ session }: { session: Session | null }) {
           {session && <ConnectedAppsSettings />}
           {dataSettings}
           {activitySettings}
-          {deleteSettings}
         </Page> : entry ? <BookDetail key={entry.id} entry={entry} notebook={notebook} notebookRevision={notebookRevision}
           notebookMatch={notebookSearch?.entryId === entry.id ? notebookSearch.match : undefined}
           back={() => { window.location.hash = originLabels[bookOrigin] ? bookOrigin : 'all' }}
@@ -1168,7 +1139,6 @@ function Workspace({ session }: { session: Session | null }) {
       {/* The import page stays mounted (hidden) while an import is open, so leaving the page doesn't stop it. */}
       {importing && !loading && <div hidden={!isImport} className="contents">
         <ImportBooks entries={entries} addMany={addMany} fillDetails={fillDetails} report={setImportStatus}
-          finished={(imported, failed) => setPastImports(importHistory.add({ at: new Date().toISOString(), imported, failed }))}
           close={() => { setImportStatus(null); setImporting(false); location.replace('#' + importReturn.current) }}
           done={() => { setImportStatus(null); setImporting(false); window.location.hash = 'all' }} />
       </div>}
@@ -1209,9 +1179,9 @@ function Workspace({ session }: { session: Session | null }) {
       </form>
     </Modal>}
     {deleting && <ConfirmDelete
-      title={deleting === 'library' ? 'Delete your entire library?' : deleting.length === 1 ? 'Remove from library?' : 'Remove ' + deleting.length + ' books from library?'}
-      description={deleting === 'library' ? 'This permanently deletes every book and all reading history, highlights, and ratings. This action cannot be undone.' : deleting.length === 1 ? 'Remove ' + deleting[0].book.title + ' and its reading information from your library.' : 'Permanently remove the selected books and their reading information.'}
-      action={deleting === 'library' ? 'Delete library' : 'Remove from library'} busyLabel={deleting === 'library' ? 'Deleting…' : 'Removing…'}
+      title={deleting.length === 1 ? 'Remove from library?' : 'Remove ' + deleting.length + ' books from library?'}
+      description={deleting.length === 1 ? 'Remove ' + deleting[0].book.title + ' and its reading information from your library.' : 'Permanently remove the selected books and their reading information.'}
+      action="Remove from library" busyLabel="Removing…"
       busy={busy} error={modalError} close={() => setDeleting(null)} confirm={() => void remove()}
     />}
     {copyText && <Modal title="Reading context" description="Select the text below to copy your reading context." close={() => setCopyText('')}><Textarea className="copy-text" aria-label="Reading context" rows={10} readOnly value={copyText} onFocus={e => e.target.select()} /></Modal>}
@@ -1222,10 +1192,9 @@ function Workspace({ session }: { session: Session | null }) {
       account={session && <AccountSettings user={session.user} />} signOut={session ? () => void signOut() : undefined}
       groups={[
         [{ id: 'appearance', label: 'Appearance', icon: SunMoon, value: themeLabel, content: appearanceSettings },
-          ...session ? [{ id: 'connected-apps', label: 'Connected apps', icon: Unplug, content: <ConnectedAppsSettings /> }] : [],
+          ...session ? [{ id: 'mcp', label: 'MCP', icon: Code, content: <ConnectedAppsSettings /> }] : [],
           { id: 'data', label: 'Import & export', icon: ArrowDownUp, content: dataSettings },
           ...activitySettings ? [{ id: 'activity', label: 'Activity', icon: ArrowDownToLine, content: activitySettings }] : []],
-        [{ id: 'delete', label: 'Delete library', icon: Trash2, destructive: true, content: deleteSettings }],
       ]} />}
     {!isImport && <nav className="mobile-bar" aria-label="Mobile navigation">
       <Button variant="ghost" className="text-muted-foreground" asChild><a href="#home" aria-label="Home" title="Home" aria-current={isHome ? 'page' : undefined}><House className="size-5" /></a></Button>

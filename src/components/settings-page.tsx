@@ -8,7 +8,12 @@ import { Card } from '@/components/ui/card'
 import { ItemMedia } from '@/components/ui/item'
 import { ListCard, ListRow, usePhonePage } from './common'
 
-export type SettingsSection = { id: string; label: string; icon: LucideIcon; value?: string; destructive?: boolean; content: ReactNode }
+// A section's title, with a divider under it. In a phone's card the page's top bar shows the title instead.
+export function SettingsHeader({ title, description }: { title: string; description?: string }) {
+  return <header className="settings-header"><h2>{title}</h2>{description && <p>{description}</p>}</header>
+}
+
+export type SettingsSection = { id: string; label: string; icon: LucideIcon; value?: string; content: ReactNode }
 
 export function PhoneSettings({ name, email, avatar, account, groups, signOut, close }: {
   name: string; email?: string; avatar: ReactNode
@@ -36,14 +41,14 @@ export function PhoneSettings({ name, email, avatar, account, groups, signOut, c
     </div>
     {open
       // The title names the section, so the section's own headings are kept for screen readers only.
-      ? <Card className="px-4 py-2 [&_h2]:sr-only">{open.content}</Card>
+      ? <Card className="settings-card p-4 [&_h2]:sr-only">{open.content}</Card>
       : <div className="grid gap-5">
         <ListCard>
           <ListRow button={Boolean(account)} onClick={account ? () => setOpenId('account') : undefined} media={avatar} title={name} description={email} className="py-2" />
         </ListCard>
         {groups.map((group, index) => <ListCard key={index} icons>
           {group.map(section => <ListRow key={section.id} button onClick={() => setOpenId(section.id)} title={section.label} value={section.value}
-            destructive={section.destructive} media={<ItemMedia variant="icon"><section.icon className="size-5" /></ItemMedia>} />)}
+            media={<ItemMedia variant="icon"><section.icon className="size-5" /></ItemMedia>} />)}
         </ListCard>)}
         {/* No arrow: it acts at once rather than opening a section. */}
         {signOut && <ListCard icons>
