@@ -9,6 +9,7 @@ and for one-word options with more than one answer per question. The page was th
 Suggestions to Recommendations, and its Insights, Diagnostics and Usage tabs moved to an Admin page,
 where Diagnostics and Usage became one list of runs, and the rules a tab of their own.
 Later that day James made the page a flow of three steps, and the second way to ask became Ask.
+AI on the published site was also added on 2026-12-23, and waits for James's approval: see **AI on the published site**.
 
 ## Goal
 
@@ -35,7 +36,7 @@ what it develops in a reader, and have no benefits.
 - Vector embeddings or databases, collaborative filtering, complex machine learning
 - Discovery sliders, periodic suggestions, more archetypes, chat, paid features
 - Any change to Insights, Home, Library or the sidebar
-- AI on the GitHub Pages site, which has no server
+- Asking for AI access, or giving it to someone, in the app: James does it in Supabase
 - Syncing suggestions and feedback between devices
 - Editing a classification in the app
 
@@ -43,8 +44,8 @@ what it develops in a reader, and have no benefits.
 
 | Screen | Purpose | States |
 | --- | --- | --- |
-| Recommendations | Find what to read next | empty, unclassified, classifying, choose, nutrition, suggesting, suggestions, answered, prompt, prompted, replacing, error, unavailable |
-| Admin | See what the recommendations are based on and what they cost | insights, runs, rules |
+| Recommendations | Find what to read next | empty, unclassified, classifying, choose, nutrition, suggesting, suggestions, answered, prompt, prompted, replacing, error, unavailable, no-access, spent |
+| Admin | See what the recommendations are based on and what they cost | insights, runs, rules, live, no-access |
 
 **Recommendations** is a flow of three steps. The second opens in a pane over the first, and the third has **Back** above its title:
 
@@ -60,8 +61,8 @@ are, so later recommendations learn from them. Within a visit, **Back** goes to 
 The page has no tabs. Errors show at the top.
 
 **Admin** has three tabs. **Insights**, which opens first, holds **Reading nutrition**, which may move to
-Holster's own Insights later. **Runs** and **Rules** are for James and only appear on the dev server,
-never in a published build.
+Holster's own Insights later. **Runs** and **Rules** are for James. On the dev server both appear. On the
+published site, Runs appears only for the owner, and Rules never does.
 
 - **empty:** no books marked Read. Says to mark some, with a link to the Library.
 - **unclassified:** some Read books have no classification. **Classify 12 books** starts
@@ -87,7 +88,7 @@ never in a published build.
   having no Open Library match.
 - **runs:** the Runs tab. Spending across all of Holster comes first, moved here from Settings: this month against the
   budget, today, all time, the average per conversation, by model and by feature, and the monthly budget, which can be
-  changed on the computer running Holster. Then a row per run, newest first,
+  changed on the computer running Holster or, on the published site, by the owner. Then a row per run, newest first,
   up to 50: what it did, what was asked, when, its tokens, how long the AI took and its cost. A run is one press of a
   button, however many requests it takes. A run that stopped early shows the most it could have cost.
   Opening a run shows what it came back with, as it was then. For a search: the summary, the target's
@@ -112,8 +113,14 @@ never in a published build.
   found, it says so and keeps the ones it has.
 - **replacing:** a search found too few, and its empty place says it's finding another. The others stay put.
 - **error:** what went wrong, and **Try again**. Everything already loaded stays.
-- **unavailable:** no AI server, or this device needs the access code. Says what to do.
+- **unavailable:** no AI server. Says what to do.
   Saved percentages and suggestions still show, even a set from earlier answers.
+- **no-access:** on the published site, for an account not on the list. Says AI isn't turned on for it and that the
+  rest of Holster works as usual. No AI buttons, and no code to enter. Percentages still show. On the Admin page, only
+  Reading nutrition shows, with no tabs.
+- **spent:** this month's budget is used up. Says when it starts again, and offers nothing that would spend. Books
+  already found stay, and can still be added to the library.
+- **live:** the Admin page for the owner on the published site: Insights and Runs, with the budget.
 
 ### A suggested book
 
@@ -260,6 +267,27 @@ Another 15 are requested only when you press Search for books or Show more, or T
 when the answers are different, or after three Not for me in a row in that set (not counting any
 answered Not right now or Already know it), which also drops the candidates not yet shown.
 
+### AI on the published site
+
+The site stays on GitHub Pages. A Supabase function, `holster-ai`, holds the Anthropic key and runs the same four
+jobs as the companion server, with the same prompts, checks and prices: finding books, the summary, Classify, and Ask on
+a book's page. The dev server keeps its own AI, key, budget and cost log, so a prompt can be tried with a restart.
+
+- **Access:** anyone can create a Holster account, so signing in isn't enough. A list in the database says who can use
+  AI, and James is the only one on it to begin with. The function checks the sign-in, then the list, before anything
+  is spent. People can't read the list or add themselves. One person on it is the owner, who sees Runs.
+- **Budget:** each person on the list has a monthly limit, and there's one for everyone together, $5 to begin with, which the
+  owner can change in Runs. Months start on the 1st, in UTC.
+- **Spending:** before a request starts, its highest possible cost is recorded, in one step that also checks both limits, so
+  requests at the same moment can't overspend together. When it ends, the real cost replaces it. If it's cut
+  off, the highest cost stands.
+- **Kept:** who asked, when, which job, tokens, time and cost. Never the prompt, the answer or what was read.
+- **If something's wrong:** with no key, a list that can't be read or a budget that can't be checked, nothing is sent
+  to the AI.
+- **Requests** are accepted only from the published site.
+- **Turning it off:** removing the key from Supabase stops the AI there at once.
+- **Removed:** the access code that let a phone use the dev server's AI. A phone uses the published site.
+
 ### Recommendations over MCP
 
 Holster's MCP server gives the reader's own AI, such as Claude, the same method. Added on 2026-12-23.
@@ -281,14 +309,14 @@ Holster's MCP server gives the reader's own AI, such as Claude, the same method.
 Nothing new in the app itself. Playwright is added for tests.
 
 - Framework / build: vite, because Holster already uses it
-- Backend and data: the existing companion server and Supabase
+- Backend and data: Supabase, and the companion server during development
 - Model: Claude Haiku 5.5, set in `server/pricing.json`
-- Hosting: James's computer, where the companion server runs
+- Hosting: GitHub Pages for the site and a Supabase function for its AI. The companion server runs on James's computer
 - Tests: Vitest for calculations, server and pools; Playwright for the page
 
 ## Acceptance tests
 
-In `tests/acceptance/suggestions.spec.ts`. They use sample data, the demo library and mock
+In `tests/acceptance/suggestions.spec.ts` and `live.spec.ts`. They use sample data, the demo library and mock
 AI answers. The sample library has 9 Read books: 3 in 2026, 2 in 2025, 1 in 2024, 1 in
 2022, 1 with no year, and 1 with no Open Library match.
 
@@ -344,6 +372,18 @@ When something's wrong
 - An error says what happened, offers Try again and keeps the percentages.
 - With no AI server, it says so, offers no AI buttons and keeps the percentages.
 
+On the published site
+- Without AI access, Recommendations says so, offers no AI buttons and asks for no code.
+- Without AI access, Admin shows only Reading nutrition, with no spending or runs.
+- Without AI access, Ask on a book's page says so in place of the question box.
+- With the budget used up, it says when it starts again, keeps the books and offers nothing that would spend.
+- For the owner, Admin has Insights and Runs, but not Rules.
+- For the owner, Runs shows spending and what each run cost, and the budget can be changed there.
+
+The function is tested with mock answers and a throwaway local database, never the live one: no sign-in, an expired
+one, an account not on the list, someone who isn't the owner changing the budget, a used-up budget, two requests at once
+when only one fits, a request cut off part-way, and another website.
+
 Vitest covers what the page can't show: target sums, weights that don't total 100, dropping
 unmatched and already read books, when a new pool is requested, and the budget.
 
@@ -355,6 +395,16 @@ unmatched and already read books, when a new pool is requested, and the budget.
    dark and phone.
 3. **Ship:** a pull request. Before real use, James runs migration 008 and adds
    `ANTHROPIC_API_KEY`. Show me: real classifications of a few books and what they cost.
+
+### AI on the published site
+
+Starts once the structure pass is approved, or sooner if James says so.
+
+1. **Database and function,** tested with mock answers.
+2. **App:** the published site calls the function, and Runs appears for the owner.
+3. **Separate review** of access and spending, before any real key is used.
+4. **Going live:** James runs migration 009, makes a separate Anthropic key with its own spending limit, adds it to Supabase,
+   and approves the deploy and the merge. Show me: a real search on James's phone, and what it cost.
 
 ## Open questions
 
