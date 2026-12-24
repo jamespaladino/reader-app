@@ -130,7 +130,7 @@ export function ConnectedAppsSettings() {
           return <li key={app.key} className="flex items-center gap-4">
             <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-muted [&_svg]:size-5">{logoFor(app.name)}</span>
             <div className="min-w-0 flex-1">
-              <h3 className="truncate font-sans text-base font-medium">{name}</h3>
+              <h3 className="settings-item-title truncate">{name}</h3>
               <p className="text-sm text-muted-foreground">{revoking === app.key ? 'Disconnecting…'
                 : 'Last connected ' + new Date(app.connectedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</p>
             </div>
@@ -140,7 +140,7 @@ export function ConnectedAppsSettings() {
           </li>
         })}
       </ul>}
-    <h3 className="mt-8 font-sans text-base font-medium">Connect an app</h3>
+    <h3 className="settings-item-title mt-8">Connect an app</h3>
     <div className="mt-3 grid w-full grid-cols-2 gap-2 sm:grid-cols-4">
       {clients.map(({ name, logo, href, copy: copied }) => {
         const onClick = copied && (() => void copy(copied.text, copied.done))

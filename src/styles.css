@@ -264,7 +264,7 @@ body[data-entry-page] .mobile-bar { display: none !important; }
 .settings-page > .page-heading + section { padding-top: 0; }
 .settings-data-rows { width: 100%; }
 .settings-data-row { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: .85rem; padding: .85rem 0; }
-.settings-data-row h3 { font-family: inherit; font-size: .95rem; font-weight: 600; line-height: 1.35; }
+.settings-data-row h3, .settings-item-title { font-family: inherit; font-size: .95rem; font-weight: 600; line-height: 1.35; }
 .settings-data-row p { color: var(--muted-foreground); font-size: .875rem; margin-top: .24rem; }
 .settings-data-row [data-slot="button"] { justify-self: end; white-space: normal; }
 .settings-data-status { grid-column: 1 / -1; min-width: 0; }
