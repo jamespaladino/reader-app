@@ -1,7 +1,8 @@
 // The hosted MCP server's HTTP handler, with a stand-in token check and the demo library: no Supabase involved.
 import { describe, expect, it } from 'vitest'
 import type { LibrarySource } from '../server/library-source.ts'
-import { createRemoteHandler, supabaseVerifier } from '../server/remote-mcp.ts'
+import { supabaseVerifier } from '../server/auth.ts'
+import { createRemoteHandler } from '../server/remote-mcp.ts'
 import { demoEntries } from '../src/demo'
 
 const resource = 'https://project.supabase.co/functions/v1/holster-mcp'

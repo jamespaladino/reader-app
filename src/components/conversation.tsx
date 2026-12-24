@@ -414,7 +414,7 @@ export function ConversationView({ notebook, book, close, changed }: {
   const composer = <div className="grid w-full gap-2">
     {error && <p role="alert" className="justify-self-start rounded-md bg-background px-2 py-1 text-sm text-destructive">{error}</p>}
     {!status ? <p role="status" className="flex items-center gap-2 justify-self-start rounded-md bg-background px-2 py-1 text-sm text-muted-foreground"><Spinner /> Connecting…</p>
-    : !status.available ? <Alert><AlertTitle>The companion isn't set up</AlertTitle><AlertDescription>{status.message}</AlertDescription></Alert>
+    : !status.available ? <Alert><AlertTitle>AI isn’t available</AlertTitle><AlertDescription>{status.message}</AlertDescription></Alert>
     : status.locked ? <div className="rounded-lg border bg-background p-3"><Unlock unlocked={setStatus} /></div>
     // The box sits on a backing of the surface colour, rounded at the top like the box and square at the bottom, so
     // text scrolling behind it doesn't show through the box's rounded bottom corners.

@@ -70,6 +70,7 @@ function providerError(error: unknown) {
     const status = error.status ?? 502
     if (status === 401 || status === 403) return new ProviderError('The server\'s Anthropic API key was rejected. Check ANTHROPIC_API_KEY.', 502)
     if (status === 429) return new ProviderError('Anthropic is rate limiting requests. Try again in a minute.', 429)
+    if (/credit balance/i.test(error.message)) return new ProviderError('Holster’s AI has run out of credit. Everything else still works.', 402)
     if (status === 400) return new ProviderError('Anthropic rejected the request: ' + error.message, 502)
     if (status >= 500) return new ProviderError('Anthropic is having trouble right now. Try again shortly.', 503)
     return new ProviderError('The AI request failed (' + status + ').', 502)

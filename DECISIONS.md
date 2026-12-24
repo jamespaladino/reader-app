@@ -3,9 +3,10 @@
 One line per decision, newest first: the date, what was decided and why. Include
 reverts and anything that was rejected, since git records what changed but not why.
 
-- 2026-12-23: Proposed: AI on the published site through a Supabase function, rather than Cloudflare, because sign-in and
-  the library are already there. A list decides who can use it, because anyone can make an account.
-  The dev server keeps its own AI and budget, and its access code for phones goes. Waiting for James's approval.
+- 2026-12-23: AI on the published site runs in a Supabase function rather than on Cloudflare, because sign-in and the
+  library are already there. James left out an access list, spending limits and a cost log while testing: he
+  accepts that anyone who makes an account can use up the $5 of credit. The build starts before the structure pass is approved, at
+  his request. The access code for using the dev server from a phone stays for now.
 - 2026-12-23: Kept James's new instructions, the reach labels, the AI's order and the matching summary: `guide-prompt`
   is merged into `suggestions`. Reverting that one merge brings back the old instructions and ranking.
 - 2026-12-23: The summary says what the list is for, not how it's balanced, at James's request. Books now come in

@@ -1,5 +1,5 @@
 # Builds Holster and publishes it to GitHub Pages on every push to main.
-# Pages serves static files only, so the reading companion (Ask), which runs in the Vite server, isn't available there.
+# Pages serves static files only, so its AI runs in the holster-ai Supabase function.
 name: Deploy to GitHub Pages
 
 on:
@@ -34,6 +34,8 @@ jobs:
           # Supabase's URL and publishable key are meant for the browser; they're set as repository variables.
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          # The function that holds the AI key (see "AI on the published site" in the README).
+          VITE_HOLSTER_AI_URL: ${{ vars.VITE_SUPABASE_URL }}/functions/v1/holster-ai
           # Optional; a browser key restricted to the Books API and this site.
           VITE_GOOGLE_BOOKS_API_KEY: ${{ vars.VITE_GOOGLE_BOOKS_API_KEY }}
       - uses: actions/upload-pages-artifact@v3
