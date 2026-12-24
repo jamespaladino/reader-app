@@ -276,6 +276,7 @@ body[data-entry-page] .mobile-bar { display: none !important; }
 .settings-data-row { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 1rem; min-height: 3.5rem; padding: .75rem 0; }
 .settings-data-row h3, .settings-item-title { font-family: inherit; font-size: .95rem; font-weight: 600; line-height: 1.25rem; }
 .settings-data-row p { color: var(--muted-foreground); font-size: .875rem; line-height: 1.25rem; margin-top: .25rem; }
+.settings-card .settings-data-row h2 + p { margin-top: 0; }
 .settings-data-row [data-slot="button"] { justify-self: end; white-space: normal; }
 .detail-page { container: detail / inline-size; }
 .back-button { margin: 0 0 1.35rem -.55rem; }
