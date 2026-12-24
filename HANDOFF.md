@@ -32,8 +32,8 @@ Rewritten at the end of every session, so the next one starts where this one sto
   About MCP in general: Not reviewed. Next step, if he wants it: move feedback to a
   Supabase table so MCP and other devices know about Not for me.
 - Then James's own instructions for Guide me and Ask, tried on `guide-prompt` and merged into `suggestions`. Each book
-  has a reach (close, adjacent or stretch), and books keep the AI's order instead of being re-sorted. Not deployed to
-  MCP, which also still has the old five things to develop. Not reviewed yet.
+  has a reach (close, adjacent or stretch), and books keep the AI's order instead of being re-sorted. Deployed to
+  MCP on 2026-12-23 (version 7), with the fifteen things to develop. Not tried there with a real AI, or reviewed, yet.
 - `.review/new-tests.patch` holds the updated acceptance tests. They wait for James to install
   and approve them. Most locked tests fail until then, because they describe the old page.
 
