@@ -238,6 +238,9 @@ Runs on the Admin page. Classify and Suggest return JSON, which the server check
   the type if one is chosen,
   top authors and genres, up to 60 titles with ratings (highest rated and most recent
   first), up to 30 To Read titles, and recent feedback.
+  The AI finds books that develop what the reader wants in a form they're likely to enjoy and finish. It labels each
+  close, adjacent or stretch, by how far it is from what they read now: 6, 6 and 3, or 3, 6 and 6 with Surprise. Runs
+  shows the label. Ranking doesn't use it.
 
 - **Summary:** sent at the same moment as Suggest, with the same information, so there's something to
   read while the books are being found. The AI writes it without thinking first, which is what makes it

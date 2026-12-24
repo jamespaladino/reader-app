@@ -2,7 +2,7 @@
 import type { Entry, Metadata, Reading, Status } from '../library.ts'
 import type { UsageSummary } from '../ai/types.ts'
 import type { Weights } from '../insights/classification.ts'
-import type { Need, SuggestRequest } from './requests.ts'
+import type { Need, Reach, SuggestRequest } from './requests.ts'
 
 export type { Weights }
 export type Classification = { weights: Weights; benefits: string[]; rationale: string; model: string }
@@ -18,8 +18,9 @@ export const wayOf = (id: SetId): Way => id === 'prompt' ? 'prompt' : 'questions
 export const setNames: Record<SetId, string> = { reading: 'From your reading', answers: 'With your answers', prompt: 'From your prompt' }
 
 // `genres` are the AI's, used only for ranking. A book added to the library gets Open Library's.
+// `reach` is missing on books found before the AI was asked for it.
 // `benefits` are what the AI said it develops this time, in the words of the request. A saved classification may word them differently.
-export type Candidate = { workId: string; book: Metadata; genres: string[]; classification: Classification; reason: string; benefits?: string[] }
+export type Candidate = { workId: string; book: Metadata; genres: string[]; classification: Classification; reason: string; benefits?: string[]; reach?: Reach }
 
 // want, reading, read: added to the library there. no: Not for me.
 export type Action = 'want' | 'reading' | 'read' | 'no'

@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { archetypes } from '../src/insights/classification.ts'
 import { toHundred } from '../src/suggestions/nutrition.ts'
 import { classifySystem, suggestInstructions, summarySystem } from '../src/suggestions/prompts.ts'
-import { candidateCount, classifyBatch, promptLimit, type Classified, type ClassifyResponse, type Need, type SuggestResponse, type SummaryResponse } from '../src/suggestions/requests.ts'
+import { candidateCount, classifyBatch, promptLimit, reaches, type Classified, type ClassifyResponse, type Need, type SuggestResponse, type SummaryResponse } from '../src/suggestions/requests.ts'
 import { mockCandidates } from './suggestions-mock.ts'
 
 const text = (max: number) => z.string().max(max)
@@ -116,6 +116,8 @@ export function classifyJob(body: unknown): Job {
 export const suggestedShape = z.object({
   fiction: z.boolean(), title: z.string().trim().min(1).max(500), author: z.string().trim().min(1).max(200),
   genres: z.array(z.string().trim().min(1).max(60)).transform(genres => genres.slice(0, 3)), reason: z.string().trim().min(1).max(600),
+  // Only a label, so a book isn't lost over it.
+  reach: z.enum(reaches).optional().catch(undefined),
 })
 
 const mockNeed = { artist: 50, warrior: 15, philosopher: 35, benefits: ['empathy', 'presence', 'perspective'] }
@@ -131,10 +133,10 @@ export function suggestJob(body: unknown): Job {
     .filter(book => !known.has(book.title.toLowerCase()) && allowed(book.fiction))
     .map(book => ({ book, gap: archetypes.reduce((sum, name) => sum + Math.abs(book[name.toLowerCase() as 'artist' | 'warrior' | 'philosopher'] - input.target[name]), 0) }))
     .sort((a, b) => fits(a.book) - fits(b.book) || a.gap - b.gap).slice(0, candidateCount)
-    .map(({ book }) => ({ ...book, rationale: 'A mock classification. No AI was called.', reason: 'A mock reason. No AI was called.' }))
+    .map(({ book }, index) => ({ ...book, reach: reaches[index % reaches.length], rationale: 'A mock classification. No AI was called.', reason: 'A mock reason. No AI was called.' }))
   return {
     feature: 'suggest-books', tier: 'batch', system: suggestInstructions(input.prompt), message: JSON.stringify(input),
-    schema: listOf({ title: string, author: string, fiction: { type: 'boolean' }, genres: strings, reason: string }, input.prompt ? { need: object(mixed) } : {}),
+    schema: listOf({ title: string, author: string, reach: { type: 'string', enum: reaches }, fiction: { type: 'boolean' }, genres: strings, reason: string }, input.prompt ? { need: object(mixed) } : {}),
     mock: JSON.stringify({ ...(input.prompt && { need: mockNeed }), books: mock }),
     parse(answer, model): SuggestResponse | undefined {
       const books = parseBooks(answer, (item, classified) => {

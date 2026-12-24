@@ -105,12 +105,13 @@ function Search({ output, placeOf }: { output: SearchOutput; placeOf: Suggestion
     <Part title={'Books found (' + candidates.length + ')'}>
       <p className="text-muted-foreground">Ranked as they were then. The AI took {duration(took.aiMs)}, then finding and saving the books took {duration(took.ms - took.aiMs)}.</p>
       <ol className="grid grid-cols-1">
-        {candidates.map(({ candidate: { workId, book, genres, classification, reason }, gap, score, reasons, out }, index) => {
+        {candidates.map(({ candidate: { workId, book, genres, classification, reason, reach }, gap, score, reasons, out }, index) => {
           const place = placeOf(output, workId)
           return <Found key={workId} title={index + 1 + '. ' + book.title} authors={book.authors} classification={classification}
             mark={place === 'declined' ? 'Not for me' : place ? 'Shown' : out ? 'Left out' : undefined}
             facts={about => [
               ['Why this book', reason],
+              ...reach ? [['Reach', reach] as [string, ReactNode]] : [],
               ['From target', gap + ' points'],
               ['Score', [signed(score), ...reasons.map(({ label, points }) => `${label} (${signed(points)})`)].join(' · ')],
               ...about,

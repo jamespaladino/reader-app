@@ -125,6 +125,14 @@ describe('the classify and suggest routes', () => {
     expect((await post(url + '/suggest', { ...reader, type: 'poetry' })).status).toBe(400)
   })
 
+  it('keeps how far each book reaches, and never loses a book over that label', async () => {
+    const suggested = (title: string, reach?: string) => ({ title, author: 'Someone', fiction: true, genres: [], reason: 'Because.', ...(reach && { reach }), ...good })
+    const provider = answering({ books: [suggested('Near', 'close'), suggested('Odd', 'far'), suggested('None')] })
+    const url = await serve(createCompanion({ env: { HOLSTER_DATA_DIR: dir }, provider }))
+    const { books: found } = await (await post(url + '/suggest', reader)).json()
+    expect(found.map((book: { title: string; reach?: string }) => [book.title, book.reach])).toEqual([['Near', 'close'], ['Odd', undefined], ['None', undefined]])
+  })
+
   it('sends a prompt with its own instruction, and refuses a blank or very long one', async () => {
     const seen: ProviderRequest[] = []
     const url = await serve(createCompanion({ env: { HOLSTER_DATA_DIR: dir }, provider: answering({ books: [{ title: 'A novel', author: 'Someone', fiction: true, genres: [], reason: 'Because.', ...good }] }, seen) }))

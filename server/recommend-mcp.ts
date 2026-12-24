@@ -10,7 +10,7 @@ import { developsOf, excluded, explainRank, setSize, wantedOf } from '../src/sug
 import { inWords, suggestInstructions } from '../src/suggestions/prompts.ts'
 import { questions, wantedType, wantsNovelty } from '../src/suggestions/questions.ts'
 import { readerSummary } from '../src/suggestions/reader.ts'
-import { candidateCount, promptLimit, type Need } from '../src/suggestions/requests.ts'
+import { candidateCount, promptLimit, reaches, type Need } from '../src/suggestions/requests.ts'
 import { blankSaved, type Answers, type Candidate, type Classification, type QuestionId } from '../src/suggestions/types.ts'
 import type { LibrarySource } from './library-source.ts'
 import { checkClassified, checkNeed, suggestedShape } from './suggestions.ts'
@@ -36,6 +36,7 @@ export const rankInput = z.object({ ...ask,
   title: z.string().describe('Without its subtitle.'), author: z.string().describe('Full name.'), fiction: z.boolean(), genres: z.array(z.string()),
   artist: z.number(), warrior: z.number(), philosopher: z.number().describe('The three weights are multiples of 5 that total 100.'),
   benefits: z.array(z.string()).describe('3 to 6.'), rationale: z.string().describe('Why the weights fall as they do.'), reason: z.string().describe('Why it suits this reader.'),
+  reach: z.enum(reaches).optional().describe('How far it is from what they read now.'),
 })).min(1).max(30) })
 type Ask = z.infer<typeof briefInput>
 
