@@ -13,7 +13,7 @@ export function SettingsHeader({ title, description }: { title: string; descript
   return <header className="settings-header"><h2>{title}</h2>{description && <p>{description}</p>}</header>
 }
 
-export type SettingsSection = { id: string; label: string; icon: LucideIcon; value?: string; destructive?: boolean; content: ReactNode }
+export type SettingsSection = { id: string; label: string; icon: LucideIcon; value?: string; content: ReactNode }
 
 export function PhoneSettings({ name, email, avatar, account, groups, signOut, close }: {
   name: string; email?: string; avatar: ReactNode
@@ -48,7 +48,7 @@ export function PhoneSettings({ name, email, avatar, account, groups, signOut, c
         </ListCard>
         {groups.map((group, index) => <ListCard key={index} icons>
           {group.map(section => <ListRow key={section.id} button onClick={() => setOpenId(section.id)} title={section.label} value={section.value}
-            destructive={section.destructive} media={<ItemMedia variant="icon"><section.icon className="size-5" /></ItemMedia>} />)}
+            media={<ItemMedia variant="icon"><section.icon className="size-5" /></ItemMedia>} />)}
         </ListCard>)}
         {/* No arrow: it acts at once rather than opening a section. */}
         {signOut && <ListCard icons>

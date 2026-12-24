@@ -46,7 +46,7 @@ import { toast } from 'sonner'
 import { Textarea } from '@/components/ui/textarea'
 import { BlankState, ConfirmDelete, Cover, FormField, Menu, MenuSub, Modal, Page, PageLoader, Popover, SelectionCheckbox, Stars, usePhone, WithTooltip } from './components/common'
 import { PhoneSettings, SettingsHeader } from './components/settings-page'
-import { DeleteAccountSettings } from './components/delete-account'
+import { DeleteAccountRow } from './components/delete-account'
 import { authorizationIdFrom, ConnectedAppsSettings, consentRoute, OAuthConsent } from './components/oauth'
 
 const BookSearch = lazy(() => import('./components/book-search'))
@@ -294,7 +294,7 @@ function AccountSettings({ user }: { user: Session['user'] }) {
     <SettingsHeader title="Account" />
     <div className="settings-data-rows">
       <dl><div className="settings-data-row">
-        <dt className="text-sm font-medium">Email</dt>
+        <dt className="settings-item-title">Email</dt>
         <dd className="flex min-w-0 max-w-[70vw] flex-wrap items-center justify-end gap-2 text-right text-sm text-muted-foreground">
           <span className="min-w-0 wrap-anywhere">{email}</span>
           <Button variant="outline" size="icon-sm" aria-label="Change email" title="Change email"
@@ -303,7 +303,7 @@ function AccountSettings({ user }: { user: Session['user'] }) {
       </div></dl>
       <form onSubmit={event => { event.preventDefault(); void saveName() }}>
         <Field orientation="horizontal" className="settings-data-row">
-          <FieldLabel htmlFor={nameId}>Name</FieldLabel>
+          <FieldLabel htmlFor={nameId} className="settings-item-title">Name</FieldLabel>
           <Input id={nameId} value={name} autoComplete="given-name" maxLength={80} readOnly={saving} aria-busy={saving}
             className="w-[min(15rem,60vw)]" aria-invalid={Boolean(feedback)} aria-describedby={feedback ? nameId + '-error' : undefined}
             onChange={event => { setName(event.target.value); setFeedback('') }}
@@ -311,6 +311,7 @@ function AccountSettings({ user }: { user: Session['user'] }) {
         </Field>
         {feedback && <p id={nameId + '-error'} role="alert" className="text-right text-sm text-destructive">{feedback}</p>}
       </form>
+      <DeleteAccountRow userId={user.id} />
     </div>
     {changingEmail && <ChangeEmail currentEmail={email} close={() => setChangingEmail(false)} />}
   </section>
@@ -851,7 +852,6 @@ function Workspace({ session }: { session: Session | null }) {
     </section>
   </>
   const activitySettings = importStatus && <section><SettingsHeader title="Activity" /><JobActivity status={importStatus} icon={ArrowDownToLine} open={() => { window.location.hash = 'import' }} /></section>
-  const deleteSettings = session && <DeleteAccountSettings userId={session.user.id} />
   const themeLabel = { system: 'System', light: 'Light', dark: 'Dark' }[theme]
   // The library's display choices, shared by the display popover and the phone's menu.
   const gridView = prefs.preferred_library_view !== 'list'
@@ -1025,7 +1025,6 @@ function Workspace({ session }: { session: Session | null }) {
           {session && <ConnectedAppsSettings />}
           {dataSettings}
           {activitySettings}
-          {deleteSettings}
         </Page> : entry ? <BookDetail key={entry.id} entry={entry} notebook={notebook} notebookRevision={notebookRevision}
           notebookMatch={notebookSearch?.entryId === entry.id ? notebookSearch.match : undefined}
           back={() => { window.location.hash = originLabels[bookOrigin] ? bookOrigin : 'all' }}
@@ -1196,7 +1195,6 @@ function Workspace({ session }: { session: Session | null }) {
           ...session ? [{ id: 'mcp', label: 'MCP', icon: Code, content: <ConnectedAppsSettings /> }] : [],
           { id: 'data', label: 'Import & export', icon: ArrowDownUp, content: dataSettings },
           ...activitySettings ? [{ id: 'activity', label: 'Activity', icon: ArrowDownToLine, content: activitySettings }] : []],
-        ...deleteSettings ? [[{ id: 'delete', label: 'Delete account', icon: Trash2, destructive: true, content: deleteSettings }]] : [],
       ]} />}
     {!isImport && <nav className="mobile-bar" aria-label="Mobile navigation">
       <Button variant="ghost" className="text-muted-foreground" asChild><a href="#home" aria-label="Home" title="Home" aria-current={isHome ? 'page' : undefined}><House className="size-5" /></a></Button>

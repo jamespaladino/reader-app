@@ -279,9 +279,9 @@ export function ListCard({ children, icons = false, className }: { children: Rea
 
 // One row in a ListCard: an icon or picture, the label, and on the right the current value in muted text, then
 // `end` (a control, or an arrow). As a button it opens something, and shows a right arrow unless `end` says otherwise.
-export function ListRow({ media, title, description, value, end, destructive, button = false, className, ...props }:
+export function ListRow({ media, title, description, value, end, button = false, className, ...props }:
   Omit<ComponentProps<'button'>, 'title' | 'value'> & {
-    media?: ReactNode; title: string; description?: string; value?: string; end?: ReactNode; destructive?: boolean
+    media?: ReactNode; title: string; description?: string; value?: string; end?: ReactNode
     button?: boolean
   }) {
   const body = <>
@@ -296,7 +296,7 @@ export function ListRow({ media, title, description, value, end, destructive, bu
     </ItemActions>}
   </>
   // 44px rows, the iOS standard list height.
-  const classes = cn('min-h-11 rounded-none px-4 py-0', destructive && 'text-destructive', className)
+  const classes = cn('min-h-11 rounded-none px-4 py-0', className)
   return button
     ? <Item asChild className={cn(classes, 'text-left hover:bg-muted')}><button type="button" {...props}>{body}</button></Item>
     : <Item className={classes}>{body}</Item>

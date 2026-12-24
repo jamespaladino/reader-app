@@ -1,4 +1,4 @@
-// The last section of Settings, for signed-in readers: a single row, so its title is a row's title.
+// The last row of Settings' Account section.
 import { useState } from 'react'
 import { Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -7,7 +7,7 @@ import { supabase } from '@/store'
 import { errorMessage } from './book-forms'
 import { ConfirmDelete } from './common'
 
-export function DeleteAccountSettings({ userId }: { userId: string }) {
+export function DeleteAccountRow({ userId }: { userId: string }) {
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -21,15 +21,11 @@ export function DeleteAccountSettings({ userId }: { userId: string }) {
     catch (cause) { setError(errorMessage(cause)); setBusy(false) }
   }
 
-  return <section>
-    <div className="settings-data-rows">
-      <div className="settings-data-row">
-        <div><h2 className="settings-item-title">Delete account</h2><p>Permanently delete your account and its data</p></div>
-        <Button variant="destructive" onClick={() => { setError(''); setAsking(true) }}><Trash2 /> Delete account</Button>
-      </div>
-    </div>
+  return <div className="settings-data-row">
+    <div><h3>Delete account</h3><p>Permanently delete your account and its data</p></div>
+    <Button variant="destructive" onClick={() => { setError(''); setAsking(true) }}><Trash2 /> Delete account</Button>
     {asking && <ConfirmDelete title="Delete your account?" action="Delete account" busy={busy} error={error}
       description="This deletes your library, notes, photos and conversations, and disconnects your apps. It can’t be undone."
       close={() => setAsking(false)} confirm={() => void confirm()} />}
-  </section>
+  </div>
 }
