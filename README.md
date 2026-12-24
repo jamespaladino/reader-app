@@ -83,7 +83,7 @@ Ask questions about a book, or about a highlight in its Notebook, and keep the c
 - `HOLSTER_MONTHLY_BUDGET_USD`: the most the companion may spend in a calendar month (default 5). Once you change the budget on the Admin page, that value is used instead.
 - `HOLSTER_AI_PROVIDER=mock`: optional, for free canned answers while trying things out.
 
-Restart `npm run dev` (or `npm run build && npm run preview`) after changing them. The companion runs inside the Vite dev and preview servers at `/api/companion`; a static deployment has no companion.
+Restart `npm run dev` (or `npm run build && npm run preview`) after changing them. The companion runs inside the Vite dev and preview servers at `/api/companion`; the published site uses a function instead (see AI on the published site).
 
 **Models.** Answers use the Standard tier: Claude Haiku 5.5 at low effort, up to 1,500 output tokens. At $0.10 per million input tokens and $0.50 per million output tokens, a typical question with a passage costs well under a tenth of a cent. Models, limits and prices are set in `server/pricing.json`.
 
@@ -96,6 +96,14 @@ Restart `npm run dev` (or `npm run build && npm run preview`) after changing the
 **What is sent.** Each question sends the book's title, authors, year and publisher description, the attached passages and notes, the reading angle (when set in Context), the titles of other books you've read (only when library context is on), and the most recent part of the conversation (up to 16 turns or about 16,000 characters). The whole conversation stays in the Notebook. Nothing is sent until you ask a question. Photos are read on your device and never sent.
 
 **Security limits of this prototype.** There are no user accounts on the companion server. Requests from this computer are always allowed; other devices need the access code, which the server remembers in an HttpOnly cookie. Requests from other websites are refused. The phone reaches the dev server over plain HTTP, so the code and conversations cross your Wi-Fi unencrypted: use it only on a network you trust, and never expose the server to the internet.
+
+## AI on the published site
+
+The published site's AI runs in the `holster-ai` Supabase function, for anyone signed in. It has no spending limit of its own, so use a separate Anthropic key with prepaid credit and auto-reload off.
+
+1. Add the key in Supabase, under **Edge Functions → Secrets**, as `ANTHROPIC_API_KEY`. Remove it to turn the AI off.
+2. Deploy from this folder: `supabase functions deploy holster-ai --no-verify-jwt --project-ref <project-ref>`. The function checks every request's sign-in itself. Deploy again after changing `server/`, `src/ai/prompt.ts` or `src/suggestions/`.
+3. Publish the site. The Pages workflow sets `VITE_HOLSTER_AI_URL`, which is what makes a build use the function. Without it, the app uses the companion server.
 
 ## Use your library from Claude (MCP)
 

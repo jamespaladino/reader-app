@@ -19,6 +19,10 @@ export function ratesFor(model: string) {
   return rates
 }
 
+export function hasRates(model: string) {
+  try { ratesFor(model); return true } catch { return false }
+}
+
 // The provider's output count already includes reasoning tokens, and its input count excludes cached tokens,
 // so each token is priced exactly once.
 export function costOf(model: string, tokens: TokenCounts) {

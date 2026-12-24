@@ -4,10 +4,10 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { resolve } from 'node:path'
 import { z } from 'zod'
-import { contextBlock, fitContext, recentTurns, systemPrompt } from '../src/ai/prompt.ts'
-import type { ChatEvent, JobEvent, ChatRequest, CompanionStatus, UsageSummary } from '../src/ai/types.ts'
+import type { ChatEvent, JobEvent, CompanionStatus, UsageSummary } from '../src/ai/types.ts'
 import { BudgetExceeded, createBudget, type Budget } from './budget.ts'
-import { costOf, ratesFor, tiers, worstCaseCost } from './pricing.ts'
+import { chatPrompt, chatSchema } from './chat.ts'
+import { costOf, hasRates, tiers, worstCaseCost } from './pricing.ts'
 import { classifyJob, suggestJob, summaryJob, type Job } from './suggestions.ts'
 import { anthropicProvider, mockProvider, ProviderError, type ChatProvider } from './providers.ts'
 
@@ -17,31 +17,6 @@ export type Middleware = (req: IncomingMessage, res: ServerResponse, next: () =>
 const base = '/api/companion'
 const cookieName = 'holster_companion'
 const maxBodyBytes = 256 * 1024
-
-const text = (max: number) => z.string().max(max)
-const chatSchema = z.object({
-  tier: z.enum(['standard']),
-  feature: z.literal('conversation'),
-  bookId: text(100).optional(),
-  conversationId: text(100).optional(),
-  book: z.object({
-    title: text(500).min(1),
-    authors: z.array(text(200)).max(10),
-    publicationYear: z.number().int().optional(),
-    description: text(20_000).optional(),
-  }),
-  context: z.array(z.object({
-    kind: z.literal('passage'),
-    text: text(50_000).min(1),
-    pageNumber: z.number().int().optional(),
-    chapter: text(100).optional(),
-  })).max(20),
-  angle: text(2_000).optional(),
-  library: z.array(z.object({
-    title: text(500), authors: z.array(text(200)).max(10), status: z.enum(['read', 'reading']), rating: z.number().int().min(1).max(5).optional(),
-  })).max(200).optional(),
-  messages: z.array(z.object({ role: z.enum(['user', 'assistant']), content: text(50_000).min(1) })).min(1).max(200),
-}) satisfies z.ZodType<ChatRequest>
 
 export function providerFor(env: CompanionEnv): ChatProvider | undefined {
   if (env.HOLSTER_AI_PROVIDER === 'mock') return mockProvider()
@@ -81,7 +56,7 @@ export function createCompanion({ env, provider = providerFor(env), budget }: { 
     const recent = record && now - record.since < 10 * 60_000 ? record : { count: 0, since: now }
     if (recent.count >= 10) return json(res, 429, { error: 'Too many attempts. Wait ten minutes and try again.' })
     attempts.set(address, { ...recent, count: recent.count + 1 })
-    const { token } = z.object({ token: text(500) }).parse(JSON.parse(await readBody(req)))
+    const { token } = z.object({ token: z.string().max(500) }).parse(JSON.parse(await readBody(req)))
     if (!accessDigest) return json(res, 403, { error: 'HOLSTER_ACCESS_TOKEN is not set on the server, so only this computer can use the companion.' })
     if (!safeEqual(digest(token), accessDigest)) return json(res, 401, { error: 'That access code is not right.' })
     attempts.delete(address)
@@ -96,8 +71,7 @@ export function createCompanion({ env, provider = providerFor(env), budget }: { 
 
     const tier = tiers[request.tier]
     const model = provider.model ?? tier.model
-    const system = systemPrompt + '\n\nReading context:\n\n' + contextBlock(request.book, fitContext(request.context), { angle: request.angle, library: request.library })
-    const messages = recentTurns(request.messages)
+    const { system, messages } = chatPrompt(request)
     const inputChars = system.length + messages.reduce((sum, turn) => sum + turn.content.length, 0)
 
     // One answer at a time per conversation, so a double tap cannot pay twice.
@@ -248,10 +222,6 @@ export function createCompanion({ env, provider = providerFor(env), budget }: { 
       json(res, 500, { error: 'The companion server hit an error.' })
     })
   }
-}
-
-function hasRates(model: string) {
-  try { ratesFor(model); return true } catch { return false }
 }
 
 function json(res: ServerResponse, status: number, body: unknown) {

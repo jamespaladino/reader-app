@@ -4,6 +4,7 @@
 // Runs in the `holster-mcp` Supabase Edge Function (supabase/functions/holster-mcp) and, in tests, in Node.
 import { createMcpHandler } from '@modelcontextprotocol/server'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { supabaseVerifier } from './auth.ts'
 import { createLibraryServer } from './library-mcp.ts'
 import { supabaseSource, type LibrarySource } from './library-source.ts'
 
@@ -18,20 +19,6 @@ export interface RemoteOptions {
   // The library the token's reader can read and add notes to. Defaults to Supabase, queried with the token so
   // row-level security applies.
   sourceFor?: (token: string, userId: string) => LibrarySource
-}
-
-export function supabaseVerifier(supabaseUrl: string, supabaseKey: string) {
-  const issuer = supabaseUrl.replace(/\/$/, '') + '/auth/v1'
-  // One client for the life of the function, so the project's signing keys are fetched once and then cached.
-  const verifier = createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } })
-  return async (token: string) => {
-    // With asymmetric signing keys (ES256 or RS256), getClaims checks the signature and expiry locally.
-    const { data, error } = await verifier.auth.getClaims(token)
-    const claims = data?.claims
-    if (error || !claims || claims.iss !== issuer || claims.role !== 'authenticated' || !claims.sub) return null
-    if (typeof claims.exp !== 'number' || claims.exp * 1000 <= Date.now()) return null
-    return claims.sub
-  }
 }
 
 function readerClient(supabaseUrl: string, supabaseKey: string, token: string): SupabaseClient {

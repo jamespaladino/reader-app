@@ -34,8 +34,8 @@ Rewritten at the end of every session, so the next one starts where this one sto
 - Then James's own instructions for Guide me and Ask, tried on `guide-prompt` and merged into `suggestions`. Each book
   has a reach (close, adjacent or stretch), and books keep the AI's order instead of being re-sorted. Deployed to
   MCP on 2026-12-23 (version 7), with the fifteen things to develop. Not tried there with a real AI, or reviewed, yet.
-- `.review/new-tests.patch` holds the updated acceptance tests. They wait for James to install
-  and approve them. Most locked tests fail until then, because they describe the old page.
+- AI on the published site runs in the `holster-ai` function (`server/remote-ai.ts`), live since 2026-12-23. Not tried
+  with a real sign-in and the real AI, or reviewed, yet.
 
 ## Next, once the structure pass is approved
 

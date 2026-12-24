@@ -9,6 +9,7 @@ and for one-word options with more than one answer per question. The page was th
 Suggestions to Recommendations, and its Insights, Diagnostics and Usage tabs moved to an Admin page,
 where Diagnostics and Usage became one list of runs, and the rules a tab of their own.
 Later that day James made the page a flow of three steps, and the second way to ask became Ask.
+Then he asked for the AI to work on the published site too: see **AI on the published site**.
 
 ## Goal
 
@@ -35,7 +36,7 @@ what it develops in a reader, and have no benefits.
 - Vector embeddings or databases, collaborative filtering, complex machine learning
 - Discovery sliders, periodic suggestions, more archetypes, chat, paid features
 - Any change to Insights, Home, Library or the sidebar
-- AI on the GitHub Pages site, which has no server
+- Spending limits, access lists and a cost log for the published site's AI, while James is testing
 - Syncing suggestions and feedback between devices
 - Editing a classification in the app
 
@@ -112,7 +113,7 @@ never in a published build.
   found, it says so and keeps the ones it has.
 - **replacing:** a search found too few, and its empty place says it's finding another. The others stay put.
 - **error:** what went wrong, and **Try again**. Everything already loaded stays.
-- **unavailable:** no AI server, or this device needs the access code. Says what to do.
+- **unavailable:** no AI server, the published site's AI is turned off, or this device needs the access code. Says what to do.
   Saved percentages and suggestions still show, even a set from earlier answers.
 
 ### A suggested book
@@ -260,6 +261,18 @@ Another 15 are requested only when you press Search for books or Show more, or T
 when the answers are different, or after three Not for me in a row in that set (not counting any
 answered Not right now or Already know it), which also drops the candidates not yet shown.
 
+### AI on the published site
+
+The site stays on GitHub Pages. A Supabase function, `holster-ai`, holds the Anthropic key and does the companion
+server's four jobs, with the same prompts and checks: finding books, the summary, Classify, and Ask on a book's page.
+The dev server keeps its own key, budget and cost log, so a prompt can be tried with a restart.
+
+- Anyone signed in to Holster can use it. Without a valid sign-in, nothing is sent to the AI.
+- For now, the only spending limit is the credit on its Anthropic key. When that runs out, the page says so and the rest of
+  Holster still works. Costs are in the Anthropic Console; Runs stays on the dev server.
+- It stores nothing: no prompts, answers or costs.
+- Removing the key from Supabase turns it off.
+
 ### Recommendations over MCP
 
 Holster's MCP server gives the reader's own AI, such as Claude, the same method. Added on 2026-12-23.
@@ -281,9 +294,9 @@ Holster's MCP server gives the reader's own AI, such as Claude, the same method.
 Nothing new in the app itself. Playwright is added for tests.
 
 - Framework / build: vite, because Holster already uses it
-- Backend and data: the existing companion server and Supabase
+- Backend and data: Supabase, and the companion server during development
 - Model: Claude Haiku 5.5, set in `server/pricing.json`
-- Hosting: James's computer, where the companion server runs
+- Hosting: GitHub Pages for the site, a Supabase function for its AI, and James's computer for the companion server
 - Tests: Vitest for calculations, server and pools; Playwright for the page
 
 ## Acceptance tests
