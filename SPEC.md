@@ -247,8 +247,8 @@ Runs on the Admin page. Classify and Suggest return JSON, which the server check
   start at once. If it fails, the books come without it. Usage counts it as part of the search.
 
 The summary says
-what in the reader's reading, answers or prompt led to the list, in plain words, and names none of
-the books, because only five of the 15 show. Show more keeps the first summary.
+what in the reader's reading, answers or prompt led to the list, and what it's meant to help them develop, in plain words.
+It says nothing about the books themselves, because it's written before they're chosen. Show more keeps the first summary.
 
 The server drops any book that isn't the chosen type. Every candidate is matched on Open
 Library first. Unmatched books, books in your library as

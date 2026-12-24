@@ -3,6 +3,8 @@
 One line per decision, newest first: the date, what was decided and why. Include
 reverts and anything that was rejected, since git records what changed but not why.
 
+- 2026-12-23: The summary says what the list is for, not how it's balanced, at James's request. Books now come in
+  the AI's order, so nothing makes the list add up to the target.
 - 2026-12-23: Books are shown in the AI's order, at James's request, on the page and over MCP. Holster used to
   re-sort them by distance from the target, then a score, which could push down the AI's best picks. Both are still
   shown in Runs, to compare. Feedback now changes the next search, not the order of books already found.
