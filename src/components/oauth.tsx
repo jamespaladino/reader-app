@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Copy } from 'lucide-react'
 import { toast } from 'sonner'
 import type { OAuthAuthorizationDetails, OAuthGrant } from '@supabase/supabase-js'
+import { groupByApp, type ConnectedApp } from '@/connected-apps'
 import { supabase } from '@/store'
 import { errorMessage } from './book-forms'
 import { Button } from '@/components/ui/button'
@@ -142,14 +143,18 @@ export function ConnectedAppsSettings() {
   }
   useEffect(load, [])
 
-  async function revoke(grant: OAuthGrant) {
+  // Removes every connection the app holds. Any that fail stay listed, to try again.
+  async function disconnect(app: ConnectedApp) {
     if (!supabase) return
-    setRevoking(grant.client.id)
-    const { error } = await supabase.auth.oauth.revokeGrant({ clientId: grant.client.id })
+    const { oauth } = supabase.auth
+    setRevoking(app.key)
+    const results = await Promise.all(app.clientIds.map(async clientId => ({ clientId, error: (await oauth.revokeGrant({ clientId })).error })))
     setRevoking('')
-    if (error) { toast.error(errorMessage(error)); return }
-    toast.success(`Disconnected ${grant.client.name || 'the app'}.`)
-    setGrants(current => current?.filter(item => item.client.id !== grant.client.id))
+    const gone = results.filter(result => !result.error).map(result => result.clientId)
+    setGrants(current => current?.filter(grant => !gone.includes(grant.client.id)))
+    const failed = results.find(result => result.error)
+    if (failed) toast.error(errorMessage(failed.error))
+    else toast.success(`Disconnected ${app.name || 'the app'}.`)
   }
 
   return <section>
@@ -161,11 +166,11 @@ export function ConnectedAppsSettings() {
       {error ? <p role="alert" className="py-3 text-sm text-muted-foreground">{error}</p>
         : !grants ? <p role="status" className="py-3 text-sm text-muted-foreground">Loading…</p>
         : !grants.length ? <p className="py-3 text-sm text-muted-foreground">No apps are connected.</p>
-        : grants.map(grant => <div key={grant.client.id} className="settings-data-row">
-          <div><h3>{grant.client.name || 'Unnamed app'}</h3>
-            <p>Connected {new Date(grant.granted_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}{grant.client.uri ? ' · ' + host(grant.client.uri) : ''}</p></div>
-          <Button variant="outline" disabled={revoking === grant.client.id} onClick={() => void revoke(grant)}>
-            {revoking === grant.client.id ? 'Disconnecting…' : 'Disconnect'}</Button>
+        : groupByApp(grants).map(app => <div key={app.key} className="settings-data-row">
+          <div><h3>{app.name || 'Unnamed app'}</h3>
+            <p>Last connected {new Date(app.connectedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}{app.uri ? ' · ' + host(app.uri) : ''}</p></div>
+          <Button variant="outline" disabled={revoking === app.key} onClick={() => void disconnect(app)}>
+            {revoking === app.key ? 'Disconnecting…' : 'Disconnect'}</Button>
         </div>)}
     </div>
     {helping && <ConnectHelp close={() => setHelping(false)} />}
