@@ -663,7 +663,7 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
                 <ItemTitle className="wrap-anywhere">{shown.title || 'Untitled'}</ItemTitle>
                 <ItemDescription>{shown.authors.join(', ') || 'No author'}</ItemDescription>
               </ItemContent>
-              <ItemActions className="flex-wrap justify-end">
+              <ItemActions className="-mr-1.5 flex-wrap justify-end">
                 <span role="img" aria-label={state} title={state} className="flex size-8 items-center justify-center">
                   {attention ? <CircleAlert className="size-4 text-destructive" /> : book ? <CircleCheck className="size-4 text-success" /> : <Spinner className="size-4 text-muted-foreground" />}
                 </span>
@@ -725,7 +725,7 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
 
       {step === 'confirm' && <div className="grid gap-6">
         {/* A card for the total and one for each reading status; books already in the library are listed below. */}
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           {[{ label: 'Books to import', count: candidates.length }, ...byStatus.map(({ status, count }) => ({ label: statuses[status], count }))]
             .map(({ label, count }) => <Card key={label}><CardHeader><CardDescription>{label}</CardDescription>
               <CardTitle className="font-serif text-4xl font-normal tabular-nums">{count}</CardTitle></CardHeader></Card>)}
