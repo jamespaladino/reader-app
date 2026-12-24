@@ -1,12 +1,12 @@
 // Recommendations over MCP. The reader's own AI proposes the books and Holster does the rest, with the same code as the
-// Recommendations page: the brief says what to look for, and ranking checks the proposals and picks from them. No AI is called here.
+// Recommendations page: the brief says what to look for, then the proposals are checked and the first five that can be used are recommended. No AI is called here.
 // Not for me and the page's other feedback stay in the browser, so neither tool knows about them.
 import { z } from 'zod'
 import { blankBook, duplicate, localToday, statuses, type Entry } from '../src/library.ts'
 import { enoughCandidates, findBooks, linkedWorkId, tidyNames } from '../src/suggestions/match.ts'
 import { archetypes } from '../src/insights/classification.ts'
 import { readingShift, recentMinimum, recentYears, targetFor } from '../src/suggestions/nutrition.ts'
-import { developsOf, excluded, explainRank, setSize, wantedOf } from '../src/suggestions/pool.ts'
+import { developsOf, excluded, setSize, wantedOf } from '../src/suggestions/pool.ts'
 import { inWords, suggestInstructions } from '../src/suggestions/prompts.ts'
 import { questions, wantedType, wantsNovelty } from '../src/suggestions/questions.ts'
 import { readerSummary } from '../src/suggestions/reader.ts'
@@ -31,7 +31,7 @@ const repeatLimit = 2
 export const briefInput = z.object(ask)
 export const rankInput = z.object({ ...ask,
   need: z.object({ artist: z.number(), warrior: z.number(), philosopher: z.number().describe('Multiples of 5 that total 100.'), benefits: z.array(z.string()).describe('3 to 6.') })
-    .optional().describe('The need you worked out from the prompt, as the rules describe. It decides the ranking, so leave it out only when the prompt is just a topic or a kind of book, or there is none.'),
+    .optional().describe('The need you worked out from the prompt, as the rules describe. Leave it out only when the prompt is just a topic or a kind of book, or there is none.'),
   candidates: z.array(z.object({
   title: z.string().describe('Without its subtitle.'), author: z.string().describe('Full name.'), fiction: z.boolean(), genres: z.array(z.string()),
   artist: z.number(), warrior: z.number(), philosopher: z.number().describe('The three weights are multiples of 5 that total 100.'),
@@ -58,7 +58,7 @@ async function readerFor(source: LibrarySource, { prompt, type, already_suggeste
 export async function recommendationBrief(source: LibrarySource, args: Ask) {
   const reader = await readerFor(source, args)
   return [
-    `Follow these rules to choose ${candidateCount} candidates. Then call rank_recommendations with them, and with the same prompt, answers, type, already_suggested and new_direction you gave here${args.prompt ? ', and the need you worked out' : ''}. Don't show the candidates to the user: ranking decides which ${setSize} they see.`,
+    `Follow these rules to choose ${candidateCount} candidates. Then call rank_recommendations with them, and with the same prompt, answers, type, already_suggested and new_direction you gave here${args.prompt ? ', and the need you worked out' : ''}. Give the candidates best first: your order is kept, and the first ${setSize} that can be recommended are the ones to show. Don't show the candidates to the user before that.`,
     ...reader.classified < reader.finished ? [`The target is based on ${reader.classified} of ${reader.finished} Read books. The user can classify the rest on Holster's Recommendations page.`] : [],
     ...reader.turned && reader.suggested.length ? [`They've already been shown: ${reader.suggested.join('; ')}. Include one of these only if it's among the very best matches for this direction, ${repeatLimit} at most. The rest must be new.`] : [],
     '# Rules', suggestInstructions(args.prompt), '# The reader', JSON.stringify(reader.summary),
@@ -77,8 +77,8 @@ function basis({ entries, share, lifetime, target, classified, summary, answers 
     // Too few classified books would make this a guess.
     share && classified >= recentMinimum && `${lifetime ? 'Their reading so far' : `Their reading over the last ${recentYears} years`} has mostly fed ${inWords[most(share)]}, and been light on ${inWords[least(share)]}`,
     summary.shift && `Lately they've read more for ${summary.shift.more}, and less for ${summary.shift.less}, than before`,
-    leans && `The list leans towards ${inWords[most(target)]}`,
-    wantsNovelty(answers) && 'It favours authors and genres new to them',
+    leans && `The aim was books that build ${inWords[most(target)]}`,
+    wantsNovelty(answers) && 'They asked to be surprised, with authors and genres new to them',
     summary.authors.length > 0 && `Favourite authors: ${summary.authors.slice(0, 5).join(', ')}`,
     reading.length > 0 && `Reading now: ${reading.slice(0, 5).join(', ')}`,
   ].filter(Boolean).map(fact => '- ' + fact).join('\n')
@@ -91,13 +91,13 @@ Answer in four parts, whatever else you know about the user:
 - The books, in this order, with the first marked as your first pick. For each, its cover if you can show images, its title, author and genre, and one or two sentences on why it suits them and what it develops.
 - Why the first one: a short case for starting there, and which other book on the list to choose instead if they'd like a different kind of read. If they're partway through something similar, say so.
 - Which direction appeals to you? End the message with three or four options, written as a list they can reply to, each a feeling and what it would bring, such as "I want to feel something: fiction, humanity, emotional depth", "I want to be challenged: ideas that make me question myself", "I want to be emboldened: courage, confidence, decisive action" or "Surprise me: something outside my usual reading". Choose ones that would change this list. If picking one sends a message for them, it holds only the direction's own words, never the books already suggested.
-Say what their reading has been light on, never that they lack something: reading can't show that. Don't mention the ranking, weights or target, and only say what the facts here or the user support. When they pick a direction, call get_recommendation_brief again with it, new_direction true, and every title so far in already_suggested, which you pass yourself. When they only want more, leave new_direction out.`
+Say what their reading has been light on, never that they lack something: reading can't show that. Don't mention the order, weights or target, and only say what the facts here or the user support. When they pick a direction, call get_recommendation_brief again with it, new_direction true, and every title so far in already_suggested, which you pass yourself. When they only want more, leave new_direction out.`
 
 export async function rankRecommendations(source: LibrarySource, { candidates: proposed, need: given, ...args }: z.infer<typeof rankInput>) {
   const need = checkNeed(given)
   const reader = await readerFor(source, args, need)
   const asked = wantedOf(reader.answers, need)
-  const { entries, classify, answers, target, suggested, turned } = reader
+  const { entries, answers, suggested, turned } = reader
   const left: string[] = []
   const wanted = wantedType(answers)
   const seen = ({ book }: Pick<Candidate, 'book'>) => suggested.some(title => duplicate({ ...blankBook, title, authors: book.authors }, book))
@@ -127,15 +127,14 @@ export async function rankRecommendations(source: LibrarySource, { candidates: p
   })
   // A work that's already classified keeps its classification, as on the page. New ones aren't saved, since any AI can call this.
   const saved = await source.classifications([...candidates.keys()])
-  const inOrder = explainRank([...candidates.values()].map(item => ({ ...item, classification: saved[item.workId] ?? item.classification })),
-    target, [], { entries, classify }, wantsNovelty(answers), asked).map(item => item.candidate)
+  const inOrder = [...candidates.values()].map(item => ({ ...item, classification: saved[item.workId] ?? item.classification }))
 
   // Only the books shown first can hold repeats. The ones kept for later are all new.
-  const ranked: Candidate[] = []
+  const picked: Candidate[] = []
   let repeats = 0
   for (const candidate of inOrder) {
-    if (!seen(candidate)) ranked.push(candidate)
-    else if (ranked.length < setSize && repeats < repeatLimit) { ranked.push(candidate); repeats++ }
+    if (!seen(candidate)) picked.push(candidate)
+    else if (picked.length < setSize && repeats < repeatLimit) { picked.push(candidate); repeats++ }
     else left.push(`${candidate.book.title} (already suggested)`)
   }
 
@@ -146,11 +145,11 @@ export async function rankRecommendations(source: LibrarySource, { candidates: p
       ...genres.length ? [`   Genre: ${genres.slice(0, 2).join(', ')}`] : [], `   Why: ${reason}`, `   Develops: ${developsOf(candidate, asked).join(', ')}`,
       ...book.cover_url ? [`   Cover: ${book.cover_url}`] : []].join('\n')
   }
-  const short = ranked.length < setSize && `Too few books: only ${ranked.length} of the ${setSize} needed. For more, call get_recommendation_brief again with every title so far in already_suggested, and without new_direction.`
+  const short = picked.length < setSize && `Too few books: only ${picked.length} of the ${setSize} needed. For more, call get_recommendation_brief again with every title so far in already_suggested, and without new_direction.`
   const unheard = !!given && !need && given.benefits.length > 0
   return [
-    ...ranked.length ? [presentation, '# What led to it', basis(reader), '# The books', ranked.slice(0, setSize).map(line).join('\n')] : ['None of the candidates can be recommended.'],
-    ...ranked.length > setSize ? ['# If they ask for more, use these next', ranked.slice(setSize).map((item, index) => line(item, index + setSize)).join('\n')] : [],
+    ...picked.length ? [presentation, '# What led to it', basis(reader), '# The books', picked.slice(0, setSize).map(line).join('\n')] : ['None of the candidates can be recommended.'],
+    ...picked.length > setSize ? ['# If they ask for more, use these next', picked.slice(setSize).map((item, index) => line(item, index + setSize)).join('\n')] : [],
     ...short ? [short] : [],
     ...unheard ? ['The need was ignored, because its weights don’t total 100. Call again with ones that do.'] : [],
     ...left.length ? ['Left out: ' + left.join('; ') + '.'] : [],

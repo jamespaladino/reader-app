@@ -50,8 +50,8 @@ const rules = (): { title: string; content: ReactNode }[] => [
     ['Not to recommend', `Up to ${summaryLimits.avoid} titles: books being read, recommendations showing now, and those already added or turned down. The prompt and the questions each count only their own that are showing, so both can find the same books.`],
   ]} /> },
   { title: 'Ranking', content: <Facts facts={[
-    ['First', 'Closest to the target. 5 and 10 points away count the same, as do 15 and 20.'],
-    ['Then', 'The highest score, then the AI’s order.'],
+    ['Order', 'The AI’s, best first.'],
+    ['Score', 'Shown in Runs, to compare with the AI’s order. It doesn’t move any book.'],
     ['Asked for', `+${tastePoints.wanted} per benefit the answers or the prompt asked for, up to ${tastePoints.wantedAtMost}.`],
     ['Liked', `Books rated ${likedRating} or 5, and recommendations added to To Read or Reading.`],
     ['Shared with liked', `+${tastePoints.author} per author, +${tastePoints.genre} per genre up to ${tastePoints.genresAtMost}, +${tastePoints.benefit} per benefit.`],

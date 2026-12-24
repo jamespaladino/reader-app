@@ -112,10 +112,9 @@ const usage: UsageSummary = { limitUsd: 5, todayUsd: 0.0291, monthUsd: 0.0291, t
     run('1', '2026-12-22T18:12:00', 'classify-books', 9, 0.0186, 21400, 32900, 94000),
   ] }
 
-const ranked = (candidates: Candidate[], target: Weights, wanted: string[]) => explainRank(candidates, target, [], { entries, classify: entry => classified[entry.book.external_id ?? ''] }, false, wanted)
+const scored = (candidates: Candidate[], target: Weights, wanted: string[]) => explainRank(candidates, target, [], { entries, classify: entry => classified[entry.book.external_id ?? ''] }, false, wanted)
 const found = (run: string, at: string, set: SetId, target: Weights, candidates: Candidate[], made: Pick<Made, 'sent' | 'took'> & Partial<Made>, summary: string, answers?: Answers): SearchOutput => {
-  const inOrder = ranked(candidates, target, wantedOf(answers, made.need))
-  return { kind: 'search', run, at, set, pool: run, more: false, target, answers, summary, candidates: inOrder, shown: inOrder.slice(0, 5).map(item => item.candidate.workId),
+  return { kind: 'search', run, at, set, pool: run, more: false, target, answers, summary, candidates: scored(candidates, target, wantedOf(answers, made.need)), shown: candidates.slice(0, 5).map(item => item.workId),
     made: { ...recentShare(read, 2026), reading: target, ...made } }
 }
 const outputs: RunOutput[] = [

@@ -92,7 +92,7 @@ never in a published build.
   button, however many requests it takes. A run that stopped early shows the most it could have cost.
   Opening a run shows what it came back with, as it was then. For a search: the summary, the target's
   steps (recent or lifetime reading, reading target, answers or prompt, final target, the needs heard in a prompt, and what the shown books add up to),
-  what the AI was sent, how long each part took, and every book found, in ranked order. Shown and turned-down books are
+  what the AI was sent, how long each part took, and every book found, in the AI's order. Shown and turned-down books are
   marked. Each has its weights, primary nutrient, benefits, genres, rationale and reason, how far it is
   from the target, and its score with what earned it. For Classify: each book's classification. Several can be open
   at once, to compare them. The browser that made a run keeps its output, for the latest 30; other runs say there's
@@ -186,10 +186,10 @@ Everything here is plain code, with no AI.
   40% reading target and 60% that mix, as with answers. A prompt that only names a topic or a kind of
   book has no need, so the reading target stands. Principle: when the reader says what they need, listen;
   when they don't, offer what their reading has been light on.
-- **Ranking a pool:** closeness to the target first, in steps of 10 points. Within a step, 2 points for each
-  benefit the answers or the prompt asked for, up to 6, then shared benefits, authors and
-  genres with books you rated 4 or 5 or added to To Read or Reading, less those shared with books you
-  turned down.
+- **Order:** the AI's, best first. Holster only leaves out books it can't recommend. Runs also shows each book's
+  distance from the target and a score, to compare with that order: 2 points for each benefit the answers or the
+  prompt asked for, up to 6, then shared benefits, authors and genres with books you rated 4 or 5 or added to
+  To Read or Reading, less those shared with books you turned down. Neither moves a book.
 
 | Question | Answer | Artist / Warrior / Philosopher | Benefits |
 | --- | --- | --- | --- |
@@ -230,7 +230,7 @@ Three jobs on the companion server, both within the monthly budget and listed by
 Runs on the Admin page. Classify and Suggest return JSON, which the server checks before using.
 
 - **Classify:** up to 20 books at a time.
-- **Suggest with a prompt:** the same request and ranking, with the prompt in place of answers. The same
+- **Suggest with a prompt:** the same request, with the prompt in place of answers. The same
   answer says what the prompt needs, before the books, so there's no extra request. Every book must fit the
   prompt, and meets the need from different directions, not only as books about it. Show more keeps the need first heard. Only what kind of books it asks for is followed. The prompt and the questions can find
   the same books, so neither is held back by the other having searched first.
@@ -240,7 +240,7 @@ Runs on the Admin page. Classify and Suggest return JSON, which the server check
   first), up to 30 To Read titles, and recent feedback.
   The AI finds books that develop what the reader wants in a form they're likely to enjoy and finish. It labels each
   close, adjacent or stretch, by how far it is from what they read now: 6, 6 and 3, or 3, 6 and 6 with Surprise. Runs
-  shows the label. Ranking doesn't use it.
+  shows the label. The five shown can be any mix.
 
 - **Summary:** sent at the same moment as Suggest, with the same information, so there's something to
   read while the books are being found. The AI writes it without thinking first, which is what makes it
@@ -269,7 +269,7 @@ Holster's MCP server gives the reader's own AI, such as Claude, the same method.
   After a new direction, up to two books already suggested can come back if they're among the best matches,
   marked as seen before. Asking for more never repeats one.
 - **rank_recommendations** takes about 15 candidates from the AI, already classified, and the need it heard in the prompt. It applies the page's checks,
-  matching, exclusions and ranking, and returns five in order, then the rest for when more are asked for.
+  matching and exclusions, keeps the AI's order, and returns the first five, then the rest for when more are asked for.
   It also says how to answer, with the facts to do it: why this list, the five books, then ways to refine it.
 - Holster makes no AI request and saves nothing. New classifications aren't added to the shared table, because any AI
   can call this.

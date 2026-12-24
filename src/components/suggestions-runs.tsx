@@ -103,7 +103,7 @@ function Search({ output, placeOf }: { output: SearchOutput; placeOf: Suggestion
     </Part>
 
     <Part title={'Books found (' + candidates.length + ')'}>
-      <p className="text-muted-foreground">Ranked as they were then. The AI took {duration(took.aiMs)}, then finding and saving the books took {duration(took.ms - took.aiMs)}.</p>
+      <p className="text-muted-foreground">In the AI’s order. The AI took {duration(took.aiMs)}, then finding and saving the books took {duration(took.ms - took.aiMs)}.</p>
       <ol className="grid grid-cols-1">
         {candidates.map(({ candidate: { workId, book, genres, classification, reason, reach }, gap, score, reasons, out }, index) => {
           const place = placeOf(output, workId)
