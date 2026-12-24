@@ -45,7 +45,8 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { toast } from 'sonner'
 import { Textarea } from '@/components/ui/textarea'
 import { BlankState, ConfirmDelete, Cover, FormField, Menu, MenuSub, Modal, Page, PageLoader, Popover, SelectionCheckbox, Stars, usePhone, WithTooltip } from './components/common'
-import { PhoneSettings } from './components/settings-page'
+import { PhoneSettings, SettingsHeader } from './components/settings-page'
+import { DeleteAccountSettings } from './components/delete-account'
 import { authorizationIdFrom, ConnectedAppsSettings, consentRoute, OAuthConsent } from './components/oauth'
 
 const BookSearch = lazy(() => import('./components/book-search'))
@@ -290,7 +291,7 @@ function AccountSettings({ user }: { user: Session['user'] }) {
   }
 
   return <section>
-    <h2>Account</h2>
+    <SettingsHeader title="Account" />
     <div className="settings-data-rows">
       <dl><div className="settings-data-row">
         <dt className="text-sm font-medium">Email</dt>
@@ -380,7 +381,7 @@ function Workspace({ session }: { session: Session | null }) {
   const [bulkDraft, setBulkDraft] = useState<Partial<Reading>>({})
   const bulkSave = useRef<ReturnType<typeof setTimeout>>(undefined)
   const [bulkEdit, setBulkEdit] = useState<{ field: ReadingEdit; items: Entry[]; reading: Reading } | null>(null)
-  const [deleting, setDeleting] = useState<Entry[] | 'library' | null>(null)
+  const [deleting, setDeleting] = useState<Entry[] | null>(null)
   const [modalError, setModalError] = useState('')
   const [busy, setBusy] = useState(false)
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('holster-sidebar') === 'collapsed')
@@ -668,15 +669,14 @@ function Workspace({ session }: { session: Session | null }) {
     setBusy(true)
     setModalError('')
     try {
-      const removedIds = (deleting === 'library' ? currentEntries.current : deleting).map(item => item.id)
+      const removedIds = deleting.map(item => item.id)
       await notebook.deleteBooks(removedIds, async () => {
-        if (deleting === 'library') await store.clear()
-        else if (deleting.length === 1) await store.remove(deleting[0])
+        if (deleting.length === 1) await store.remove(deleting[0])
         else await store.removeMany(deleting)
       })
       reloadVersion.current++
-      const ids = new Set((deleting === 'library' ? currentEntries.current : deleting).map(item => item.id))
-      const remaining = deleting === 'library' ? [] : currentEntries.current.filter(item => !ids.has(item.id))
+      const ids = new Set(deleting.map(item => item.id))
+      const remaining = currentEntries.current.filter(item => !ids.has(item.id))
       currentEntries.current = remaining
       setEntries(remaining)
       if (entry && ids.has(entry.id)) window.location.hash = 'all'
@@ -685,15 +685,14 @@ function Workspace({ session }: { session: Session | null }) {
       try {
         updateProfile(latest => ({
           ...latest,
-          books: deleting === 'library' ? {} : Object.fromEntries(Object.entries(latest.books).filter(([id]) => !ids.has(id))),
-          authors: deleting === 'library' ? {} : Object.fromEntries(Object.entries(latest.authors).filter(([id]) => !ids.has(id.split(':', 1)[0]))),
+          books: Object.fromEntries(Object.entries(latest.books).filter(([id]) => !ids.has(id))),
+          authors: Object.fromEntries(Object.entries(latest.authors).filter(([id]) => !ids.has(id.split(':', 1)[0]))),
         }))
       } catch { setError('The books were deleted, but Holster could not clear the associated local classification data.') }
-      if (deleting === 'library') toast.success('Library deleted.')
-      else if (deleting.length === 1) toast.success(deleting[0].book.title, { description: 'Removed from your library' })
+      if (deleting.length === 1) toast.success(deleting[0].book.title, { description: 'Removed from your library' })
       else toast.success(deleting.length + ' books removed from your library')
     } catch (cause) {
-      if (deleting !== 'library' && deleting.length > 1) await reload().catch(() => {})
+      if (deleting.length > 1) await reload().catch(() => {})
       setModalError(errorMessage(cause))
     }
     finally { setBusy(false) }
@@ -818,7 +817,7 @@ function Workspace({ session }: { session: Session | null }) {
   const accountLabel = session ? accountName(session.user) ?? session.user.email ?? 'Account' : 'Demo account'
   // Settings' sections, shared by the Settings page and, on phones, the settings drawer.
   const appearanceSettings = <section>
-    <h2>Appearance</h2>
+    <SettingsHeader title="Appearance" />
     <div className="settings-data-rows">
       <div className="settings-data-row">
         <div><h3>Theme</h3><p>Select your app color scheme.</p></div>
@@ -830,7 +829,7 @@ function Workspace({ session }: { session: Session | null }) {
   </section>
   const dataSettings = <>
     <section>
-      <h2>Import & Export</h2>
+      <SettingsHeader title="Import & Export" />
       <div className="settings-data-rows">
         <div className="settings-data-row">
           <div><h3>Import</h3><p>Bring books and reading history in from a Markdown list.</p></div>
@@ -851,13 +850,8 @@ function Workspace({ session }: { session: Session | null }) {
       </div>
     </section>
   </>
-  const activitySettings = importStatus && <section><h2>Activity</h2><JobActivity status={importStatus} icon={ArrowDownToLine} open={() => { window.location.hash = 'import' }} /></section>
-  const deleteSettings = <section>
-    <div className="settings-data-row settings-standalone-row">
-      <div><h2>Delete library</h2><p>Permanently remove all books, highlights, ratings, and reading history. Your account and preferences stay intact.</p></div>
-      <Button variant="destructive" disabled={!entries.length} onClick={() => { setModalError(''); setDeleting('library') }}><Trash2 size={16} /> Delete library</Button>
-    </div>
-  </section>
+  const activitySettings = importStatus && <section><SettingsHeader title="Activity" /><JobActivity status={importStatus} icon={ArrowDownToLine} open={() => { window.location.hash = 'import' }} /></section>
+  const deleteSettings = session && <DeleteAccountSettings userId={session.user.id} />
   const themeLabel = { system: 'System', light: 'Light', dark: 'Dark' }[theme]
   // The library's display choices, shared by the display popover and the phone's menu.
   const gridView = prefs.preferred_library_view !== 'list'
@@ -1186,9 +1180,9 @@ function Workspace({ session }: { session: Session | null }) {
       </form>
     </Modal>}
     {deleting && <ConfirmDelete
-      title={deleting === 'library' ? 'Delete your entire library?' : deleting.length === 1 ? 'Remove from library?' : 'Remove ' + deleting.length + ' books from library?'}
-      description={deleting === 'library' ? 'This permanently deletes every book and all reading history, highlights, and ratings. This action cannot be undone.' : deleting.length === 1 ? 'Remove ' + deleting[0].book.title + ' and its reading information from your library.' : 'Permanently remove the selected books and their reading information.'}
-      action={deleting === 'library' ? 'Delete library' : 'Remove from library'} busyLabel={deleting === 'library' ? 'Deleting…' : 'Removing…'}
+      title={deleting.length === 1 ? 'Remove from library?' : 'Remove ' + deleting.length + ' books from library?'}
+      description={deleting.length === 1 ? 'Remove ' + deleting[0].book.title + ' and its reading information from your library.' : 'Permanently remove the selected books and their reading information.'}
+      action="Remove from library" busyLabel="Removing…"
       busy={busy} error={modalError} close={() => setDeleting(null)} confirm={() => void remove()}
     />}
     {copyText && <Modal title="Reading context" description="Select the text below to copy your reading context." close={() => setCopyText('')}><Textarea className="copy-text" aria-label="Reading context" rows={10} readOnly value={copyText} onFocus={e => e.target.select()} /></Modal>}
@@ -1202,7 +1196,7 @@ function Workspace({ session }: { session: Session | null }) {
           ...session ? [{ id: 'mcp', label: 'MCP', icon: Code, content: <ConnectedAppsSettings /> }] : [],
           { id: 'data', label: 'Import & export', icon: ArrowDownUp, content: dataSettings },
           ...activitySettings ? [{ id: 'activity', label: 'Activity', icon: ArrowDownToLine, content: activitySettings }] : []],
-        [{ id: 'delete', label: 'Delete library', icon: Trash2, destructive: true, content: deleteSettings }],
+        ...deleteSettings ? [[{ id: 'delete', label: 'Delete account', icon: Trash2, destructive: true, content: deleteSettings }]] : [],
       ]} />}
     {!isImport && <nav className="mobile-bar" aria-label="Mobile navigation">
       <Button variant="ghost" className="text-muted-foreground" asChild><a href="#home" aria-label="Home" title="Home" aria-current={isHome ? 'page' : undefined}><House className="size-5" /></a></Button>

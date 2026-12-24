@@ -12,6 +12,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { chatGPTLogo, claudeCodeLogo, claudeLogo, geminiLogo } from './app-logos'
 import { Menu } from './common'
+import { SettingsHeader } from './settings-page'
 import { Spinner } from '@/components/ui/spinner'
 
 // The address MCP clients connect to: the `holster-mcp` Edge Function.
@@ -120,8 +121,7 @@ export function ConnectedAppsSettings() {
   }
 
   return <section>
-    <h2>MCP</h2>
-    <p className="text-sm text-muted-foreground">Let an AI app read your library, recommend books and add notes.</p>
+    <SettingsHeader title="MCP" description="Let an AI app read your library, recommend books and add notes." />
     {error ? <p role="alert" className="text-sm text-muted-foreground">{error}</p>
       : !grants ? <p role="status" className="text-sm text-muted-foreground">Loading…</p>
       : grants.length > 0 && <ul aria-label="Connected" className="settings-data-rows">
@@ -140,16 +140,18 @@ export function ConnectedAppsSettings() {
           </li>
         })}
       </ul>}
-    <h3 className="settings-item-title mt-4">Connect an app</h3>
-    <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-4">
-      {clients.map(({ name, logo, href, copy: copied }) => {
-        const onClick = copied && (() => void copy(copied.text, copied.done))
-        const tile = 'h-auto min-h-24 flex-col gap-3 [&_svg]:size-6!'
-        return href
-          ? <Button key={name} asChild variant="outline" className={tile}>
-            <a href={href} onClick={onClick} {...href.startsWith('https:') && { target: '_blank', rel: 'noreferrer' }}>{logo}{name}</a></Button>
-          : <Button key={name} variant="outline" className={tile} onClick={onClick}>{logo}{name}</Button>
-      })}
+    <div className="mt-2 grid w-full gap-4">
+      <h3 className="settings-item-title">Connect an app</h3>
+      <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-4">
+        {clients.map(({ name, logo, href, copy: copied }) => {
+          const onClick = copied && (() => void copy(copied.text, copied.done))
+          const tile = 'h-auto min-h-24 flex-col gap-3 [&_svg]:size-6!'
+          return href
+            ? <Button key={name} asChild variant="outline" className={tile}>
+              <a href={href} onClick={onClick} {...href.startsWith('https:') && { target: '_blank', rel: 'noreferrer' }}>{logo}{name}</a></Button>
+            : <Button key={name} variant="outline" className={tile} onClick={onClick}>{logo}{name}</Button>
+        })}
+      </div>
     </div>
   </section>
 }

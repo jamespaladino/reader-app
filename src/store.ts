@@ -22,7 +22,6 @@ export interface LibraryStore {
   remove(entry: Entry): Promise<void>
   updateReadingMany(ids: string[], reading: Partial<Reading>): Promise<void>
   removeMany(entries: Entry[]): Promise<void>
-  clear(): Promise<void>
   preferences(preferences: Partial<Preferences>): Promise<void>
 }
 
@@ -114,9 +113,6 @@ const local: LibraryStore = {
     const selected = new Set(entries.map(entry => entry.id))
     writeLocal(snapshot => { snapshot.entries = snapshot.entries.filter(entry => !selected.has(entry.id)) })
   },
-  async clear() {
-    writeLocal(snapshot => { snapshot.entries = [] })
-  },
   async preferences(prefs) {
     writeLocal(snapshot => { snapshot.preferences = { ...snapshot.preferences, ...prefs } })
   },
@@ -191,9 +187,6 @@ export function createStore(userId?: string): LibraryStore {
       for (let offset = 0; offset < ids.length; offset += 100) {
         verify(await client.from('books').delete().eq('owner_id', userId).in('id', ids.slice(offset, offset + 100)))
       }
-    },
-    async clear() {
-      verify(await client.from('books').delete().eq('owner_id', userId))
     },
     async preferences(prefs) {
       verify(await client.from('user_preferences').upsert({ ...prefs, user_id: userId }))

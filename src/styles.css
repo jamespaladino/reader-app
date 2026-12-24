@@ -259,23 +259,24 @@ body[data-entry-page] .mobile-bar { display: none !important; }
    their rows' padding, so the list moves up by that much to keep the gap to the first cover the same. */
 .library-page .library-toolbar { margin-bottom: var(--page-gap); }
 .library-page > .books.list { margin-top: -.7rem; }
-/* Settings keeps to a 4px scale: 20px lines of text, 4px from a title to its description, 12px above and below each row,
-   16px from a heading to its rows and 64px between sections. On phones each section is a card (.settings-card). */
-.settings-page section, .settings-card section { display: grid; gap: 1rem; justify-items: start; }
+/* Settings keeps to a 4px scale: 20px lines of text, 4px from a title to its description, 12px above and below each row, a
+   divider 16px under each section's title with 24px below it, and 64px between sections. On phones each section is a card
+   (.settings-card), whose title and divider are the page's top bar. */
+.settings-page section, .settings-card section { display: grid; gap: 1.5rem; justify-items: start; }
 .settings-page section + section { margin-top: 4rem; }
-.settings-page section > h2, .settings-standalone-row h2 { line-height: 2rem; }
-.settings-page section > h2 + p { margin-top: -.75rem; }
+.settings-header { width: 100%; }
+.settings-header h2 { line-height: 2rem; }
+.settings-header p { color: var(--muted-foreground); font-size: .875rem; line-height: 1.25rem; }
+.settings-page .settings-header { padding-bottom: 1rem; border-bottom: 1px solid var(--border); }
+.settings-page .settings-header p { margin-top: .25rem; }
+.settings-card .settings-header:not(:has(p)) { display: contents; }
 .settings-data-rows { width: 100%; }
 /* The first and last rows' own padding doesn't add to the gaps around the group. */
 :is(.settings-page, .settings-card) .settings-data-rows { margin-block: -.75rem; }
-/* After a description, the first row is as far away as the rows are from each other. */
-:is(.settings-page, .settings-card) p + .settings-data-rows { margin-top: -.25rem; }
 .settings-data-row { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 1rem; min-height: 3.5rem; padding: .75rem 0; }
 .settings-data-row h3, .settings-item-title { font-family: inherit; font-size: .95rem; font-weight: 600; line-height: 1.25rem; }
 .settings-data-row p { color: var(--muted-foreground); font-size: .875rem; line-height: 1.25rem; margin-top: .25rem; }
 .settings-data-row [data-slot="button"] { justify-self: end; white-space: normal; }
-.settings-standalone-row { width: 100%; min-height: 0; padding: 0; }
-.settings-card .settings-standalone-row p { margin-top: 0; }
 .detail-page { container: detail / inline-size; }
 .back-button { margin: 0 0 1.35rem -.55rem; }
 .detail-layout {

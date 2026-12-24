@@ -23,7 +23,7 @@ it('persists an empty demo library after deletion and keeps preferences', async 
   const store = createStore()
   expect((await store.load()).entries.length).toBeGreaterThan(0)
   await store.preferences({ theme: 'dark', preferred_library_view: 'list' })
-  await store.clear()
+  await store.removeMany((await store.load()).entries)
 
   const reloaded = await createStore().load()
   expect(reloaded.entries).toEqual([])
@@ -51,7 +51,7 @@ it('updates and removes only the selected books', async () => {
 it('adds many books at once, reporting each one that fails, and fills in details later', async () => {
   const createStore = await demoStore()
   const store = createStore()
-  await store.clear()
+  await store.removeMany((await store.load()).entries)
   const reading = { ...blankReading, status: 'want' as const }
   const results = await store.addMany([
     { book: { ...blankBook, title: 'Walden', authors: ['Henry David Thoreau'] }, reading },

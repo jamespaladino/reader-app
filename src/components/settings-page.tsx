@@ -8,6 +8,11 @@ import { Card } from '@/components/ui/card'
 import { ItemMedia } from '@/components/ui/item'
 import { ListCard, ListRow, usePhonePage } from './common'
 
+// A section's title, with a divider under it. In a phone's card the page's top bar shows the title instead.
+export function SettingsHeader({ title, description }: { title: string; description?: string }) {
+  return <header className="settings-header"><h2>{title}</h2>{description && <p>{description}</p>}</header>
+}
+
 export type SettingsSection = { id: string; label: string; icon: LucideIcon; value?: string; destructive?: boolean; content: ReactNode }
 
 export function PhoneSettings({ name, email, avatar, account, groups, signOut, close }: {
