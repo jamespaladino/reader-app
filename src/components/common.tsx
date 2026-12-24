@@ -69,6 +69,9 @@ let openPages = 0
 export function usePhonePage(close: () => void, { ownHistory = true } = {}) {
   const phone = usePhone()
   const root = phone && typeof document !== 'undefined' ? document.getElementById('entry-page-root') : null
+  // A page that's open as the app loads, such as Settings after a reload, renders before its place exists: look again once it does.
+  const [, lookAgain] = useState(false)
+  useLayoutEffect(() => { if (phone && !root) lookAgain(true) }, [phone, root])
   const visible = useVisibleArea(Boolean(root))
   const closeRef = useRef(close)
   closeRef.current = close
