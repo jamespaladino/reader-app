@@ -120,7 +120,7 @@ export function ConnectedAppsSettings() {
   }
 
   return <section>
-    <h2>Connected apps</h2>
+    <h2>MCP</h2>
     <p className="text-sm text-muted-foreground">Let an AI app read your library, recommend books and add notes.</p>
     {error ? <p role="alert" className="mt-4 text-sm text-muted-foreground">{error}</p>
       : !grants ? <p role="status" className="mt-4 text-sm text-muted-foreground">Loading…</p>
