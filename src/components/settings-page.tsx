@@ -36,7 +36,7 @@ export function PhoneSettings({ name, email, avatar, account, groups, signOut, c
     </div>
     {open
       // The title names the section, so the section's own headings are kept for screen readers only.
-      ? <Card className="px-4 py-2 [&_h2]:sr-only">{open.content}</Card>
+      ? <Card className="settings-card p-4 [&_h2]:sr-only">{open.content}</Card>
       : <div className="grid gap-5">
         <ListCard>
           <ListRow button={Boolean(account)} onClick={account ? () => setOpenId('account') : undefined} media={avatar} title={name} description={email} className="py-2" />

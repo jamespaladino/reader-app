@@ -122,16 +122,16 @@ export function ConnectedAppsSettings() {
   return <section>
     <h2>MCP</h2>
     <p className="text-sm text-muted-foreground">Let an AI app read your library, recommend books and add notes.</p>
-    {error ? <p role="alert" className="mt-4 text-sm text-muted-foreground">{error}</p>
-      : !grants ? <p role="status" className="mt-4 text-sm text-muted-foreground">Loading…</p>
-      : grants.length > 0 && <ul aria-label="Connected" className="mt-6 grid w-full gap-4">
+    {error ? <p role="alert" className="text-sm text-muted-foreground">{error}</p>
+      : !grants ? <p role="status" className="text-sm text-muted-foreground">Loading…</p>
+      : grants.length > 0 && <ul aria-label="Connected" className="settings-data-rows">
         {groupByApp(grants).map(app => {
           const name = app.name || 'Unnamed app'
-          return <li key={app.key} className="flex items-center gap-4">
+          return <li key={app.key} className="flex items-center gap-4 py-3">
             <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-muted [&_svg]:size-5">{logoFor(app.name)}</span>
             <div className="min-w-0 flex-1">
               <h3 className="settings-item-title truncate">{name}</h3>
-              <p className="text-sm text-muted-foreground">{revoking === app.key ? 'Disconnecting…'
+              <p className="mt-1 text-sm text-muted-foreground">{revoking === app.key ? 'Disconnecting…'
                 : 'Last connected ' + new Date(app.connectedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</p>
             </div>
             <Menu label={name + ' actions'} tooltip="More" trigger={<MoreHorizontal />} disabled={revoking === app.key}>
@@ -140,8 +140,8 @@ export function ConnectedAppsSettings() {
           </li>
         })}
       </ul>}
-    <h3 className="settings-item-title mt-8">Connect an app</h3>
-    <div className="mt-3 grid w-full grid-cols-2 gap-2 sm:grid-cols-4">
+    <h3 className="settings-item-title mt-4">Connect an app</h3>
+    <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-4">
       {clients.map(({ name, logo, href, copy: copied }) => {
         const onClick = copied && (() => void copy(copied.text, copied.done))
         const tile = 'h-auto min-h-24 flex-col gap-3 [&_svg]:size-6!'
