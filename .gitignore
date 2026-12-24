@@ -5,3 +5,13 @@ dist/
 .DS_Store
 .holster/
 supabase/.temp/
+
+# App kit
+.env
+.env.local
+dist
+.gate/shots/
+.gate/stop-tries
+test-results/
+playwright-report/
+.review/

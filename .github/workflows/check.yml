@@ -1,0 +1,24 @@
+# Runs the same checks as `npm run check` on every push to main and every pull
+# request, on a clean machine where nothing can be skipped. Required to pass before
+# merging once branch protection is on (see the app kit README).
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install the browser for acceptance tests
+        run: if [ -f playwright.config.ts ]; then npx playwright install --with-deps chromium; fi
+      - run: npm run check

@@ -1,4 +1,4 @@
-import { ArrowDownUp, Book as BookIcon, BookOpen, ChartNoAxesColumn, ChevronDown, Gauge, SunMoon, ChevronsUpDown, Command as CommandIcon, Copy, Diameter, Eye, File, ArrowDownToLine, LayoutGrid, MoreHorizontal, Rows3, House, LibraryBig, List, LogOut, Notebook, Pause, Pen, PenLine, Play, Plus, Search, Settings, Settings2, Star, Trash2, X, CircleCheck, ListChecks, Unplug } from 'lucide-react'
+import { ArrowDownUp, Book as BookIcon, BookOpen, ChartNoAxesColumn, ChevronDown, SunMoon, ChevronsUpDown, Command as CommandIcon, Copy, Diameter, Eye, File, ArrowDownToLine, LayoutGrid, MoreHorizontal, Rows3, House, LibraryBig, List, LogOut, Notebook, Pause, Pen, PenLine, Play, Plus, Search, Settings, Settings2, Star, Trash2, X, CircleCheck, ListChecks, Unplug } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { blankReading, changeStatus, defaults, duplicate, emptyFilters, metadataOf, selectLibrary, sorts, statuses, type Entry, type Metadata, type Preferences, type Reading, type Sort, type Status } from './library'
@@ -16,7 +16,6 @@ import { Home } from './components/home'
 import { BookDetail } from './components/detail'
 import { LibraryContext } from './library-context'
 import { LibraryFilterMenu, type FilterGroup } from './components/library-filters'
-import { AiSpendingSettings } from './components/ai-usage'
 import { archetypes, classification, labels, unclassified, type ProfileData } from './insights/classification'
 import { createProfileStore } from './insights/store'
 import { createImportHistory } from './import-history'
@@ -53,6 +52,8 @@ import { authorizationIdFrom, ConnectedAppsSettings, consentRoute, OAuthConsent 
 
 const BookSearch = lazy(() => import('./components/book-search'))
 const Insights = lazy(() => import('./components/insights').then(module => ({ default: module.Insights })))
+const Recommendations = lazy(() => import('./suggestions/suggestions').then(module => ({ default: module.Recommendations })))
+const Admin = lazy(() => import('./suggestions/suggestions').then(module => ({ default: module.Admin })))
 const StylesPage = lazy(() => import('./components/styles-page').then(module => ({ default: module.StylesPage })))
 
 const libraryStatusViews = [
@@ -103,7 +104,8 @@ function Theme({ value, remember = false }: { value: Preferences['theme']; remem
     const apply = () => {
       const dark = value === 'dark' || (value === 'system' && scheme.matches)
       document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#1a1817' : '#f6f5f4')
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content',
+        getComputedStyle(document.documentElement).getPropertyValue('--background').trim())
     }
     apply()
     scheme.addEventListener('change', apply)
@@ -411,12 +413,16 @@ function Workspace({ session }: { session: Session | null }) {
   const closeSettings = () => { window.location.hash = 'profile' }
   // Not linked from anywhere in the app: it opens at /styles (see public/styles/index.html).
   const isStyles = route === 'styles'
-  const isLibrary = route !== 'settings' && !isProfile && !isInsights && !isHome && !isNotebook && !isImport && !isSearch && !isStyles
+  // Also unlinked: an experiment at /recommendations, and what's behind it at /admin (see their folders in public/).
+  const isRecommendations = route === 'recommendations'
+  const isAdmin = route === 'admin'
+  const isLibrary = route !== 'settings' && !isProfile && !isInsights && !isHome && !isNotebook && !isImport && !isSearch && !isStyles && !isRecommendations && !isAdmin
+  const SuggestionsRoute = isAdmin ? Admin : Recommendations
   const view = libraryStatusViews.find(item => item.page === route)
   const previousRoute = useRef(route)
   // The page a book was opened from, where the book page's Back returns. A book opened directly goes back to the Library.
   const [bookOrigin, setBookOrigin] = useState('all')
-  const originLabels: Record<string, string> = { home: 'Home', all: 'Library', notebook: 'Notebook', insights: 'Insights', search: 'Search',
+  const originLabels: Record<string, string> = { home: 'Home', all: 'Library', notebook: 'Notebook', insights: 'Insights', search: 'Search', recommendations: 'Recommendations',
     ...Object.fromEntries(libraryStatusViews.map(item => [item.page, item.label])) }
   const entry = route.startsWith('book/') ? entries.find(item => item.id === route.slice(5)) : undefined
   // Opening a book's page makes it the most recent, for Search library.
@@ -1037,11 +1043,13 @@ function Workspace({ session }: { session: Session | null }) {
             <Insights entries={entries} profile={profile} drill={openInsightBooks} />
           </Suspense>
         </Page> :
+        isRecommendations || isAdmin ? <Suspense fallback={<PageLoader label="Loading your reading…" />}>
+          <SuggestionsRoute key={account} account={account} userId={session?.user.id} entries={entries} add={add} update={updateReading} />
+        </Suspense> :
         isStyles ? <Suspense fallback={<PageLoader label="Loading styles…" />}><StylesPage book={entries.find(item => item.book.cover_url)?.book} /></Suspense> :
         route === 'settings' ? <Page title="Settings" description="Manage your account, appearance, and reading data." width="narrow" className="settings-page">
           {session && <AccountSettings user={session.user} />}
           {appearanceSettings}
-          <AiSpendingSettings />
           {session && <ConnectedAppsSettings />}
           {dataSettings}
           {activitySettings}
@@ -1214,7 +1222,6 @@ function Workspace({ session }: { session: Session | null }) {
       account={session && <AccountSettings user={session.user} />} signOut={session ? () => void signOut() : undefined}
       groups={[
         [{ id: 'appearance', label: 'Appearance', icon: SunMoon, value: themeLabel, content: appearanceSettings },
-          { id: 'usage', label: 'Usage', icon: Gauge, content: <AiSpendingSettings /> },
           ...session ? [{ id: 'connected-apps', label: 'Connected apps', icon: Unplug, content: <ConnectedAppsSettings /> }] : [],
           { id: 'data', label: 'Import & export', icon: ArrowDownUp, content: dataSettings },
           ...activitySettings ? [{ id: 'activity', label: 'Activity', icon: ArrowDownToLine, content: activitySettings }] : []],

@@ -1,0 +1,36 @@
+// Real books for the mock provider to suggest, so matching them on Open Library works without a paid request.
+const book = (title: string, author: string, genre: string, artist: number, warrior: number, philosopher: number, benefits: string) =>
+  ({ title, author, genres: [genre], artist, warrior, philosopher, benefits: benefits.split(', ') })
+
+export const mockCandidates = [
+  book('Endurance', 'Alfred Lansing', 'History', 10, 75, 15, 'resilience, leadership, courage'),
+  book('The Old Man and the Sea', 'Ernest Hemingway', 'Fiction', 35, 50, 15, 'perseverance, dignity, courage'),
+  book('True Grit', 'Charles Portis', 'Fiction', 35, 60, 5, 'determination, boldness, humour'),
+  book('Meditations', 'Marcus Aurelius', 'Philosophy', 5, 35, 60, 'self-command, perspective, equanimity'),
+  book('Wind, Sand and Stars', 'Antoine de Saint-Exupéry', 'Memoir', 35, 45, 20, 'courage, camaraderie, wonder'),
+  book('The Right Stuff', 'Tom Wolfe', 'History', 25, 65, 10, 'nerve, ambition, composure'),
+  book('West with the Night', 'Beryl Markham', 'Memoir', 40, 50, 10, 'independence, boldness, wonder'),
+  book('The War of Art', 'Steven Pressfield', 'Creativity', 25, 60, 15, 'discipline, creativity, resolve'),
+  book('Into Thin Air', 'Jon Krakauer', 'Memoir', 20, 60, 20, 'judgment, resilience, humility'),
+  book('Shoe Dog', 'Phil Knight', 'Memoir', 20, 70, 10, 'initiative, persistence, risk-taking'),
+  book('Gilead', 'Marilynne Robinson', 'Fiction', 60, 5, 35, 'tenderness, gratitude, reflection'),
+  book('Stoner', 'John Williams', 'Fiction', 55, 15, 30, 'empathy, integrity, self-knowledge'),
+  book('The Remains of the Day', 'Kazuo Ishiguro', 'Fiction', 60, 5, 35, 'empathy, self-awareness, regret'),
+  book('Invisible Cities', 'Italo Calvino', 'Fiction', 75, 0, 25, 'imagination, wonder, play'),
+  book('Bluets', 'Maggie Nelson', 'Essays', 70, 0, 30, 'sensitivity, self-expression, attention'),
+  book('Educated', 'Tara Westover', 'Memoir', 30, 45, 25, 'self-trust, courage, independence'),
+  book('Long Walk to Freedom', 'Nelson Mandela', 'Memoir', 15, 60, 25, 'conviction, leadership, patience'),
+  book('Watership Down', 'Richard Adams', 'Fiction', 40, 50, 10, 'leadership, courage, loyalty'),
+  book('Circe', 'Madeline Miller', 'Fiction', 55, 35, 10, 'independence, courage, empathy'),
+  book('Sophie’s World', 'Jostein Gaarder', 'Fiction', 25, 5, 70, 'curiosity, reasoning, perspective'),
+  book('Siddhartha', 'Hermann Hesse', 'Fiction', 35, 15, 50, 'self-knowledge, patience, meaning'),
+  book('The Death of Ivan Ilyich', 'Leo Tolstoy', 'Fiction', 40, 5, 55, 'honesty, compassion, meaning'),
+  book('Thinking, Fast and Slow', 'Daniel Kahneman', 'Psychology', 0, 15, 85, 'judgment, reasoning, self-awareness'),
+  book('Being Mortal', 'Atul Gawande', 'Science', 30, 15, 55, 'compassion, perspective, courage'),
+  book('A Room of One’s Own', 'Virginia Woolf', 'Essays', 45, 20, 35, 'independence, creativity, perspective'),
+  book('Pilgrim at Tinker Creek', 'Annie Dillard', 'Essays', 60, 5, 35, 'attention, wonder, reflection'),
+  book('The Art of War', 'Sun Tzu', 'Philosophy', 0, 70, 30, 'strategy, patience, judgment'),
+  book('Born to Run', 'Christopher McDougall', 'Sport', 20, 65, 15, 'endurance, joy, curiosity'),
+  book('The Left Hand of Darkness', 'Ursula K. Le Guin', 'Science fiction', 45, 20, 35, 'openness, loyalty, perspective'),
+  book('Just Kids', 'Patti Smith', 'Memoir', 75, 15, 10, 'self-expression, devotion, creativity'),
+]

@@ -1,5 +1,5 @@
 // The browser side of the companion: talks only to Holster's own server, which holds the API key.
-import type { ChatEvent, ChatRequest, CompanionStatus, UsageSummary } from './types'
+import type { ChatEvent, ChatRequest, CompanionStatus, JobEvent, UsageSummary } from './types'
 
 const base = '/api/companion'
 
@@ -40,27 +40,52 @@ export async function setMonthlyBudget(limitUsd: number): Promise<UsageSummary> 
   return response.json()
 }
 
-// Streams one answer. Resolves with the final event; throws CompanionError for errors the reader should see and
-// an AbortError when stopped.
-export async function streamChat(request: ChatRequest, onText: (text: string) => void, signal: AbortSignal) {
-  const response = await fetch(base + '/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request), signal })
-  if (!response.ok || !response.body) throw await failure(response)
+// One request with one JSON answer, such as classifying books. Requests with the same `run` are listed as one under Usage.
+// `onText` hears the answer as it's written, from those that stream.
+export async function postCompanion<T>(route: string, body: unknown, run?: string, onText?: (text: string) => void): Promise<T> {
+  const response = await fetch(base + route, { method: 'POST', body: JSON.stringify(body),
+    headers: { 'Content-Type': 'application/json', ...(run && { 'X-Holster-Run': run }) } })
+    .catch(() => undefined)
+  if (!response) throw new CompanionError('The companion server is not running. Start Holster with npm run dev or npm run preview.')
+  if (!response.ok) throw await failure(response)
+  if (!onText || !response.headers.get('Content-Type')?.startsWith(ndjson)) return response.json()
+  for await (const event of events<JobEvent<T>>(response)) {
+    if (event.type === 'text') onText(event.text)
+    else if (event.type === 'error') throw new CompanionError(event.message)
+    else return event.result
+  }
+  throw new CompanionError('The answer stopped before it finished. Try again.')
+}
+
+const ndjson = 'application/x-ndjson'
+
+// Each line of a streamed answer, as it arrives.
+async function* events<Event>(response: Response) {
+  if (!response.body) return
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
   let buffer = ''
   for (;;) {
     const { value, done } = await reader.read()
-    if (done) break
+    if (done) return
     buffer += value
     let newline
     while ((newline = buffer.indexOf('\n')) >= 0) {
       const line = buffer.slice(0, newline).trim()
       buffer = buffer.slice(newline + 1)
-      if (!line) continue
-      const event = JSON.parse(line) as ChatEvent
-      if (event.type === 'text') onText(event.text)
-      else if (event.type === 'error') throw new CompanionError(event.message)
-      else return event
+      if (line) yield JSON.parse(line) as Event
     }
+  }
+}
+
+// Streams one answer. Resolves with the final event; throws CompanionError for errors the reader should see and
+// an AbortError when stopped.
+export async function streamChat(request: ChatRequest, onText: (text: string) => void, signal: AbortSignal) {
+  const response = await fetch(base + '/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request), signal })
+  if (!response.ok || !response.body) throw await failure(response)
+  for await (const event of events<ChatEvent>(response)) {
+    if (event.type === 'text') onText(event.text)
+    else if (event.type === 'error') throw new CompanionError(event.message)
+    else return event
   }
   throw new CompanionError('The answer stopped before it finished. Try again.')
 }

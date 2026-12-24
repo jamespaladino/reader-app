@@ -3,10 +3,14 @@ import pricing from './pricing.json' with { type: 'json' }
 import type { ModelTier } from '../src/ai/types.ts'
 
 export type Rates = { input: number; output: number; cacheWrite: number; cacheRead: number }
-export type TierConfig = { model: string; maxOutputTokens: number; effort: 'low' | 'medium' | 'high' }
+export type TierConfig = { model: string; maxOutputTokens: number; effort: 'low' | 'medium' | 'high'
+  // False makes it start writing at once. Otherwise Haiku 5.5 thinks first, and nothing arrives until it has.
+  thinking?: false }
 export type TokenCounts = { inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number }
 
-export const tiers = pricing.tiers as Record<ModelTier, TierConfig>
+// `batch` is for the Suggestions page's jobs, which answer about many books at once, and `summary` for the
+// sentence or two shown while they're being found.
+export const tiers = pricing.tiers as Record<ModelTier | 'batch' | 'summary', TierConfig>
 const models = pricing.models as Record<string, Rates>
 
 export function ratesFor(model: string) {

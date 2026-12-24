@@ -4,6 +4,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Entry, Status } from '../src/library.ts'
 import { createSupabaseNotebook } from '../src/notebook/supabase.ts'
+import { classificationTable } from '../src/suggestions/classification-table.ts'
+import type { Classification } from '../src/suggestions/types.ts'
 
 export interface Highlight {
   id: string
@@ -44,6 +46,8 @@ export interface NewNote {
 export interface LibrarySource {
   load(): Promise<LibraryData>
   messages(conversationId: string): Promise<ConversationMessage[]>
+  // Saved classifications (Artist, Warrior, Philosopher), by Open Library work ID.
+  classifications(workIds: string[]): Promise<Record<string, Classification>>
   // Saves a note to a book's Notebook, as the app's Note does, and returns its title.
   addNote(note: NewNote): Promise<{ id: string; title: string }>
 }
@@ -118,6 +122,10 @@ export function supabaseSource(client: SupabaseClient, { cacheMs = 0, before, us
       const entry = await notebook.createEntry({ bookId, passageIds: [passage.id] })
       cached = undefined
       return { id: entry.id, title: entry.title }
+    },
+    async classifications(workIds) {
+      await before?.()
+      return classificationTable(client).load(workIds)
     },
     async messages(conversationId) {
       await before?.()

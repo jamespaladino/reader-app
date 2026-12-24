@@ -1,0 +1,125 @@
+{
+  "project": "holster-reading-library",
+  "stage": "structure",
+  "status": "working",
+  "submitted": "The questions are now tappable options with Fiction or Nonfiction and one Search for books button. Suggestions have a Back button and show no percentages, headings or results line. Try it at /#suggestions, or see every state at /preview.html. Open: errors show at the top of the page; on a phone a message can cover Search for books for about 3 seconds; closing the app mid-add loses that add; two open tabs can briefly disagree about a book being added; if two adds in one place both fail, only one comes back into view; the latest removals and fixes are tested but not reviewed again.",
+  "history": [
+    {
+      "date": "2026-12-23T01:18:08.296Z",
+      "stage": "spec",
+      "event": "submit",
+      "what": "Spec and 24 acceptance tests for the Suggestions page. Read SPEC.md; the tests are listed there in plain words. All 24 fail for now because the page doesn't exist.",
+      "review": null,
+      "commit": "c893a26"
+    },
+    {
+      "date": "2026-12-23T01:20:32.226Z",
+      "stage": "spec",
+      "event": "ok",
+      "note": null
+    },
+    {
+      "date": "2026-12-23T01:20:32.229Z",
+      "stage": "spec",
+      "event": "tests-locked",
+      "files": [
+        "tests/acceptance/helpers.ts",
+        "tests/acceptance/suggestions.spec.ts"
+      ]
+    },
+    {
+      "date": "2026-12-23T02:25:48.500Z",
+      "stage": "structure",
+      "event": "tests-locked",
+      "note": "One set after Submit or Skip, and two buttons on each book",
+      "files": [
+        "tests/acceptance/helpers.ts",
+        "tests/acceptance/suggestions.spec.ts"
+      ]
+    },
+    {
+      "date": "2026-12-23T02:34:49.773Z",
+      "stage": "structure",
+      "event": "submit",
+      "what": "Structure pass of the Suggestions page, with your review decisions built in. Try it at /#suggestions, or see every state at /preview.html. Open: errors show at the top of the page; Open Library's cover server isn't answering, so covers stay grey; the last fixes are tested but not reviewed again.",
+      "review": "/Users/jamespaladino/dev/lifestyle-app/.gate/shots/structure-2/index.html",
+      "commit": "8f872ca"
+    },
+    {
+      "date": "2026-12-23T02:44:07.293Z",
+      "stage": "structure",
+      "event": "no",
+      "reason": "Reading nutrition may eventually go into Insights and doesn't help the experiment. Minimize it: put it in an Insights tab on this page."
+    },
+    {
+      "date": "2026-12-23T02:59:02.434Z",
+      "stage": "structure",
+      "event": "tests-locked",
+      "note": "Reading nutrition is in an Insights tab",
+      "files": [
+        "tests/acceptance/helpers.ts",
+        "tests/acceptance/suggestions.spec.ts"
+      ]
+    },
+    {
+      "date": "2026-12-23T02:59:49.273Z",
+      "stage": "structure",
+      "event": "submit",
+      "what": "Reading nutrition is now in an Insights tab, and the page opens on the questions. Try it at /#suggestions, or see every state at /preview.html. Open: errors show at the top of the page; closing the app mid-add loses that add; two open tabs can briefly disagree about a book being added; if two adds in one place both fail, only one comes back into view; the last review's fixes are tested but not reviewed again.",
+      "review": "/Users/jamespaladino/dev/lifestyle-app/.gate/shots/structure-3/index.html",
+      "commit": "2c24a11"
+    },
+    {
+      "date": "2026-12-23T03:02:47.419Z",
+      "stage": "structure",
+      "event": "no",
+      "reason": "Restructure the questions like the Mood Search reference: tappable options, everything optional, add Fiction / Nonfiction, one Search for books button, and remove Skip and Clear answers."
+    },
+    {
+      "date": "2026-12-23T03:16:17.190Z",
+      "stage": "structure",
+      "event": "tests-locked",
+      "note": "Tappable questions, one search button, and no percentages on suggestions",
+      "files": [
+        "tests/acceptance/helpers.ts",
+        "tests/acceptance/suggestions.spec.ts"
+      ]
+    },
+    {
+      "date": "2026-12-23T03:17:14.699Z",
+      "stage": "structure",
+      "event": "submit",
+      "what": "The questions are now tappable options with Fiction or Nonfiction and one Search for books button. Suggestions have a Back button and show no percentages, headings or results line. Try it at /#suggestions, or see every state at /preview.html. Open: errors show at the top of the page; on a phone a message can cover Search for books for about 3 seconds; closing the app mid-add loses that add; two open tabs can briefly disagree about a book being added; if two adds in one place both fail, only one comes back into view; the latest removals and fixes are tested but not reviewed again.",
+      "review": "/Users/jamespaladino/dev/lifestyle-app/.gate/shots/structure-4/index.html",
+      "commit": "03285e2"
+    },
+    {
+      "date": "2026-12-23T03:22:02.415Z",
+      "stage": "structure",
+      "event": "no",
+      "reason": "Add a Usage tab beside Insights that shows what each run costs, so I can test the real API."
+    },
+    {
+      "date": "2026-12-23T22:39:53.244Z",
+      "stage": "structure",
+      "event": "tests-locked",
+      "note": "changed tests approved",
+      "files": [
+        "tests/acceptance/helpers.ts",
+        "tests/acceptance/suggestions.spec.ts"
+      ]
+    },
+    {
+      "date": "2026-12-23T23:37:23.764Z",
+      "stage": "structure",
+      "event": "tests-locked",
+      "note": "changed tests approved",
+      "files": [
+        "tests/acceptance/helpers.ts",
+        "tests/acceptance/suggestions.spec.ts"
+      ]
+    }
+  ],
+  "review": "/Users/jamespaladino/dev/lifestyle-app/.gate/shots/structure-4/index.html",
+  "acceptanceHash": "91b2d5aefd342c3b0b6175680df5492927249eabbd22c142e9262739778c9676"
+}

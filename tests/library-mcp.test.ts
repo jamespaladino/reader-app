@@ -1,8 +1,9 @@
 // The Holster MCP server's tools, run against the demo library with an in-memory transport: no Supabase involved.
 import { InMemoryTransport, type JSONRPCMessage } from '@modelcontextprotocol/server'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { LibraryData, LibrarySource, NewNote } from '../server/library-source.ts'
 import { createLibraryServer, findBook, libraryOutline, libraryStats, searchHighlights, searchLibrary } from '../server/library-mcp.ts'
+import { rankRecommendations, recommendationBrief } from '../server/recommend-mcp.ts'
 import { demoEntries } from '../src/demo'
 
 const entries = demoEntries()
@@ -18,6 +19,7 @@ const data: LibraryData = {
 const notes: NewNote[] = []
 const source: LibrarySource = {
   load: async () => data,
+  classifications: async () => ({}),
   addNote: async note => { notes.push(note); return { id: 'n' + notes.length, title: note.text.slice(0, 20) } },
   messages: async () => [
     { role: 'user', content: 'What does investment in loss mean?', createdAt: '2026-02-03T00:00:00Z' },
@@ -66,6 +68,84 @@ describe('library queries', () => {
   })
 })
 
+describe('recommendations', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+  const candidate = (title: string, artist: number, warrior: number, over = {}) => ({ title, author: 'Ann Writer', fiction: false, genres: ['Essays'],
+    artist, warrior, philosopher: 100 - artist - warrior, benefits: ['courage', 'empathy', 'wisdom'], rationale: 'Because.', reason: 'Suits you.', ...over })
+  // Open Library knows every title asked about except Made Up.
+  const openLibrary = (titles: string[]) => vi.stubGlobal('fetch', vi.fn(async () => Response.json({ docs: titles.map((title, index) =>
+    ({ key: `/works/OL${index + 1}W`, title, author_name: ['Ann Writer', 'Tess Translator'], cover_i: 7 })) })))
+
+  it('gives the page’s rules, the target and the reader, shaped by what was asked', async () => {
+    const reader = async (args: Parameters<typeof recommendationBrief>[1]) => JSON.parse((await recommendationBrief(source, args)).split('# The reader\n\n')[1])
+    const plain = await reader({})
+    expect(plain.read.map((book: { title: string }) => book.title)).toContain('The Art of Learning')
+    const asked = await reader({ prompt: 'Something brave', develop: ['Courage'], type: 'Fiction', already_suggested: ['Wild'] })
+    expect(asked).toMatchObject({ prompt: 'Something brave', type: 'fiction', benefits: ['courage', 'confidence', 'assertiveness'] })
+    expect(asked.avoid).toContain('Wild')
+    expect(asked.target.Warrior).toBeGreaterThan(plain.target.Warrior)
+    expect(await recommendationBrief(source, { prompt: 'Something brave' })).toContain('Every book must fit prompt')
+  })
+
+  it('keeps the order it’s given, and says which candidates it left out', async () => {
+    openLibrary(['Brave', 'Calm', 'Wild'])
+    const answer = await rankRecommendations(source, { develop: ['Courage'], type: 'Nonfiction', already_suggested: ['Wild'], candidates: [
+      candidate('Calm', 5, 5), candidate('Brave', 10, 80), candidate('Wild', 10, 80), candidate('Made Up', 10, 80),
+      candidate('A Novel', 10, 80, { fiction: true }), candidate('Bad Sums', 90, 80), candidate('The Art of Learning', 10, 80, { author: 'Josh Waitzkin' }),
+    ] })
+    expect(answer).toMatch(/1\. Calm[\s\S]*2\. Brave/)
+    expect(answer).toContain('1. Calm — Ann Writer\n')
+    expect(answer).not.toContain('3. ')
+    expect(answer).toContain('only 2 of the 5 needed')
+    // Enough for an AI that knows nothing about the reader to say why, and to offer what's next.
+    // Claude once asked its follow-up question in a box of its own, and never wrote the books in a message.
+    expect(answer.startsWith('Now write your reply to the user. They can\'t see this result')).toBe(true)
+    expect(answer).toContain('don\'t ask anything through a question or options tool')
+    for (const part of ['Why this list', 'your first pick', 'Which direction appeals to you?', 'Reading now: The Creative Act', 'Genre: Essays', 'Cover: https://covers.openlibrary.org/b/id/7-L.jpg'])
+      expect(answer).toContain(part)
+    expect(answer).toContain('They want: courage, confidence, assertiveness')
+    expect(answer).toContain('The aim was books that build courage, discipline and action')
+    expect(answer).not.toContain('has mostly fed')
+    for (const left of ['Wild (already suggested)', 'Made Up (not found on Open Library)', 'A Novel (not nonfiction)', 'Bad Sums (its weights', 'The Art of Learning (already read'])
+      expect(answer).toContain(left)
+  })
+
+  it('uses the need behind a prompt, and says when it can’t use it', async () => {
+    openLibrary(['Brave', 'Close'])
+    const args = { prompt: 'More intimacy', candidates: [candidate('Brave', 10, 80), candidate('Close', 65, 5, { benefits: ['wisdom', 'empathy', 'intimacy'] })] }
+    const need = { artist: 65, warrior: 5, philosopher: 30, benefits: ['intimacy', 'presence'] }
+    const answer = await rankRecommendations(source, { ...args, need })
+    expect(answer).toMatch(/1\. Brave[\s\S]*2\. Close[\s\S]*Develops: intimacy, wisdom, empathy/)
+    expect(answer).toContain('They want: intimacy, presence')
+    expect(answer).toContain('never that they lack something')
+    expect(answer).not.toContain('The need was ignored')
+    expect(await rankRecommendations(source, { ...args, need: { ...need, artist: 5 } })).toContain('The need was ignored')
+  })
+
+  it('lets the two best earlier books come back for a new direction, but none when more are asked for', async () => {
+    const titles = ['One', 'Two', 'Three', 'Fresh', 'Other']
+    openLibrary(titles)
+    const args = { already_suggested: ['One', 'Two', 'Three'], candidates: titles.map(title => candidate(title, 35, 35)) }
+    const turned = await rankRecommendations(source, { ...args, new_direction: true })
+    expect(turned).toMatch(/1\. One — Ann Writer · suggested earlier[\s\S]*2\. Two[\s\S]*3\. Fresh — Ann Writer\n[\s\S]*4\. Other/)
+    expect(turned).toContain('Left out: Three (already suggested)')
+    const more = await rankRecommendations(source, args)
+    expect(more).toMatch(/1\. Fresh[\s\S]*2\. Other/)
+    expect(more).not.toContain('3. ')
+    const brief = await recommendationBrief(source, { already_suggested: ['One'], new_direction: true })
+    expect(brief).toContain('already been shown: One.')
+    expect(JSON.parse(brief.split('# The reader\n\n')[1]).avoid).not.toContain('One')
+  })
+
+  it('trusts a saved classification over the one it’s given', async () => {
+    openLibrary(['Brave', 'Calm'])
+    const saved = { weights: { Artist: 5, Warrior: 90, Philosopher: 5 }, benefits: ['resolve', 'grit', 'nerve'], rationale: 'Saved.', model: 'test' }
+    const answer = await rankRecommendations({ ...source, classifications: async ids => Object.fromEntries(ids.filter(id => id === 'OL2W').map(id => [id, saved])) },
+      { develop: ['Courage'], candidates: [candidate('Brave', 20, 60), candidate('Calm', 5, 5)] })
+    expect(answer).toContain('resolve, grit, nerve')
+  })
+})
+
 describe('MCP protocol', () => {
   async function connect() {
     const [client, serverSide] = InMemoryTransport.createLinkedPair()
@@ -90,7 +170,7 @@ describe('MCP protocol', () => {
     const request = await connect()
     const { tools } = await request('tools/list')
     expect(tools.map((tool: { name: string }) => tool.name).sort())
-      .toEqual(['add_note', 'get_book', 'get_conversation', 'library_stats', 'search_highlights', 'search_library'])
+      .toEqual(['add_note', 'get_book', 'get_conversation', 'get_recommendation_brief', 'library_stats', 'rank_recommendations', 'search_highlights', 'search_library'])
     const writes = tools.filter((tool: { annotations?: { readOnlyHint?: boolean } }) => !tool.annotations?.readOnlyHint)
     expect(writes.map((tool: { name: string }) => tool.name)).toEqual(['add_note'])
     expect(writes[0].annotations.destructiveHint).toBe(false)
@@ -113,6 +193,14 @@ describe('MCP protocol', () => {
 
     const { contents } = await request('resources/read', { uri: 'holster://library' })
     expect(contents[0].text).toContain('The Art of Learning')
+  })
+
+  it('starts recommendations, and refuses an option that isn’t one of the page’s', async () => {
+    const request = await connect()
+    const brief = await request('tools/call', { name: 'get_recommendation_brief', arguments: { experience: ['Surprise'] } })
+    expect(brief.isError).toBeFalsy()
+    expect(brief.content[0].text).toContain('"novelty":true')
+    expect((await request('tools/call', { name: 'get_recommendation_brief', arguments: { develop: ['Money'] } })).isError).toBe(true)
   })
 
   it('saves a note to one book, and nothing when the book is unclear', async () => {

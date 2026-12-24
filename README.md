@@ -23,7 +23,7 @@ The build output is in `dist/`. Serve it over HTTPS for production so clipboard 
 
 ## Enable accounts and sync
 
-1. Create or select a Supabase project. Run the migrations in order in the SQL Editor: [library](supabase/migrations/001_library.sql), [highlights](supabase/migrations/002_highlights.sql), [book annotations](supabase/migrations/003_book_annotations.sql), [notebook](supabase/migrations/004_notebook.sql), [remove notes](supabase/migrations/005_remove_notes.sql), [metadata sources](supabase/migrations/006_metadata_sources.sql), and [batch import](supabase/migrations/007_add_library_books.sql). The notebook migration also creates the private `notebook-assets` storage bucket for passage photos and copies existing highlights and page notes into the Notebook; the original `highlights` table is left unchanged. A linked Supabase CLI project can apply the same migrations.
+1. Create or select a Supabase project. Run the migrations in order in the SQL Editor: [library](supabase/migrations/001_library.sql), [highlights](supabase/migrations/002_highlights.sql), [book annotations](supabase/migrations/003_book_annotations.sql), [notebook](supabase/migrations/004_notebook.sql), [remove notes](supabase/migrations/005_remove_notes.sql), [metadata sources](supabase/migrations/006_metadata_sources.sql), [batch import](supabase/migrations/007_add_library_books.sql), and [book classifications](supabase/migrations/008_book_classifications.sql) (only for Recommendations). The notebook migration also creates the private `notebook-assets` storage bucket for passage photos and copies existing highlights and page notes into the Notebook; the original `highlights` table is left unchanged. A linked Supabase CLI project can apply the same migrations.
 2. Enable the **Email** authentication provider. In Authentication → URL Configuration, set **Site URL** to your public app origin and add your development and deployment URLs as allowed redirects. For the default dev server, add `http://localhost:5173/` or the exact loopback URL you use.
 3. Copy `.env.example` to `.env.local` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` using the project's URL and browser-safe publishable key. A legacy anon key also works. Keep administrative keys out of frontend configuration.
 4. Restart Vite or rebuild the deployment. Create an account, confirm your email if required, and sign in with the same account on both devices. The app refreshes on return to the tab and periodically while open.
@@ -80,7 +80,7 @@ Ask questions about a book, or about a highlight in its Notebook, and keep the c
 
 - `ANTHROPIC_API_KEY`: a key from the [Anthropic Console](https://console.anthropic.com). It stays on the server and never reaches the browser.
 - `HOLSTER_ACCESS_TOKEN`: any long random string. Other devices, such as your phone, enter it once; this computer never needs it.
-- `HOLSTER_MONTHLY_BUDGET_USD`: the most the companion may spend in a calendar month (default 5). Once you change the budget in Settings, that value is used instead.
+- `HOLSTER_MONTHLY_BUDGET_USD`: the most the companion may spend in a calendar month (default 5). Once you change the budget on the Admin page, that value is used instead.
 - `HOLSTER_AI_PROVIDER=mock`: optional, for free canned answers while trying things out.
 
 Restart `npm run dev` (or `npm run build && npm run preview`) after changing them. The companion runs inside the Vite dev and preview servers at `/api/companion`; a static deployment has no companion.
@@ -91,7 +91,7 @@ Restart `npm run dev` (or `npm run build && npm run preview`) after changing the
 
 **Spending limit.** Before each request the server reserves its worst possible cost (every input character counted as a token, plus the full output allowance) and refuses the request if that would exceed the month's budget. When the answer finishes, the reservation is replaced by the cost from the token counts Anthropic reports. A stopped or failed request that had started is counted at its worst case. Every paid request is recorded in `.holster/ai-ledger.json`, which is not committed. These are Holster's estimates, not your Anthropic invoice; also set a spend limit in the Anthropic Console as a second safeguard.
 
-**Usage in Settings.** The **Usage** section in Settings shows this month's spending against the budget, today's, the all-time total, the average per conversation, and spending by model and by feature, all from the server's ledger. The monthly budget can be changed there only on the computer running Holster; an unlocked phone sees it but can't raise it.
+**Usage.** The **Runs** tab at `/admin`, which only appears on the dev server (`npm run dev`), shows this month's spending against the budget, today's, the all-time total, the average per conversation, and spending by model and by feature, all from the server's ledger. The monthly budget can be changed there only on the computer running Holster; an unlocked phone sees it but can't raise it.
 
 **What is sent.** Each question sends the book's title, authors, year and publisher description, the attached passages and notes, the reading angle (when set in Context), the titles of other books you've read (only when library context is on), and the most recent part of the conversation (up to 16 turns or about 16,000 characters). The whole conversation stays in the Notebook. Nothing is sent until you ask a question. Photos are read on your device and never sent.
 
@@ -99,10 +99,12 @@ Restart `npm run dev` (or `npm run build && npm run preview`) after changing the
 
 ## Use your library from Claude (MCP)
 
-Holster has an [MCP](https://modelcontextprotocol.io) server, so Claude or another MCP client can read your library and answer questions about it ("what did I rate highest last year?", "find my highlights about habits", "suggest what to read next from my To Read list"), and save notes to a book ("save that answer as a note on Endurance"). Saving a note is the only change it can make: it can't edit or delete anything. It needs accounts and sync (above): the demo library lives in the browser and can't be reached. There are two ways to run it, with the same tools:
+Holster has an [MCP](https://modelcontextprotocol.io) server, so Claude or another MCP client can read your library and answer questions about it ("what did I rate highest last year?", "find my highlights about habits", "what should I read next?"), and save notes to a book ("save that answer as a note on Endurance"). Saving a note is the only change it can make: it can't edit or delete anything. It needs accounts and sync (above): the demo library lives in the browser and can't be reached. There are two ways to run it, with the same tools:
 
 - **Hosted**, for claude.ai, the Claude apps on phone and desktop, and any client that supports remote MCP servers with OAuth: a Supabase Edge Function. You sign in to Holster when you connect.
 - **Local**, for Claude Desktop and Claude Code on the computer that has this folder: `server/mcp.ts`, run by the client over stdio.
+
+**Recommendations** use the same method as the Recommendations page, except that your AI proposes the books instead of Holster's. `get_recommendation_brief` gives it the rules, your target mix and your taste; `rank_recommendations` checks its proposals on Open Library, drops what you've read, and ranks the rest. It costs nothing in Holster's AI budget. It can't see Not for me or anything else you've done on the page, because that stays in the browser. The code is `server/recommend-mcp.ts`.
 
 ### Hosted server
 
@@ -110,7 +112,7 @@ Set up once (the Supabase CLI is needed: `brew install supabase/tap/supabase`, t
 
 1. In the Supabase dashboard, **Authentication → URL Configuration**: set **Site URL** to the address Holster is served from, such as `https://<user>.github.io/<repo>`. Supabase sends you to the consent screen at that address.
 2. **Authentication → OAuth Server**: enable it, set **Authorization Path** to `/oauth/consent/index.html`, and turn on **dynamic client registration** (Claude registers itself when you add the connector). The project needs asymmetric JWT signing keys (ES256 or RS256, under **Project Settings → JWT Keys**); new projects have them.
-3. Deploy the function from this folder: `supabase functions deploy holster-mcp --no-verify-jwt --project-ref <project-ref>` (the project ref is the subdomain of `VITE_SUPABASE_URL`). `--no-verify-jwt` lets clients reach the OAuth metadata before they have a token; the function checks every other request's token itself. Deploy again after changing `server/` or `src/library.ts`.
+3. Deploy the function from this folder: `supabase functions deploy holster-mcp --no-verify-jwt --project-ref <project-ref>` (the project ref is the subdomain of `VITE_SUPABASE_URL`). `--no-verify-jwt` lets clients reach the OAuth metadata before they have a token; the function checks every other request's token itself. Deploy again after changing `server/`, `src/suggestions/` or `src/library.ts`.
 4. Push to `main` so GitHub Pages has the consent screen.
 
 Then connect: in claude.ai, **Settings → Connectors → Add custom connector**, paste `https://<project-ref>.supabase.co/functions/v1/holster-mcp` (also shown, with a copy button, under **Settings → Connected apps** in Holster) and select **Connect**. Holster opens; sign in if asked, check the request and select **Allow**. Connectors added on claude.ai are available in the Claude apps too. **Connected apps** lists every app you've allowed, with **Disconnect** to revoke its access.
@@ -152,6 +154,18 @@ The local server caches the library for a minute.
 Open **Insights** for the books you've marked Read: counts of books read, read this year and authors; a bar chart of books read by year; genres; authors; and reading evolution by year. Selecting a year, genre or author opens those books in Library with the Read filter applied.
 
 Profile data (genres, subjects, author metadata and any saved archetype weights) is stored in a versioned, workspace-scoped local storage record named `holster-reading-profile-v1:<workspace>`, joined to library records by their IDs. The Library's filter and sort menus can still use saved archetype weights. Markdown and JSON exports include the profile. `src/insights/classification.ts`, `statistics.ts` and `export.ts` hold the calculations; `src/insights/store.ts` defines the replaceable storage interface. Insights runs without API credentials or inference.
+
+## Recommendations (experiment)
+
+Open `/recommendations` (it isn't linked from the app) to get five books to read next, in three steps: choose **Guide me** (up to four optional questions) or **Ask** (your own prompt), answer, then see the books. `/admin` shows what your reading has nourished, as Artist, Warrior and Philosopher, and on the dev server what each run cost and came back with, and the rules behind it. [SPEC.md](SPEC.md) describes the page and how every number is worked out.
+
+**Setup.** It uses the reading companion's server, key and monthly budget (see Reading companion), so it needs `npm run dev` or `npm run preview`. With accounts, run [migration 008](supabase/migrations/008_book_classifications.sql) first. `HOLSTER_AI_PROVIDER=mock` gives free made-up answers, which stay in the browser, never reach the shared table and don't need the migration.
+
+**What is sent.** Classifying sends each book's title, authors, genres and the start of its description, up to 20 books at a time, only after you select **Classify**. Searching sends two requests, one for the books and one for the summary above them. Both send your prompt or what your answers ask for, the target mix, your favourite authors and genres, up to 60 books you've read with ratings, up to 30 from To Read, and titles you've liked, turned down, are reading or have already been shown. Every suggestion is matched on Open Library before it's shown.
+
+**What is kept.** Classifications are shared by all accounts, one per Open Library work. The books found and your feedback stay in the browser. Your answers and prompt aren't stored after a visit, apart from the record of the latest 30 runs under Runs. Costs are listed under Runs at `/admin`.
+
+The code is in `src/suggestions/`, with the prompts and checks in `server/suggestions.ts`.
 
 ## Not included in V1
 

@@ -1,12 +1,13 @@
-// AI usage in Settings: what the companion server's ledger has recorded, and the monthly budget it enforces.
-import { useEffect, useId, useState, type ReactNode } from 'react'
-import { companionUsage, setMonthlyBudget } from '@/ai/client'
+// AI spending across Holster, on the Admin page: what the companion server's ledger has recorded, and the monthly budget it enforces.
+import { useId, useState, type ReactNode } from 'react'
 import type { UsageSummary } from '@/ai/types'
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '@/components/ui/input-group'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Progress } from '@/components/ui/progress'
 
-const featureLabels: Record<string, string> = { conversation: 'Conversations' }
+type SetBudget = (limitUsd: number) => Promise<UsageSummary>
+
+const featureLabels: Record<string, string> = { conversation: 'Conversations', 'classify-books': 'Classifying books', 'suggest-books': 'Recommending books', 'suggest-summary': 'Summarizing recommendations' }
 
 // Requests cost fractions of a cent, so small amounts keep four decimal places.
 export function money(value: number) {
@@ -14,37 +15,25 @@ export function money(value: number) {
   return '$' + value.toFixed(2)
 }
 
-export function AiSpendingSettings() {
-  const [usage, setUsage] = useState<UsageSummary>()
-  const [error, setError] = useState('')
-  useEffect(() => {
-    companionUsage().then(setUsage, cause => setError(cause instanceof Error ? cause.message : 'Could not load usage.'))
-  }, [])
-
-  return <section>
-    <h2>Usage</h2>
-    <p className="text-sm text-muted-foreground">Holster's estimates from Anthropic's published prices, not your invoice. Set a spend limit in the Anthropic Console as well.</p>
-    {error ? <p role="alert" className="text-sm text-muted-foreground">{error}</p>
-      : !usage ? <p role="status" className="text-sm text-muted-foreground">Loading…</p>
-      : <div className="settings-data-rows">
-        <dl>
-          <div className="settings-data-row">
-            <dt className="text-sm font-medium">This month</dt>
-            <dd className="text-right text-sm text-muted-foreground">{money(usage.monthUsd)} of {money(usage.limitUsd)}</dd>
-            <Progress className="col-span-full" value={usage.limitUsd ? Math.min(100, usage.monthUsd / usage.limitUsd * 100) : 100}
-              aria-label="This month's spending against the budget" />
-          </div>
-          <Row label="Today" value={money(usage.todayUsd)} />
-          <Row label="All time" value={`${money(usage.totalUsd)} · ${usage.requests} request${usage.requests === 1 ? '' : 's'}`} />
-          <Row label="Average per conversation" value={usage.conversations ? money(usage.perConversationUsd) : '–'} />
-          {!!usage.byModel.length && <Row label="By model" value={usage.byModel.map(group => <span key={group.name} className="block">{group.name} {money(group.costUsd)}</span>)} />}
-          {!!usage.byFeature.length && <Row label="By feature" value={usage.byFeature.map(group =>
-            <span key={group.name} className="block">{featureLabels[group.name] ?? group.name} {money(group.costUsd)}</span>)} />}
-        </dl>
-        {usage.canEditBudget ? <BudgetField limitUsd={usage.limitUsd} saved={setUsage} />
-          : <dl><Row label="Monthly budget" value={money(usage.limitUsd)} note="Change it on the computer running Holster." /></dl>}
-      </div>}
-  </section>
+export function AiSpending({ usage, setBudget, saved }: { usage: UsageSummary; setBudget: SetBudget; saved: (usage: UsageSummary) => void }) {
+  return <div className="settings-data-rows">
+    <dl>
+      <div className="settings-data-row">
+        <dt className="text-sm font-medium">This month</dt>
+        <dd className="text-right text-sm text-muted-foreground">{money(usage.monthUsd)} of {money(usage.limitUsd)}</dd>
+        <Progress className="col-span-full" value={usage.limitUsd ? Math.min(100, usage.monthUsd / usage.limitUsd * 100) : 100}
+          aria-label="This month's spending against the budget" />
+      </div>
+      <Row label="Today" value={money(usage.todayUsd)} />
+      <Row label="All time" value={`${money(usage.totalUsd)} · ${usage.requests} request${usage.requests === 1 ? '' : 's'}`} />
+      <Row label="Average per conversation" value={usage.conversations ? money(usage.perConversationUsd) : '–'} />
+      {!!usage.byModel.length && <Row label="By model" value={usage.byModel.map(group => <span key={group.name} className="block">{group.name} {money(group.costUsd)}</span>)} />}
+      {!!usage.byFeature.length && <Row label="By feature" value={usage.byFeature.map(group =>
+        <span key={group.name} className="block">{featureLabels[group.name] ?? group.name} {money(group.costUsd)}</span>)} />}
+    </dl>
+    {usage.canEditBudget ? <BudgetField limitUsd={usage.limitUsd} setBudget={setBudget} saved={saved} />
+      : <dl><Row label="Monthly budget" value={money(usage.limitUsd)} note="Change it on the computer running Holster." /></dl>}
+  </div>
 }
 
 function Row({ label, value, note }: { label: string; value: ReactNode; note?: string }) {
@@ -55,7 +44,7 @@ function Row({ label, value, note }: { label: string; value: ReactNode; note?: s
 }
 
 // Saves when the field loses focus or Enter is pressed, like the other settings fields.
-function BudgetField({ limitUsd, saved }: { limitUsd: number; saved: (usage: UsageSummary) => void }) {
+function BudgetField({ limitUsd, setBudget, saved }: { limitUsd: number; setBudget: SetBudget; saved: (usage: UsageSummary) => void }) {
   const id = useId()
   const [value, setValue] = useState(limitUsd.toFixed(2))
   const [saving, setSaving] = useState(false)
@@ -66,7 +55,7 @@ function BudgetField({ limitUsd, saved }: { limitUsd: number; saved: (usage: Usa
     if (Math.round(amount * 100) === Math.round(limitUsd * 100)) { setValue(limitUsd.toFixed(2)); return }
     setSaving(true); setError('')
     try {
-      const next = await setMonthlyBudget(amount)
+      const next = await setBudget(amount)
       saved(next)
       setValue(next.limitUsd.toFixed(2))
     } catch (cause) {

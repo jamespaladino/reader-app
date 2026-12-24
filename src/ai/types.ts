@@ -62,8 +62,19 @@ export type UsageSummary = {
   perConversationUsd: number
   byModel: { name: string; costUsd: number; requests: number }[]
   byFeature: { name: string; costUsd: number; requests: number }[]
+  // The Recommendations page's latest runs, newest first.
+  runs: UsageRun[]
   // Only the computer running Holster can change the budget.
   canEditBudget: boolean
+}
+
+// One press of a button, which can take several requests.
+export type UsageRun = {
+  id: string; at: string; feature: string; requests: number; costUsd: number; inputTokens: number; outputTokens: number
+  // How long the AI took. 0 when it isn't known.
+  durationMs: number
+  // A request broke off, so its cost is the most it could have been.
+  stopped: boolean
 }
 
 // The companion server's state, for the conversation screen.
@@ -76,3 +87,6 @@ export type CompanionStatus = {
   budget: { limitUsd: number; spentUsd: number }
   message?: string
 }
+
+// One line of an answer that streams: text as it's written, then all of it.
+export type JobEvent<Result> = { type: 'text'; text: string } | { type: 'done'; result: Result } | { type: 'error'; message: string }
