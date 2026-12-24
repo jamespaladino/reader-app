@@ -182,7 +182,6 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
   const phone = usePhone()
   const [selecting, setSelecting] = useState(false)
   const showChecks = !phone || selecting
-  const top = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const disposed = useRef(false)
   // The background work reads these rather than the render's values, which may be a step behind.
@@ -205,7 +204,9 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
       controller.current.abort()
     }
   }, [])
-  useEffect(() => { top.current?.scrollIntoView({ block: 'start' }) }, [step])
+  // Each step starts at the top. So does a new error, which shows there, since Continue can be used from further down.
+  useEffect(() => { window.scrollTo(0, 0) }, [step])
+  useEffect(() => { if (error) window.scrollTo(0, 0) }, [error])
 
   function setReview(update: Record<number, Review>) {
     reviewNow.current = update
@@ -519,6 +520,8 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
     savedEntries.current.clear(); setResult(''); setFailures([]); setError(''); setOpenLibraryDown(false)
   }
 
+  // Books that need a match chosen by hand: those without one, once they're checked or can't be.
+  const needsMatch = (row: ImportRow) => !review[row.id]?.book && (!!review[row.id] || !row.title.trim() || openLibraryDown)
   // For the Match step's summary: books Open Library matched, and checked books it couldn't.
   const matchedRows = candidates.filter(row => review[row.id]?.book).length
   const needsReview = candidates.filter(row => !review[row.id]?.book).length
@@ -526,7 +529,7 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
   const finishedImport = step === 'import' && !busy && !!result
 
   const actions = step === 'source' ? <>
-    <Button variant="ghost" onClick={close}>Cancel</Button>
+    <Button variant="ghost" className="md:-ml-2.5" onClick={close}>Cancel</Button>
     <Button disabled={reading || (!source.trim() && !attachments.some(item => item.status === 'done'))} onClick={startReview}>Continue</Button>
   </> : step === 'match' ? <>
     {/* Matches can only be changed on this step, so Continue waits until every book has been checked. */}
@@ -539,40 +542,42 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
     <Button variant="outline" onClick={() => setStep('review')}>Back</Button>
     <Button disabled={!!reviewReason} onClick={() => void runImport()}>Start import</Button>
   </> : finishedImport ? null : <>
-    <Button variant="ghost" asChild><a href="#all">Keep browsing</a></Button>
+    <Button variant="ghost" className="md:-ml-2.5" asChild><a href="#all">Keep browsing</a></Button>
   </>
 
   // On phones the page starts right under the fixed bar (its top padding, a 32px button, 8px and its 1px border),
   // then the same 32px above the stepper as below it.
   // On phones the bar below carries the title, so the page's own header is for screen readers only.
-  return <Page ref={top} title="Import library" description="Bring in your reading history, check it, then add it to your library."
+  return <Page title="Import library" description="Bring in your reading history, check it, then add it to your library."
     headerClassName="max-md:sr-only"
     className="import-page flex flex-col max-md:-mt-(--bar-top) max-md:pt-[calc(var(--bar-top)_+_41px_+_2rem)]">
     {/* On phones the buttons sit in a bar fixed to the top, like the add highlight page; larger screens keep them at the bottom. */}
     {/* The back or cancel button sits on the left, the title in the middle and the next step on the right. */}
     <div className="fixed inset-x-0 top-0 z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-b bg-background/95 px-4 pt-(--bar-top) pb-2 backdrop-blur md:hidden
       [&>*]:row-start-1 [&>:nth-child(2)]:col-start-1 [&>:nth-child(2)]:justify-self-start [&>:nth-child(3)]:col-start-3 [&>:nth-child(3)]:justify-self-end">
-      <span aria-hidden="true" className="col-start-2 font-serif text-lg font-normal leading-tight">Import</span>
+      <span aria-hidden="true" className="col-start-2 flex h-8 items-center font-serif text-lg font-normal leading-tight">Import</span>
       {actions}
     </div>
     <div className="mb-8 md:-mt-2"><Stepper current={step} complete={finishedImport} /></div>
 
     <div className="flex flex-1 flex-col pb-6 md:pb-20">
-      {step === 'source' && <div className="grid gap-8">
+      {step === 'source' && <div className="grid grid-cols-1 gap-8">
         {error && <Alert variant="destructive"><CircleAlert /><AlertDescription>{error}</AlertDescription></Alert>}
         {/* Another app's library export: choosing the file starts matching straight away. */}
         <Field>
           <FieldTitle>From another app</FieldTitle>
-          <input ref={csvInput} type="file" className="sr-only" tabIndex={-1} aria-label="Library export"
+          <input ref={csvInput} type="file" hidden aria-label="Library export"
             accept=".csv,text/csv" onChange={event => void importCsv(event.target.files?.[0])} />
           <ItemGroup className="gap-2">
             {(Object.entries(csvSources) as [CsvSource, typeof csvSources[CsvSource]][]).map(([name, { instructions }]) =>
               <Item key={name} variant="outline">
                 <ItemContent>
                   <ItemTitle>{name}</ItemTitle>
-                  <ItemDescription>{instructions}</ItemDescription>
+                  {/* These are steps to follow, so they're never cut short. */}
+                  <ItemDescription className="line-clamp-none">{instructions}</ItemDescription>
                 </ItemContent>
-                <ItemActions>
+                {/* On phones the button goes below, so the instructions get the full width. */}
+                <ItemActions className="max-md:basis-full">
                   <Button variant="outline" size="sm" aria-label={'Choose ' + name + ' export'} onClick={() => csvInput.current?.click()}>Choose CSV</Button>
                 </ItemActions>
               </Item>)}
@@ -581,7 +586,7 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
         <Field>
           <FieldLabel htmlFor={listId}>Paste a list</FieldLabel>
           <FieldDescription>One book per line. Or add PDF, text, or markdown files.</FieldDescription>
-          <input ref={attachInput} type="file" multiple className="sr-only" tabIndex={-1} aria-label="Files"
+          <input ref={attachInput} type="file" multiple hidden aria-label="Files"
             accept=".md,.markdown,.txt,.pdf,text/markdown,text/plain,application/pdf" onChange={event => void addAttachments([...(event.target.files ?? [])])} />
           <InputGroup>
             {/* Attachments sit inside the box, above the pasted text, like files attached to a message. */}
@@ -593,7 +598,7 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
                       {item.status === 'reading' ? <Spinner /> : item.status === 'error' ? <CircleAlert className="text-destructive" /> : <FileText />}
                     </ItemMedia>
                     <ItemContent className="min-w-0">
-                      <ItemTitle className="w-full truncate">{item.name}</ItemTitle>
+                      <ItemTitle className="block w-full truncate">{item.name}</ItemTitle>
                       {item.status === 'error' && <ItemDescription className="text-destructive">{item.message}</ItemDescription>}
                     </ItemContent>
                     <ItemActions>
@@ -604,7 +609,7 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
                 </li>)}
               </ul>
             </InputGroupAddon>}
-            <InputGroupTextarea id={listId} value={source} onChange={event => setSource(event.target.value)}
+            <InputGroupTextarea id={listId} value={source} className="max-h-[50dvh]" onChange={event => { setSource(event.target.value); setError('') }}
               placeholder={'The Left Hand of Darkness — Ursula K. Le Guin\nWalden — Henry David Thoreau'} />
             <InputGroupAddon align="block-end">
               <InputGroupButton variant="outline" size="sm" onClick={() => attachInput.current?.click()}><Paperclip /> Add files</InputGroupButton>
@@ -618,26 +623,27 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
         {matching ? <Alert role="status"><Spinner />
           <AlertTitle>Matching books <span className="font-normal text-muted-foreground tabular-nums">{checked} of {toMatch.length}</span></AlertTitle>
           <AlertDescription>{paused ? 'Paused. Resume it from Activity in Settings.' : 'Finding covers and details for each book.'}</AlertDescription>
-        </Alert> : candidates.length > 0 && <Alert role="status">{needsReview ? <CircleAlert /> : <CircleCheck />}
+        </Alert> : !openLibraryDown && candidates.length > 0 && <Alert role="status">{needsReview ? <CircleAlert /> : <CircleCheck />}
           <AlertTitle>{plural(matchedRows, 'book') + ' matched'}</AlertTitle>
           {needsReview > 0 && <AlertDescription>{needsReview + (needsReview === 1 ? ' needs' : ' need') + ' review. Choose a match to get each book’s cover and details.'}</AlertDescription>}
+        </Alert>}
+        {openLibraryDown && <Alert className="has-data-[slot=alert-action]:pr-2.5"><CircleAlert />
+          <AlertTitle className="pr-22">Open Library didn’t respond</AlertTitle>
+          <AlertDescription>Retry, or continue and unmatched books will be added as entered.</AlertDescription>
+          <AlertAction className="top-0.5"><Button variant="ghost" onClick={retry}><RotateCw /> Retry</Button></AlertAction>
         </Alert>}
         {duplicateIds.size > 0 && <Alert role="status"><Info />
           <AlertTitle>{plural(duplicateIds.size, 'book') + ' already in your library will be skipped'}</AlertTitle>
         </Alert>}
-        {openLibraryDown && <Alert className="has-data-[slot=alert-action]:pr-24"><CircleAlert />
-          <AlertTitle>Open Library didn’t respond</AlertTitle>
-          <AlertDescription>Retry, or continue and unmatched books will be added as entered.</AlertDescription>
-          <AlertAction className="top-0.5"><Button variant="ghost" onClick={retry}><RotateCw /> Retry</Button></AlertAction>
-        </Alert>}
-        {/* Books needing review come first, then those matched. While matching runs, the books not checked yet follow. */}
+        {/* Books needing review come first, then those matched. While matching runs, the books not checked yet follow;
+          if Open Library stops answering, they need review too. */}
         <div ref={list} className="grid gap-6">
         {([
-          ['Needs review', candidates.filter(row => !row.title.trim() || (review[row.id] && !review[row.id].book))],
+          ['Needs review', candidates.filter(row => needsMatch(row))],
           ['Matched', candidates.filter(row => review[row.id]?.book)],
-          ['Matching', candidates.filter(row => row.title.trim() && !review[row.id])],
+          ['Matching', candidates.filter(row => !needsMatch(row) && !review[row.id])],
         ] as const).map(([heading, group]) => group.length > 0 && <section key={heading}>
-        <div className="import-bulk border-b"><h2 className="text-sm font-medium">{heading} <span className="font-normal text-muted-foreground tabular-nums">({group.length})</span></h2></div>
+        <div className="import-bulk border-b"><h2 className="font-sans text-sm font-medium">{heading} <span className="font-normal text-muted-foreground tabular-nums">({group.length})</span></h2></div>
         <ItemGroup className="gap-0 has-data-[size=sm]:gap-0">
           {group.map((row, index) => {
             const outcome = review[row.id]
@@ -645,9 +651,11 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
             const findMatch = () => { setSelection(row); setQuery([row.title, entered.authors[0]].filter(Boolean).join(' ')) }
             const book = outcome?.book
             // Three states: still matching, matched, and needing attention.
-            const attention = !book && outcome
-            const state = !outcome ? (row.title.trim() ? 'Matching' : '') : attention ? (outcome.message === 'Metadata unavailable' ? "Couldn't check" : outcome.message === 'No match found' ? 'No match found' : 'Needs a match')
-              : 'Matched'
+            const attention = needsMatch(row)
+            const state = book ? 'Matched' : !attention ? 'Matching'
+              : !row.title.trim() ? 'Needs a match'
+              : !outcome || outcome.message === 'Metadata unavailable' ? "Couldn't check"
+              : outcome.message === 'No match found' ? 'No match found' : 'Needs a match'
             const shown = book ?? entered
             return <Fragment key={row.id}>{index > 0 && <ItemSeparator className="my-0" />}<Item size="sm" className="px-0" data-row={row.id}>
               <ItemMedia className="shrink-0 self-start"><Cover book={shown} size="sm" /></ItemMedia>
@@ -656,9 +664,9 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
                 <ItemDescription>{shown.authors.join(', ') || 'No author'}</ItemDescription>
               </ItemContent>
               <ItemActions className="flex-wrap justify-end">
-                {state && <span role="img" aria-label={state} title={state} className="flex size-8 items-center justify-center">
-                  {!outcome ? <Spinner className="size-4 text-muted-foreground" /> : attention ? <CircleAlert className="size-4 text-destructive" /> : <CircleCheck className="size-4 text-success" />}
-                </span>}
+                <span role="img" aria-label={state} title={state} className="flex size-8 items-center justify-center">
+                  {attention ? <CircleAlert className="size-4 text-destructive" /> : book ? <CircleCheck className="size-4 text-success" /> : <Spinner className="size-4 text-muted-foreground" />}
+                </span>
                 <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={'Edit match for ' + row.title} onClick={findMatch}><Pen /></Button></TooltipTrigger>
                   <TooltipContent>Edit match</TooltipContent></Tooltip>
               </ItemActions>
@@ -688,8 +696,8 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
         <div>
         <div className="import-bulk border-b">
           <SlideIn show={showChecks} gap="heading"><SelectionCheckbox label="Select all rows" ids={candidates.map(row => row.id)} selected={selected} disabled={busy} toggle={toggleSelection} /></SlideIn>
-          <h2 className="text-sm font-medium">Books <span className="font-normal text-muted-foreground tabular-nums">({candidates.length})</span></h2>
-          {phone && <Button variant="ghost" className="-my-1.5 ml-auto" disabled={busy} aria-pressed={selecting}
+          <h2 className="font-sans text-sm font-medium">Books <span className="font-normal text-muted-foreground tabular-nums">({candidates.length})</span></h2>
+          {phone && <Button variant="ghost" className="-my-1.5 -mr-2.5 ml-auto" disabled={busy} aria-pressed={selecting}
             onClick={() => { if (selecting) setSelected(new Set()); setSelecting(!selecting) }}>{selecting ? 'Done' : 'Select books'}</Button>}
         </div>
         <div className="import-list" ref={list}>
@@ -779,7 +787,7 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
       </div>
     </div>}
 
-    {selection && <Modal title="Review match" description={selection.title} close={() => setSelection(null)} className="h-[min(600px,90dvh)]">
+    {selection && <Modal title="Edit match" description={selection.title} close={() => setSelection(null)} className="h-[min(600px,90dvh)]">
       <SearchField aria-label="Search for a matching book" value={query} onChange={e => setQuery(e.target.value)} />
       <SearchResults query={query} select={selectMatch} fill />
     </Modal>}
