@@ -150,15 +150,13 @@ function ScreenCenter({ children }: { children: ReactNode }) {
   </div>
 }
 
-export function ImportBooks({ entries, addMany, fillDetails, close, report, done, finished }: {
+export function ImportBooks({ entries, addMany, fillDetails, close, report, done }: {
   entries: Entry[]
   // Saves the books in one request; each result is the saved entry, or the error that stopped that book.
   addMany: (items: { book: Metadata; reading: Reading }[]) => Promise<(Entry | Error)[]>
   // Writes details found after a book was saved.
   fillDetails: (entry: Entry, book: Metadata) => Promise<void>
   close: () => void; report: (status: JobStatus | null) => void; done: () => void
-  // Called once an import has run, with how many books were added and how many failed.
-  finished: (imported: number, failed: number) => void
 }) {
   const [step, setStep] = useState<Step>('source')
   const [source, setSource] = useState('')
@@ -508,7 +506,6 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
     setSaving(null)
     setResult(plural(count, 'book') + ' imported.')
     setFailures(failed)
-    finished(count, failed.length)
   }
 
   function restart() {

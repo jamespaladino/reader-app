@@ -18,7 +18,6 @@ import { LibraryContext } from './library-context'
 import { LibraryFilterMenu, type FilterGroup } from './components/library-filters'
 import { archetypes, classification, labels, unclassified, type ProfileData } from './insights/classification'
 import { createProfileStore } from './insights/store'
-import { createImportHistory } from './import-history'
 import { createRecentBooks } from './recent-books'
 import { datesMatch, defaultFinishedInsightFilters, type DateRange } from './insights/statistics'
 import { emptyClassFilters, libraryDrillFilters, matchesClassFilters, type InsightDrill } from './insights/library-drill'
@@ -45,7 +44,6 @@ import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { toast } from 'sonner'
 import { Textarea } from '@/components/ui/textarea'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { BlankState, ConfirmDelete, Cover, FormField, Menu, MenuSub, Modal, Page, PageLoader, Popover, SelectionCheckbox, Stars, usePhone, WithTooltip } from './components/common'
 import { PhoneSettings } from './components/settings-page'
 import { authorizationIdFrom, ConnectedAppsSettings, consentRoute, OAuthConsent } from './components/oauth'
@@ -326,11 +324,7 @@ function Workspace({ session }: { session: Session | null }) {
   const [entries, setEntries] = useState<Entry[]>([])
   const profileStore = useMemo(() => createProfileStore(account), [account])
   const [profile, setProfile] = useState(() => profileStore.load())
-  const importHistory = useMemo(() => createImportHistory(account), [account])
   const recentBooks = useMemo(() => createRecentBooks(account), [account])
-  const [pastImports, setPastImports] = useState(() => importHistory.load())
-  const [viewingImports, setViewingImports] = useState(false)
-  useEffect(() => setPastImports(importHistory.load()), [importHistory])
   const [classFilters, setClassFilters] = useState(emptyClassFilters)
   const [classSort, setClassSort] = useState<ClassificationSort>()
   const [libraryPeriod, setLibraryPeriod] = useState<DateRange>()
@@ -842,10 +836,6 @@ function Workspace({ session }: { session: Session | null }) {
           <div><h3>Import</h3><p>Bring books and reading history in from a Markdown list.</p></div>
           <Button variant="outline" onClick={startImport}><ArrowDownToLine size={16} /> Import</Button>
         </div>
-        {pastImports.length > 0 && <div className="settings-data-row">
-          <div><h3>Previous imports</h3><p>{pastImports.length === 1 ? '1 import' : pastImports.length + ' imports'}</p></div>
-          <Button variant="outline" onClick={() => setViewingImports(true)}>View imports</Button>
-        </div>}
         <div className="settings-data-row">
           <div><h3>Export</h3><p>Save your books and reading history. Markdown and JSON also include your reading profile.</p></div>
           <Menu trigger={<><File size={15} /> Export <ChevronDown size={14} /></>} label="Export library" textTrigger>
@@ -860,18 +850,6 @@ function Workspace({ session }: { session: Session | null }) {
         </div>
       </div>
     </section>
-    {viewingImports && <Modal title="Previous imports" close={() => setViewingImports(false)}>
-      <Table>
-        <TableHeader><TableRow><TableHead>Date</TableHead><TableHead className="text-right">Imported</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
-        <TableBody>
-          {pastImports.map(record => <TableRow key={record.at}>
-            <TableCell>{new Date(record.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</TableCell>
-            <TableCell className="text-right tabular-nums">{record.imported}</TableCell>
-            <TableCell>{record.failed ? record.failed + ' failed' : 'Complete'}</TableCell>
-          </TableRow>)}
-        </TableBody>
-      </Table>
-    </Modal>}
   </>
   const activitySettings = importStatus && <section><h2>Activity</h2><JobActivity status={importStatus} icon={ArrowDownToLine} open={() => { window.location.hash = 'import' }} /></section>
   const deleteSettings = <section>
@@ -1168,7 +1146,6 @@ function Workspace({ session }: { session: Session | null }) {
       {/* The import page stays mounted (hidden) while an import is open, so leaving the page doesn't stop it. */}
       {importing && !loading && <div hidden={!isImport} className="contents">
         <ImportBooks entries={entries} addMany={addMany} fillDetails={fillDetails} report={setImportStatus}
-          finished={(imported, failed) => setPastImports(importHistory.add({ at: new Date().toISOString(), imported, failed }))}
           close={() => { setImportStatus(null); setImporting(false); location.replace('#' + importReturn.current) }}
           done={() => { setImportStatus(null); setImporting(false); window.location.hash = 'all' }} />
       </div>}

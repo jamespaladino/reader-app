@@ -44,7 +44,7 @@ Open **Settings → Import & Export → Import**. The import is a page of five s
 
 From Review on, each matched book's description and details are fetched in the background, then Google Books fills what Open Library lacks (see Book metadata). Open Library allows apps in a browser about one request a second, so this takes a few seconds a book. Books already imported are updated in the library as their details arrive. This happens quietly: **Keep browsing** or **View library** leaves it running in the same tab, and **Import more** keeps it going. Any books that couldn't be saved are listed by title.
 
-A year is saved as a completion year only for a book marked Read. An undated completion stays undated. Metadata lookups send your search terms to Open Library, and an added book's ISBN (or title and author) to Google Books when it fills gaps (see Book metadata). **Previous imports** in Settings shows how many imports you've run; **View imports** lists each one with its date and how many books were imported, and its status: Complete, or how many books failed.
+A year is saved as a completion year only for a book marked Read. An undated completion stays undated. Metadata lookups send your search terms to Open Library, and an added book's ISBN (or title and author) to Google Books when it fills gaps (see Book metadata).
 
 **Export** in the same section downloads the library as Markdown, full-fidelity versioned JSON, or CSV. **Copy context** copies a concise status-and-year-organized outline with ratings.
 
