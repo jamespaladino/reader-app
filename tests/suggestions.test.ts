@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { archetypes } from '../src/insights/classification.ts'
 import { blankBook, blankReading, type Entry, type Status } from '../src/library.ts'
 import { answersMix, averageWeights, nutritionRows, readingShift, readingTarget, recentShare, targetFor, toHundred, towards } from '../src/suggestions/nutrition.ts'
-import { addPlaces, countDecline, declineOf, explainRank, giveReason, keepGoing, needsMore, newPool, rank, recordFeedback, refill, settle, undoDecline, upgrade } from '../src/suggestions/pool.ts'
+import { addPlaces, countDecline, declineOf, explainRank, giveReason, keepGoing, needsMore, newPool, recordFeedback, refill, settle, undoDecline, upgrade } from '../src/suggestions/pool.ts'
 import { answered, questions, sameAnswers } from '../src/suggestions/questions.ts'
 import { readerSummary } from '../src/suggestions/reader.ts'
 import { tidyNames } from '../src/suggestions/match.ts'
@@ -282,23 +282,24 @@ describe('pools', () => {
     expect(upgrade(now)).toBe(now)
   })
 
-  it('puts books that develop what was asked for first among those that fit equally well', () => {
+  it('scores books for developing what was asked for', () => {
     const painting = candidate(1, mix(70, 5, 25), { classification: classified(mix(70, 5, 25), ['beauty', 'attention', 'imagination']) })
     // Its saved classification words it differently, so what the AI said this time counts too.
     const close = candidate(2, mix(70, 5, 25), { benefits: ['Intimacy', 'presence', 'candour'] })
-    const [first, second] = explainRank([painting, close], mix(65, 10, 25), [], taste(), false, ['intimacy', 'presence'])
+    const [second, first] = explainRank([painting, close], mix(65, 10, 25), [], taste(), false, ['intimacy', 'presence'])
     expect(first).toMatchObject({ candidate: { workId: 'OL2W' }, score: 4, reasons: [{ label: 'Asked for: Intimacy, presence', points: 4 }] })
     expect(second.score).toBe(0)
   })
 
-  it('ranks closeness to the target first, then taste', () => {
+  it('keeps the AI’s order, whatever the target and taste', () => {
     const far = candidate(1, mix(90, 5, 5), { book: { ...blankBook, title: 'Far', authors: ['Loved Author'] } })
     const near = candidate(2, mix(10, 80, 10))
     const liked = candidate(3, mix(10, 80, 10), { genres: ['History'] })
     const loved = entry(9, { rating: 5 }, { authors: ['Loved Author'], genres: ['History'] })
-    expect(rank([far, near, liked], mix(10, 80, 10), [], taste([loved])).map(item => item.workId)).toEqual(['OL3W', 'OL2W', 'OL1W'])
-    // Surprise puts the unfamiliar genre first.
-    expect(rank([liked, near], mix(10, 80, 10), [], taste([loved]), true)[0].workId).toBe('OL2W')
+    const inOrder = ['OL1W', 'OL2W', 'OL3W']
+    expect(explainRank([far, near, liked], mix(10, 80, 10), [], taste([loved])).map(item => item.candidate.workId)).toEqual(inOrder)
+    const saved = { ...blankSaved, pools: { reading: newPool(mix(10, 80, 10), [far, near, liked]) } }
+    expect(settle(saved, taste([loved])).pools.reading!.shown.slice(0, 3)).toEqual(inOrder)
   })
 })
 

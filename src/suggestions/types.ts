@@ -2,7 +2,7 @@
 import type { Entry, Metadata, Reading, Status } from '../library.ts'
 import type { UsageSummary } from '../ai/types.ts'
 import type { Weights } from '../insights/classification.ts'
-import type { Need, SuggestRequest } from './requests.ts'
+import type { Need, Reach, SuggestRequest } from './requests.ts'
 
 export type { Weights }
 export type Classification = { weights: Weights; benefits: string[]; rationale: string; model: string }
@@ -17,9 +17,10 @@ export const wayOf = (id: SetId): Way => id === 'prompt' ? 'prompt' : 'questions
 // Names for screen readers; neither shows on the page.
 export const setNames: Record<SetId, string> = { reading: 'From your reading', answers: 'With your answers', prompt: 'From your prompt' }
 
-// `genres` are the AI's, used only for ranking. A book added to the library gets Open Library's.
+// `genres` are the AI's, used only for feedback and scores. A book added to the library gets Open Library's.
+// `reach` is missing on books found before the AI was asked for it.
 // `benefits` are what the AI said it develops this time, in the words of the request. A saved classification may word them differently.
-export type Candidate = { workId: string; book: Metadata; genres: string[]; classification: Classification; reason: string; benefits?: string[] }
+export type Candidate = { workId: string; book: Metadata; genres: string[]; classification: Classification; reason: string; benefits?: string[]; reach?: Reach }
 
 // want, reading, read: added to the library there. no: Not for me.
 export type Action = 'want' | 'reading' | 'read' | 'no'
@@ -107,7 +108,7 @@ export type SetView = {
   summary?: string
 }
 
-// One candidate as the ranking sees it. `gap` is how many points would have to move to match the target.
+// One candidate, with how well it fits by Holster's own measure. `gap` is how many points would have to move to match the target.
 export type Ranked = { candidate: Candidate; gap: number; score: number; reasons: { label: string; points: number }[] }
 
 // What one run came back with, as it was then. `run` is the ID its requests share in the server's cost log.
@@ -116,7 +117,7 @@ export type SearchOutput = {
   // The set it was for, by kind and pool ID. `more` when it added to one that was already there.
   set: SetId; pool: string; more: boolean
   target: Weights; answers?: Answers; made: Made
-  // Every book found on Open Library, in ranked order. `out` ones couldn't be recommended, such as those already read.
+  // Every book found on Open Library, in the AI's order. `out` ones couldn't be recommended, such as those already read.
   candidates: (Ranked & { out?: boolean })[]
   shown: string[]
   summary?: string

@@ -87,14 +87,14 @@ describe('recommendations', () => {
     expect(await recommendationBrief(source, { prompt: 'Something brave' })).toContain('Every book must fit prompt')
   })
 
-  it('ranks by the target, and says which candidates it left out', async () => {
+  it('keeps the order it’s given, and says which candidates it left out', async () => {
     openLibrary(['Brave', 'Calm', 'Wild'])
     const answer = await rankRecommendations(source, { develop: ['Courage'], type: 'Nonfiction', already_suggested: ['Wild'], candidates: [
       candidate('Calm', 5, 5), candidate('Brave', 10, 80), candidate('Wild', 10, 80), candidate('Made Up', 10, 80),
       candidate('A Novel', 10, 80, { fiction: true }), candidate('Bad Sums', 90, 80), candidate('The Art of Learning', 10, 80, { author: 'Josh Waitzkin' }),
     ] })
-    expect(answer).toMatch(/1\. Brave[\s\S]*2\. Calm/)
-    expect(answer).toContain('1. Brave — Ann Writer\n')
+    expect(answer).toMatch(/1\. Calm[\s\S]*2\. Brave/)
+    expect(answer).toContain('1. Calm — Ann Writer\n')
     expect(answer).not.toContain('3. ')
     expect(answer).toContain('only 2 of the 5 needed')
     // Enough for an AI that knows nothing about the reader to say why, and to offer what's next.
@@ -104,18 +104,18 @@ describe('recommendations', () => {
     for (const part of ['Why this list', 'your first pick', 'Which direction appeals to you?', 'Reading now: The Creative Act', 'Genre: Essays', 'Cover: https://covers.openlibrary.org/b/id/7-L.jpg'])
       expect(answer).toContain(part)
     expect(answer).toContain('They want: courage, confidence, assertiveness')
-    expect(answer).toContain('The list leans towards courage, discipline and action')
+    expect(answer).toContain('The aim was books that build courage, discipline and action')
     expect(answer).not.toContain('has mostly fed')
     for (const left of ['Wild (already suggested)', 'Made Up (not found on Open Library)', 'A Novel (not nonfiction)', 'Bad Sums (its weights', 'The Art of Learning (already read'])
       expect(answer).toContain(left)
   })
 
-  it('ranks by the need behind a prompt, and says when it can’t use it', async () => {
+  it('uses the need behind a prompt, and says when it can’t use it', async () => {
     openLibrary(['Brave', 'Close'])
     const args = { prompt: 'More intimacy', candidates: [candidate('Brave', 10, 80), candidate('Close', 65, 5, { benefits: ['wisdom', 'empathy', 'intimacy'] })] }
     const need = { artist: 65, warrior: 5, philosopher: 30, benefits: ['intimacy', 'presence'] }
     const answer = await rankRecommendations(source, { ...args, need })
-    expect(answer).toMatch(/1\. Close[\s\S]*Develops: intimacy, wisdom, empathy[\s\S]*2\. Brave/)
+    expect(answer).toMatch(/1\. Brave[\s\S]*2\. Close[\s\S]*Develops: intimacy, wisdom, empathy/)
     expect(answer).toContain('They want: intimacy, presence')
     expect(answer).toContain('never that they lack something')
     expect(answer).not.toContain('The need was ignored')

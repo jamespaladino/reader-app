@@ -1,7 +1,7 @@
 // Choosing which candidates show, and what each action changes. Everything here is a plain function of what's saved.
 import { archetypes } from '../insights/classification.ts'
 import { blankBook, duplicate, normalize, type Entry } from '../library.ts'
-import { sameAnswers, wantedBenefits, wantsNovelty } from './questions.ts'
+import { sameAnswers, wantedBenefits } from './questions.ts'
 import type { Need } from './requests.ts'
 import type { Action, Answers, Candidate, Classification, Feedback, Pool, Ranked, Saved, SearchOutput, SetId, Weights, Why } from './types.ts'
 
@@ -12,8 +12,8 @@ const otherShown = (pools: Saved['pools'], id: SetId) => id === 'prompt' ? [] : 
 export const declineLimit = 3
 // How long a book that's not right now stays away.
 export const laterDays = 30
-// What a candidate earns for each thing it develops that was asked for, and for each thing it shares with books the reader
-// liked, and loses for books they turned down.
+// What a candidate scores for each thing it develops that was asked for, and for each thing it shares with books the reader
+// liked, and loses for books they turned down. Only Runs shows the score: books are recommended in the AI's order.
 export const tastePoints = { wanted: 2, wantedAtMost: 6, author: 2, genre: 1, genresAtMost: 2, benefit: 0.5, newAuthor: 2, newGenre: 1 }
 export const likedRating = 4
 
@@ -44,8 +44,8 @@ export function developsOf({ benefits = [], classification }: Candidate, wanted:
   return [...all.filter(benefit => asked.has(normalize(benefit))), ...all.filter(benefit => !asked.has(normalize(benefit)))]
 }
 
-// Closest to the target first, in steps of 10 points. Within a step, books that develop more of what was asked for, share more with what the reader liked
-// and less with what they turned down. With "Surprise", new authors and genres count in place of familiar ones.
+// How far each book is from the target, and what it scores and why, to compare with the AI's order, which is kept.
+// With "Surprise", new authors and genres count in place of familiar ones.
 export function explainRank(candidates: Candidate[], target: Weights, feedback: Feedback[], taste: Taste, novelty = false, wanted: string[] = []): Ranked[] {
   const asked = new Set(keys(wanted))
   const described = (entry: Entry) => ({ authors: entry.book.authors, genres: entry.book.genres, benefits: taste.classify(entry)?.benefits ?? [] })
@@ -78,17 +78,11 @@ export function explainRank(candidates: Candidate[], target: Weights, feedback: 
     ] : overlap(candidate, feedback.some(about(candidate)) ? likes(candidate) : liked, 'Liked', 1),
     ...overlap(candidate, feedback.some(about(candidate)) ? dislikes(candidate) : disliked, 'Turned down', -1),
   ]
-  return candidates
-    .map((candidate, index) => {
-      const why = reasons(candidate)
-      const apart = distance(candidate.classification.weights, target)
-      return { index, step: Math.round(apart / 20),
-        ranked: { candidate, gap: apart / 2, reasons: why, score: why.reduce((sum, reason) => sum + reason.points, 0) } }
-    })
-    .sort((a, b) => a.step - b.step || b.ranked.score - a.ranked.score || a.index - b.index)
-    .map(item => item.ranked)
+  return candidates.map(candidate => {
+    const why = reasons(candidate)
+    return { candidate, gap: distance(candidate.classification.weights, target) / 2, reasons: why, score: why.reduce((sum, reason) => sum + reason.points, 0) }
+  })
 }
-export const rank = (...of: Parameters<typeof explainRank>) => explainRank(...of).map(item => item.candidate)
 
 // Whether a book from a run has shown, then or since, and whether it was turned down.
 export function placeOf(output: SearchOutput, workId: string, saved: Saved) {
@@ -111,7 +105,7 @@ export function excluded(candidate: Candidate, saved: Saved, entries: Entry[]) {
     || saved.feedback.filter(counts).some(about(candidate))
 }
 
-// Fills every empty place from the pool, leaving the others alone. A book that's now in the library, or was turned down,
+// Fills every empty place from the pool, in the AI's order, leaving the others alone. A book that's now in the library, or was turned down,
 // keeps its place.
 export function settle(saved: Saved, taste: Taste): Saved {
   const pools = { ...saved.pools }
@@ -122,10 +116,8 @@ export function settle(saved: Saved, taste: Taste): Saved {
     const other = new Set(otherShown(pools, id))
     const showing = pool.candidates.filter(candidate => pool.shown.includes(candidate.workId))
     const kept = pool.shown.map(workId => showing.some(candidate => candidate.workId === workId) ? workId : null)
-    const next = !kept.includes(null) ? [] : rank(
-      pool.candidates.filter(candidate => !other.has(candidate.workId) && !isAdding(taste.adding, candidate) && !excluded(candidate, saved, taste.entries)
-        && !showing.some(item => item.workId === candidate.workId || duplicate(item.book, candidate.book))),
-      pool.target, saved.feedback, taste, wantsNovelty(pool.answers ?? {}), wantedOf(pool.answers, pool.need))
+    const next = !kept.includes(null) ? [] : pool.candidates.filter(candidate => !other.has(candidate.workId) && !isAdding(taste.adding, candidate) && !excluded(candidate, saved, taste.entries)
+      && !showing.some(item => item.workId === candidate.workId || duplicate(item.book, candidate.book)))
     const shown = kept.map(workId => workId ?? next.shift()?.workId ?? null)
     if (shown.some((workId, index) => workId !== pool.shown[index])) {
       pools[id] = { ...pool, shown }

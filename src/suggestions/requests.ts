@@ -36,6 +36,9 @@ export type SuggestRequest = {
   // Titles not to suggest: reading now, already showing, or already acted on.
   avoid: string[]
 }
+// How far a book is from what the reader reads now, by the AI's own label.
+export const reaches = ['close', 'adjacent', 'stretch'] as const
+export type Reach = (typeof reaches)[number]
 // Why these books, asked for with the same request.
 export type SummaryResponse = { summary: string }
-export type SuggestResponse = { model: string; need?: Need; books: (Classified & { title: string; author: string; genres: string[]; reason: string })[] }
+export type SuggestResponse = { model: string; need?: Need; books: (Classified & { title: string; author: string; genres: string[]; reason: string; reach?: Reach })[] }

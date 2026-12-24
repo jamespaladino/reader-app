@@ -118,10 +118,10 @@ export function createServices(account: string, userId: string | undefined, blan
     suggest: (request, heard, run) => ask('/suggest', request, async ({ model, books }: SuggestResponse) => {
       const found = await findBooks(books.map(item => ({ ...blank, title: item.title, authors: [item.author] })), enoughCandidates)
       const candidates = new Map<string, Candidate>()
-      books.forEach(({ weights, benefits, rationale, genres, reason }, index) => {
+      books.forEach(({ weights, benefits, rationale, genres, reason, reach }, index) => {
         const book = found[index]
         if (book?.external_id && !candidates.has(book.external_id))
-          candidates.set(book.external_id, { workId: book.external_id, book: tidyNames(book, books[index]), genres, reason, benefits, classification: { weights, benefits, rationale, model } })
+          candidates.set(book.external_id, { workId: book.external_id, book: tidyNames(book, books[index]), genres, reason, reach, benefits, classification: { weights, benefits, rationale, model } })
       })
       // A work that's already classified keeps its classification.
       const saved = await keep(model, Object.fromEntries([...candidates].map(([id, candidate]) => [id, candidate.classification])))
