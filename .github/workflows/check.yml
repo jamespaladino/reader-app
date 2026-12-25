@@ -1,12 +1,11 @@
-# Runs the same checks as `npm run check` on every push to main and every pull
-# request, on a clean machine where nothing can be skipped. Required to pass before
+# Runs the same checks as `npm run check` on every pull request, and before every deploy
+# (pages.yml calls it), on a clean machine where nothing can be skipped. Required to pass before
 # merging once branch protection is on (see the app kit README).
 name: Check
 
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_call:
 
 jobs:
   check:
