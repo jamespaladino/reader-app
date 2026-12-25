@@ -206,7 +206,7 @@ body[data-entry-page] .mobile-bar { display: none !important; }
 .book-author { color: var(--muted-foreground); font-size: .81rem; margin-top: .3rem; overflow-wrap: anywhere; }
 
 .stars { color: var(--gold); display: inline-flex; gap: .12rem; }
-.books.list .book-item { display: grid; grid-template-columns: 42px minmax(0,1fr) auto auto; align-items: center; gap: .85rem; border-radius: 7px; min-height: 78px; padding: .45rem .75rem .45rem 2.65rem; }
+.books.list .book-item { display: grid; grid-template-columns: 42px minmax(0,1fr) auto; align-items: center; gap: .85rem; border-radius: 7px; min-height: 78px; padding: .45rem .75rem .45rem 2.65rem; }
 /* The small cover is the list thumbnail: the Library's list view, Import's rows and Add book's results. */
 .cover[data-size="sm"] { --cover-radius: 6px; width: 37px; }
 .cover[data-size="sm"] .cover-art { display: none; }
@@ -428,9 +428,8 @@ body[data-entry-page] .mobile-bar { display: none !important; }
 @media (max-width: 460px) {
   .mobile-bar a, .mobile-bar button { padding-inline: 0; font-size: .6875rem; }
   .books.grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .books.list .book-item { grid-template-columns: 36px minmax(0,1fr) auto auto; gap: .1rem .5rem; min-height: 76px; }
+  .books.list .book-item { grid-template-columns: 36px minmax(0,1fr) auto; gap: .1rem .5rem; min-height: 76px; }
   .cover[data-size="sm"] { width: 34px; }
-  .list .stars svg { width: 10px; }
   .form-grid { gap: .65rem; }
   
   
