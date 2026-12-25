@@ -3,6 +3,8 @@
 One line per decision, newest first: the date, what was decided and why. Include
 reverts and anything that was rejected, since git records what changed but not why.
 
+- 2026-12-25: The published site updates only after every check passes, including the acceptance tests. Before, the
+  deploy ran only the unit tests, and didn't wait for the rest. The Supabase functions are still deployed by hand.
 - 2026-12-23: AI on the published site runs in a Supabase function rather than on Cloudflare, because sign-in and the
   library are already there. James left out an access list, spending limits and a cost log while testing: he
   accepts that anyone who makes an account can use up the $5 of credit. The build starts before the structure pass is approved, at
