@@ -783,7 +783,6 @@ function Workspace({ session }: { session: Session | null }) {
     const selection = <div className="book-selection" data-selected={selected.has(item.id)}>
       <SelectionCheckbox label={'Select ' + item.book.title} ids={[item.id]} selected={selected} disabled={busy} toggle={([id], extend) => selectBook(id, extend)} />
     </div>
-    const rating = <Stars rating={item.rating} />
 
     return <article key={item.id} className={isGridView ? 'book-item @container' : 'book-item'}>
       {selection}
@@ -798,11 +797,10 @@ function Workspace({ session }: { session: Session | null }) {
             </div>
           </a>
         </CardContent>
-        {item.rating != null && <CardContent className="mt-auto">{rating}</CardContent>}
+        {item.rating != null && <CardContent className="mt-auto"><Stars rating={item.rating} /></CardContent>}
       </Card> : <>
         <a className="book-cover-link" href={href} onClick={open} aria-label={'Open ' + item.book.title}>{cover}</a>
         <div className="book-text"><a className="book-title" href={href} onClick={open}>{item.book.title}</a>{authors && <div className="book-author">{authors}</div>}</div>
-        <div className="book-rating">{rating}</div>
         <span className="book-status text-muted-foreground/50" title={statuses[item.status]}>
           <StatusIcon className="size-4" aria-hidden="true" /><span className="sr-only">{statuses[item.status]}</span>
         </span>

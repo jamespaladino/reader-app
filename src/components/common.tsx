@@ -266,7 +266,7 @@ export function AskSheet({ page: { root, visible }, title, close, hidden = false
     style={root ? { paddingBottom: 'max(16px, env(safe-area-inset-bottom))' } : undefined}>{children}</div>
   if (root) return createPortal(<section aria-label={title} className={cn('fixed inset-x-0 z-20 flex flex-col bg-background', hidden && 'invisible')}
     style={{ top: visible?.top ?? 0, height: visible?.height ?? '100dvh' }}>
-    {/* Sticky so iOS colours the status bar from it. It ignores a full-screen layer and would keep the book page's colour. */}
+    {/* Sticky so iOS colours the status bar from it. It ignores a full-screen layer. */}
     <div className="sticky top-0 z-10 grid shrink-0 grid-cols-[3rem_minmax(0,1fr)_3rem] items-center gap-2 bg-background px-4 pt-(--bar-top) pb-2">
       <Button variant="ghost" size="icon" className="-ml-2" aria-label="Close" onClick={close}><XIcon /></Button>
       <h1 className="truncate text-center font-serif text-lg font-normal leading-tight">{title}</h1>

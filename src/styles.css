@@ -206,7 +206,7 @@ body[data-entry-page] .mobile-bar { display: none !important; }
 .book-author { color: var(--muted-foreground); font-size: .81rem; margin-top: .3rem; overflow-wrap: anywhere; }
 
 .stars { color: var(--gold); display: inline-flex; gap: .12rem; }
-.books.list .book-item { display: grid; grid-template-columns: 42px minmax(0,1fr) auto auto; align-items: center; gap: .85rem; border-radius: 7px; min-height: 78px; padding: .45rem .75rem .45rem 2.65rem; }
+.books.list .book-item { display: grid; grid-template-columns: 42px minmax(0,1fr) auto; align-items: center; gap: .85rem; border-radius: 7px; min-height: 78px; padding: .45rem .75rem .45rem 2.65rem; }
 /* The small cover is the list thumbnail: the Library's list view, Import's rows and Add book's results. */
 .cover[data-size="sm"] { --cover-radius: 6px; width: 37px; }
 .cover[data-size="sm"] .cover-art { display: none; }
@@ -372,16 +372,7 @@ body[data-entry-page] .mobile-bar { display: none !important; }
   .page { --page-inset: .75rem; }
   /* The book's cover, blurred, behind the top of the page from the screen's edges and top; it fades out below the
      buttons. Its height is set from the page. */
-  .detail-page { position: relative; isolation: isolate; --cover-top: var(--background); }
-  .detail-page[data-tinted] { --cover-top: color-mix(in srgb, var(--cover-color) 60%, var(--background)); }
-  [data-theme="dark"] .detail-page[data-tinted] { --cover-top: color-mix(in srgb, var(--cover-color) 70%, black); }
-  /* iOS paints the status bar in the colour of the frontmost bar fixed to the top of the page, and leaves out its blur
-     there. This one carries the cover's colour up to the top of the screen. */
-  .detail-status-bar { display: none; }
-  /* Only iOS has this property. Elsewhere there's no status bar to colour, and the strip would show as a line. */
-  @supports (-webkit-touch-callout: none) {
-    .detail-status-bar { display: block; position: fixed; z-index: 1; inset: 0 0 auto; height: .5rem; pointer-events: none; background: var(--cover-top); }
-  }
+  .detail-page { position: relative; isolation: isolate; }
   .detail-backdrop {
     /* Centred on the screen at its full width (the page is centred too), so it reaches both edges without widening
        the page. */
@@ -396,8 +387,27 @@ body[data-entry-page] .mobile-bar { display: none !important; }
   .detail-backdrop canvas { width: 100%; height: 100%; filter: saturate(1.4); transform: scale(1.6); opacity: .6; }
   /* Fully opaque in dark mode, and a little darker so white text stays readable on pale covers. */
   [data-theme="dark"] .detail-backdrop canvas { opacity: 1; filter: saturate(1.4) brightness(.7); }
-  /* The backdrop starts in the status bar's colour, so there's no line between them. */
-  .detail-page[data-tinted] .detail-backdrop::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 40%; background: linear-gradient(to bottom, var(--cover-top) .5rem, transparent); }
+  /* Once the cover's colour is known, BookDetail puts it on <html>, and it becomes the page's own background: it reaches
+     behind the status bar and stays still while the content scrolls over it. Ask and Note cover the page, so they keep
+     their own. Its lightness is limited, so text stays readable on any cover. */
+  html[data-cover] { --cover-mix: color-mix(in srgb, var(--cover-color) 60%, var(--background)); --cover-top: var(--cover-mix); }
+  html[data-cover][data-theme="dark"] { --cover-mix: color-mix(in srgb, var(--cover-color) 70%, black); }
+  @supports (color: oklch(from red l c h)) {
+    html[data-cover] { --cover-top: oklch(from var(--cover-mix) max(l, .74) c h); }
+    html[data-cover][data-theme="dark"] { --cover-top: oklch(from var(--cover-mix) min(l, .43) c h); }
+  }
+  html[data-cover]:not(:has(body[data-entry-page])) { background: var(--cover-top); }
+  html[data-cover]:not(:has(body[data-entry-page])) :is(body, main) { background: transparent; }
+  html[data-cover] .detail-page { --muted-foreground: color-mix(in oklab, var(--foreground) 85%, var(--background)); }
+  /* The rest of the page's background, just as still. It and the backdrop start a little below the top: iOS paints the
+     status bar solid, hiding what scrolls behind it, when anything fixed is within about 8px of the top. */
+  html[data-cover] .detail-page::before { content: ""; position: fixed; z-index: -1; inset: .75rem 0 0; background: var(--background); }
+  html[data-cover] .detail-backdrop { position: fixed; top: .75rem; background: var(--cover-top); }
+  /* The blurred cover only lightens that colour, or darkens it in dark mode, so it stays within the same limit. */
+  html[data-cover] .detail-backdrop canvas { mix-blend-mode: lighten; }
+  html[data-cover][data-theme="dark"] .detail-backdrop canvas { mix-blend-mode: darken; }
+  /* The backdrop starts in the page's colour, so there's no line between them. */
+  html[data-cover] .detail-backdrop::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 40%; background: linear-gradient(to bottom, var(--cover-top) .5rem, transparent); }
   /* A fine film grain over the colour, faded out with it by the mask. */
   .detail-backdrop::after {
     content: ""; position: absolute; inset: 0; opacity: .22; mix-blend-mode: overlay;
@@ -429,9 +439,8 @@ body[data-entry-page] .mobile-bar { display: none !important; }
 @media (max-width: 460px) {
   .mobile-bar a, .mobile-bar button { padding-inline: 0; font-size: .6875rem; }
   .books.grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .books.list .book-item { grid-template-columns: 36px minmax(0,1fr) auto auto; gap: .1rem .5rem; min-height: 76px; }
+  .books.list .book-item { grid-template-columns: 36px minmax(0,1fr) auto; gap: .1rem .5rem; min-height: 76px; }
   .cover[data-size="sm"] { width: 34px; }
-  .list .stars svg { width: 10px; }
   .form-grid { gap: .65rem; }
   
   
