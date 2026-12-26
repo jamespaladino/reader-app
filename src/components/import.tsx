@@ -7,7 +7,7 @@
 //   Confirm and after the import. Books already saved get theirs written to the library as they arrive.
 // - Importing saves every book in one request.
 // The page stays mounted while any of this runs, so leaving it doesn't stop the work.
-import { Check, ChevronDown, ChevronLeft, CircleAlert, ClipboardPaste, Command as CommandIcon, Info, CircleCheck, FileText, Paperclip, Pen, RotateCw, Search, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, CircleAlert, ClipboardPaste, Command as CommandIcon, Info, FileText, Paperclip, Pause, Pen, Play, RotateCw, Search, X } from 'lucide-react'
 import { flushSync } from 'react-dom'
 import { Fragment, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { blankReading, duplicate, localToday, statuses, type Entry, type Metadata, type Reading, type Status } from '../library'
@@ -26,7 +26,7 @@ import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupTextarea } from '@/components/ui/input-group'
 import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { Choice, ChoicePicker, Choices, Cover, Modal, Page, SearchField, SelectionCheckbox, usePhone, useVisibleArea } from './common'
+import { Choice, ChoicePicker, Choices, Cover, Modal, Page, SearchField, SelectionCheckbox, usePhone, useVisibleArea, WithTooltip } from './common'
 import { statusIcons } from './status-icons'
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemSeparator, ItemTitle } from '@/components/ui/item'
 import { Progress as ProgressBar } from '@/components/ui/progress'
@@ -168,6 +168,8 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
   const [rows, setRows] = useState<ImportRow[]>([])
   const [review, setReviewState] = useState<Record<number, Review>>({})
   const [selection, setSelection] = useState<ImportRow | null>(null)
+  // Books that needed review and were given a match by hand.
+  const [resolved, setResolved] = useState<Set<number>>(new Set())
   const [query, setQuery] = useState('')
   const [saving, setSaving] = useState<Saving | null>(null)
   const { paused, togglePause, waitUntilResumed, resume } = useJobPause()
@@ -477,6 +479,7 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
     // a completion year is set to this year.
     setRows(parsed.map((row, id) => withStatus({ ...row, id }, row.status || 'finished')))
     setReview({})
+    setResolved(new Set())
     setSaved([])
     setSelected(new Set())
     setResult('')
@@ -497,6 +500,7 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
   // A match chosen by hand. Its details are fetched with the others once you leave Match.
   function selectMatch(match: Result) {
     if (!selection) return
+    if (needsMatch(selection)) setResolved(current => new Set(current).add(selection.id))
     setOutcome(selection.id, { book: match.book, match, message: 'Selected' })
     setSelection(null)
   }
@@ -546,7 +550,7 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
   const needsMatch = (row: ImportRow) => !review[row.id]?.book && (!!review[row.id] || !row.title.trim() || openLibraryDown)
   // For the Match step's summary: books Open Library matched, and checked books it couldn't.
   const matchedRows = candidates.filter(row => review[row.id]?.book).length
-  const needsReview = candidates.filter(row => !review[row.id]?.book).length
+  const needsReview = candidates.filter(needsMatch).length
   const byStatus = (Object.keys(statuses) as Status[]).map(status => ({ status, count: candidates.filter(row => row.status === status).length }))
   const finishedImport = step === 'import' && !busy && !!result
 
@@ -572,7 +576,9 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
     : step === 'source' && origin !== 'list' ? phone && chooseFile
     : step === 'source' ? <Button size={size} disabled={reading || (!source.trim() && !attachments.some(item => item.status === 'done'))} onClick={startReview}>Continue</Button>
     // Matches can only be changed on this step, so Continue waits until every book has been checked.
-    : step === 'match' ? <Button size={size} disabled={matching} onClick={() => setStep('review')}>Continue</Button>
+    : step === 'match' ? <Button size={size} disabled={matching} onClick={() => setStep('review')}>
+      {matching && !paused ? <><Spinner role={undefined} aria-hidden="true" /> Matching <span className="tabular-nums">{checked} of {toMatch.length}</span></> : 'Continue'}
+    </Button>
     : step === 'review' ? <Button size={size} disabled={busy || !!reviewReason} onClick={() => setStep('confirm')}>Continue</Button>
     : step === 'confirm' ? <Button size={size} disabled={!!reviewReason} onClick={() => void runImport()}>Start import</Button>
     : finishedImport ? phone && finishActions
@@ -653,43 +659,36 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
       </div>}
 
       {step === 'match' && <div className="grid gap-4">
-        {/* Stock shadcn alerts, with a title, description and action. */}
-        {matching ? <Alert role="status"><Spinner />
-          <AlertTitle>Matching books <span className="font-normal text-muted-foreground tabular-nums">{checked} of {toMatch.length}</span></AlertTitle>
-          <AlertDescription>{paused ? 'Paused. Resume it from Activity in Settings.' : 'Finding covers and details for each book.'}</AlertDescription>
-        </Alert> : !openLibraryDown && candidates.length > 0 && <Alert role="status">{needsReview ? <CircleAlert /> : <CircleCheck />}
-          <AlertTitle>{plural(matchedRows, 'book') + ' matched'}</AlertTitle>
-          {needsReview > 0 && <AlertDescription>{needsReview + (needsReview === 1 ? ' needs' : ' need') + ' review. Choose a match to get each book’s cover and details.'}</AlertDescription>}
+        {/* Alerts are only for what the page doesn't show. The headings count the books, and the button at the bottom counts
+          them as they're matched, so those are announced for screen readers alone. */}
+        <p role="status" className="sr-only">{matching ? 'Matching books' : plural(matchedRows, 'book') + ' matched' + (needsReview ? `, ${needsReview} to review` : '')}</p>
+        {matching && paused && <Alert role="status" className="has-data-[slot=alert-action]:pr-2.5"><Pause />
+          <AlertTitle className="pr-24">Matching is paused</AlertTitle>
+          <AlertAction className="top-0.5"><Button variant="ghost" onClick={togglePause}><Play /> Resume</Button></AlertAction>
         </Alert>}
         {openLibraryDown && <Alert className="has-data-[slot=alert-action]:pr-2.5"><CircleAlert />
           <AlertTitle className="pr-22">Open Library didn’t respond</AlertTitle>
-          <AlertDescription>Retry, or continue and unmatched books will be added as entered.</AlertDescription>
+          <AlertDescription>Retry, or continue and add unmatched books as you entered them.</AlertDescription>
           <AlertAction className="top-0.5"><Button variant="ghost" onClick={retry}><RotateCw /> Retry</Button></AlertAction>
         </Alert>}
         {duplicateIds.size > 0 && <Alert role="status"><Info />
           <AlertTitle>{plural(duplicateIds.size, 'book') + ' already in your library will be skipped'}</AlertTitle>
         </Alert>}
         {/* Books needing review come first, then those matched. While matching runs, the books not checked yet follow;
-          if Open Library stops answering, they need review too. */}
+          if Open Library stops answering, they need review too. A book given a match by hand stays where it is. */}
         <div ref={list} className="grid gap-6">
         {([
-          ['Needs review', candidates.filter(row => needsMatch(row))],
-          ['Matched', candidates.filter(row => review[row.id]?.book)],
+          [needsReview ? 'Needs review' : 'Reviewed', candidates.filter(row => needsMatch(row) || resolved.has(row.id)), needsReview],
+          ['Matched', candidates.filter(row => review[row.id]?.book && !resolved.has(row.id))],
           ['Matching', candidates.filter(row => !needsMatch(row) && !review[row.id])],
-        ] as const).map(([heading, group]) => group.length > 0 && <section key={heading}>
-        <div className="import-bulk border-b"><h2 className="font-sans text-sm font-medium">{heading} <span className="font-normal text-muted-foreground tabular-nums">({group.length})</span></h2></div>
+        ] as [string, ImportRow[], number?][]).map(([heading, group, count]) => group.length > 0 && <section key={heading === 'Reviewed' ? 'Needs review' : heading}>
+        <div className="import-bulk border-b"><h2 className="font-sans text-sm font-medium">{heading} <span className="font-normal text-muted-foreground tabular-nums">({count || group.length})</span></h2></div>
         <ItemGroup className="gap-0 has-data-[size=sm]:gap-0">
           {group.map((row, index) => {
             const outcome = review[row.id]
             const entered = importValues(row).book
             const findMatch = () => { setSelection(row); setQuery([row.title, entered.authors[0]].filter(Boolean).join(' ')) }
             const book = outcome?.book
-            // Three states: still matching, matched, and needing attention.
-            const attention = needsMatch(row)
-            const state = book ? 'Matched' : !attention ? 'Matching'
-              : !row.title.trim() ? 'Needs a match'
-              : !outcome || outcome.message === 'Metadata unavailable' ? "Couldn't check"
-              : outcome.message === 'No match found' ? 'No match found' : 'Needs a match'
             const shown = book ?? entered
             return <Fragment key={row.id}>{index > 0 && <ItemSeparator className="my-0" />}<Item size="sm" className="px-0" data-row={row.id}>
               <ItemMedia className="shrink-0 self-start"><Cover book={shown} size="sm" /></ItemMedia>
@@ -697,12 +696,11 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
                 <ItemTitle className="wrap-anywhere">{shown.title || 'Untitled'}</ItemTitle>
                 <ItemDescription>{shown.authors.join(', ') || 'No author'}</ItemDescription>
               </ItemContent>
-              <ItemActions className="-mr-1.5 flex-wrap justify-end">
-                <span role="img" aria-label={state} title={state} className="flex size-8 items-center justify-center">
-                  {attention ? <CircleAlert className="size-4 text-destructive" /> : book ? <CircleCheck className="size-4 text-success" /> : <Spinner className="size-4 text-muted-foreground" />}
-                </span>
-                <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={'Edit match for ' + row.title} onClick={findMatch}><Pen /></Button></TooltipTrigger>
-                  <TooltipContent>Edit match</TooltipContent></Tooltip>
+              {/* A book without a match gets a labelled button. A matched one is the normal state, so it only gets the pencil. */}
+              <ItemActions>
+                {needsMatch(row) ? <Button variant="outline" size="sm" aria-label={'Find match for ' + (row.title || 'untitled book')} onClick={findMatch}>Find match</Button>
+                  : book ? <WithTooltip text="Edit match"><Button variant="ghost" size="icon-sm" className="-mr-1.5" aria-label={'Edit match for ' + row.title} onClick={findMatch}><Pen /></Button></WithTooltip>
+                  : <span className="-mr-1.5 grid size-7 place-items-center"><Spinner role="img" aria-label="Matching" className="text-muted-foreground" /></span>}
               </ItemActions>
             </Item></Fragment>
           })}
@@ -818,7 +816,7 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
       </div>
     </div>}
 
-    {selection && <Modal title="Edit match" description={selection.title} close={() => setSelection(null)} className="h-[min(600px,90dvh)]">
+    {selection && <Modal title={review[selection.id]?.book ? 'Edit match' : 'Find match'} description={selection.title} close={() => setSelection(null)} className="h-[min(600px,90dvh)]">
       <SearchField aria-label="Search for a matching book" value={query} onChange={e => setQuery(e.target.value)} />
       <SearchResults query={query} select={selectMatch} fill />
     </Modal>}
