@@ -480,15 +480,30 @@ body[data-entry-page] .mobile-bar { display: none !important; }
 /* Full-width rule under the detail tabs, aligned with the active underline like the library toolbar. */
 
 /* Home */
-.home { min-height: calc(100dvh - 7.5rem); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3.5rem; text-align: center; padding-block: 2rem; }
+.home { min-height: calc(100dvh - 7.55rem); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3.5rem; text-align: center; padding-block: 2rem; }
 .home-header { display: grid; gap: .6rem; }
 .home-subtitle { color: var(--muted-foreground); font-size: 1.05rem; }
+.home-books { position: relative; }
 .home-shelf { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: clamp(1.5rem, 4vw, 3rem); list-style: none; margin: 0; padding: 0; }
+.home-shelf { isolation: isolate; }
+.home-shelf > li { position: relative; }
+/* Closed, the books share one place, each turned about a point below them, like a hand of cards. */
+.home-shelf[data-fan] { display: grid; justify-content: center; }
+.home-shelf[data-fan] > li { --angle: calc(var(--fan-place) * var(--fan-step)); grid-area: 1 / 1; transition: transform .25s ease;
+  transform: translate(calc(sin(var(--angle)) * 165%), calc((1 - cos(var(--angle))) * 110%)) rotate(var(--angle)); }
+.home-shelf[data-fan] > li:nth-child(n + 6) { visibility: hidden; }
+.home-shelf[data-fan]:has(+ .home-fan:hover) > li { --angle: calc(var(--fan-place) * (var(--fan-step) + 1.5deg)); }
+.home-fan { position: absolute; z-index: 1; inset: -1rem 0; margin-inline: auto; width: min(100%, 22rem); border-radius: 1rem; cursor: pointer; }
+.home-fan:focus-visible { outline: 1px solid var(--ring); }
 .home-book { display: block; border-radius: var(--cover-radius, 10px); transition: transform .2s ease; }
 .home-book:hover { transform: translateY(-4px); }
 .home-book:focus-visible { outline: 1px solid var(--ring); outline-offset: 6px; }
-.home-cover { width: clamp(7.5rem, 12vw, 11rem); }
+.home-cover { width: clamp(9.5rem, 12vw, 11rem); }
 .home-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
 /* On phones Home fills the space between .main-content's top and bottom padding, so it centres there without scrolling. */
-@media (max-width: 767px) { .home { min-height: calc(100dvh - var(--bar-top) - 5rem - env(safe-area-inset-bottom)); } }
-@media (prefers-reduced-motion: reduce) { .home-book { transition: none; } .home-book:hover { transform: none; } .book-selection, .books.list .book-item { transition: none; } }
+@media (max-width: 767px) {
+  .home { min-height: calc(100dvh - var(--bar-top) - 5rem - env(safe-area-inset-bottom)); }
+  /* Two to a row on every phone. */
+  .home-cover { width: min(9.5rem, (100vw - 3.5rem) / 2); }
+}
+@media (prefers-reduced-motion: reduce) { .home-book, .home-shelf[data-fan] > li { transition: none; } .home-book:hover { transform: none; } .book-selection, .books.list .book-item { transition: none; } }

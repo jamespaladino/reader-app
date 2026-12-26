@@ -317,6 +317,8 @@ function AccountSettings({ user }: { user: Session['user'] }) {
   </section>
 }
 
+const loadTimeout = 20_000
+
 function Workspace({ session }: { session: Session | null }) {
   const readingEditFormId = useId()
   const store = useMemo(() => createStore(session?.user.id), [session?.user.id])
@@ -348,7 +350,7 @@ function Workspace({ session }: { session: Session | null }) {
   currentEntries.current = entries
   const [prefs, setPrefs] = useState(defaults)
   const [loading, setLoading] = useState(true)
-  const [loadError, setLoadError] = useState('')
+  const [loadFailed, setLoadFailed] = useState(false)
   const [error, setError] = useState('')
   const [dialog, setDialog] = useState<'add' | 'highlight' | null>(null)
   const [notebookRevision, setNotebookRevision] = useState(0)
@@ -416,6 +418,8 @@ function Workspace({ session }: { session: Session | null }) {
   const SuggestionsRoute = isAdmin ? Admin : Recommendations
   const view = libraryStatusViews.find(item => item.page === route)
   const previousRoute = useRef(route)
+  // Home's fan of books stays open while looking at one of them, and closes after going anywhere else.
+  const [homeOpened, setHomeOpened] = useState(false)
   // The page a book was opened from, where the book page's Back returns. A book opened directly goes back to the Library.
   const [bookOrigin, setBookOrigin] = useState('all')
   const originLabels: Record<string, string> = { home: 'Home', all: 'Library', notebook: 'Notebook', insights: 'Insights', search: 'Search', recommendations: 'Recommendations',
@@ -455,20 +459,25 @@ function Workspace({ session }: { session: Session | null }) {
       currentEntries.current = snapshot.entries
       setEntries(snapshot.entries)
       setPrefs(snapshot.preferences)
+      setLoadFailed(false)
     }
   }, [store])
 
   const initialize = useCallback(async () => {
     setLoading(true)
-    setLoadError('')
-    try { await reload() }
-    catch (cause) { setLoadError(errorMessage(cause)) }
-    finally { setLoading(false) }
+    setLoadFailed(false)
+    // On a connection that never answers, offer Retry rather than loading forever. If the library arrives later, it shows.
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('Loading the library timed out.')), loadTimeout) })
+    try { await Promise.race([reload(), timeout]) }
+    catch (cause) { console.error(cause); setLoadFailed(true) }
+    finally { clearTimeout(timer); setLoading(false) }
   }, [reload])
   useEffect(() => { void initialize() }, [initialize])
   useEffect(() => {
     const refresh = () => {
-      if (document.visibilityState === 'visible') void reload().catch(cause => setError(errorMessage(cause)))
+      // Nobody asked for this, and it runs again soon, so a failure (such as a phone waking up offline) isn't shown.
+      if (document.visibilityState === 'visible') void reload().catch(cause => console.warn('Could not refresh the library.', cause))
     }
     document.addEventListener('visibilitychange', refresh)
     window.addEventListener('storage', refresh)
@@ -504,6 +513,7 @@ function Workspace({ session }: { session: Session | null }) {
     if (route.startsWith('book/') && !prior.startsWith('book/')) setBookOrigin(prior)
     // The search is kept while looking at a book it found, and starts empty after going anywhere else.
     if (route !== 'search' && !route.startsWith('book/')) pageQuery.current = ''
+    if (route !== 'home' && !route.startsWith('book/')) setHomeOpened(false)
     const libraryView = route === 'all' || libraryStatusViews.some(item => item.page === route)
     if (applyingDrill.current && libraryView) applyingDrill.current = false
     else if (!(route.startsWith('book/') || prior.startsWith('book/') && libraryView)) clearLibraryFilters()
@@ -985,11 +995,12 @@ function Workspace({ session }: { session: Session | null }) {
       <div id="entry-page-root" />
       {error && <Alert variant="destructive" className="mb-4"><AlertDescription>{error}</AlertDescription>
         <AlertAction><Button variant="ghost" size="sm" onClick={() => setError('')}>Dismiss</Button></AlertAction></Alert>}
-      {loadError ? <BlankState role="alert" title="Couldn't load your library" description={loadError}>
+      {loadFailed ? <BlankState role="alert" title="Couldn't load your library" description="Check your connection, then try again.">
           <Button variant="outline" onClick={() => void initialize()}>Retry</Button>
         </BlankState> :
         isImport ? null :
-        isHome ? <Home entries={entries} addBook={() => setDialog('add')} importLibrary={startImport} /> :
+        isHome ? <Home entries={entries} matching={Boolean(importStatus?.running)} addBook={() => setDialog('add')} importLibrary={startImport}
+          opened={homeOpened} open={() => setHomeOpened(true)} /> :
         // A column, so the Notebook's loading and empty states centre in the space below the header.
         isNotebook ? <Page title="Notebook" width="narrow" className="flex flex-1 flex-col" actions={
           // As in the Library, Add is just its icon on phones.
