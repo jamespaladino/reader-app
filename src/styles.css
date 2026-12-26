@@ -342,10 +342,6 @@ body[data-entry-page] .mobile-bar { display: none !important; }
 /* In the home screen app iOS blurs a strip below the status bar, so phone pages start lower, clear of it. */
 @media (max-width: 767px) and (display-mode: standalone) { :root { --bar-top: calc(var(--safe-top) + 1.65rem); } }
 
-/* A number rather than opacity itself: iOS never paints an element whose opacity is animated by scrolling. */
-@property --detail-status-fade { syntax: "<number>"; inherits: false; initial-value: 1; }
-@keyframes detail-status-fade { from { --detail-status-fade: 0; } }
-
 @media (max-width: 1050px) {
   .books.grid { grid-template-columns: repeat(auto-fill,minmax(min(100%, 180px),1fr)); gap: 1rem; }
 }
@@ -379,24 +375,14 @@ body[data-entry-page] .mobile-bar { display: none !important; }
   .detail-page { position: relative; isolation: isolate; --cover-top: var(--background); }
   .detail-page[data-tinted] { --cover-top: color-mix(in srgb, var(--cover-color) 60%, var(--background)); }
   [data-theme="dark"] .detail-page[data-tinted] { --cover-top: color-mix(in srgb, var(--cover-color) 70%, black); }
-  /* iOS paints the status bar in the colour of the frontmost bar fixed to the top of the page, and leaves out its blur
-     there. This one carries the cover's colour up to the top of the screen. */
+  /* iOS paints the status bar in the colour of the bar fixed to the top of the page, even when the page covers that bar.
+     This one carries the cover's colour, and sits behind the page so that none of it shows below the status bar. */
   .detail-status-bar { display: none; }
-  /* Only iOS has this property. Elsewhere there's no status bar to colour, and the strip would show as a line. */
+  /* Only iOS has this property. Elsewhere there's no status bar to colour. */
   @supports (-webkit-touch-callout: none) {
-    .detail-status-bar { display: block; position: fixed; z-index: 1; inset: 0 0 auto; height: .5rem; pointer-events: none; background: var(--cover-top); }
-    /* Once the page scrolls, the colour thins out below the strip and blurs what passes under it, so the strip has no
-       hard edge. At the top of the page the backdrop does this already, so it fades in with the first few lines. */
-    .detail-status-bar::after {
-      content: ""; position: absolute; inset: 100% 0 auto; height: 3.25rem; opacity: var(--detail-status-fade);
-      background: linear-gradient(to bottom, var(--cover-top), color-mix(in srgb, var(--cover-top) 78%, transparent) 25%,
-        color-mix(in srgb, var(--cover-top) 38%, transparent) 55%, color-mix(in srgb, var(--cover-top) 10%, transparent) 80%, transparent);
-      -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
-      -webkit-mask-image: linear-gradient(to bottom, #000 50%, transparent); mask-image: linear-gradient(to bottom, #000 50%, transparent);
-    }
-    @supports (animation-timeline: scroll()) {
-      .detail-status-bar::after { animation: detail-status-fade linear both; animation-timeline: scroll(root); animation-range: 0 4rem; }
-    }
+    .detail-status-bar { display: block; position: fixed; z-index: -2; inset: 0 0 auto; height: .5rem; pointer-events: none; background: var(--cover-top); }
+    /* The page's background, scrolling with it, to cover the bar. */
+    .detail-page::before { content: ""; position: absolute; z-index: -1; inset: calc(-1 * var(--bar-top)) auto 0 50%; width: 100vw; transform: translateX(-50%); background: var(--background); pointer-events: none; }
   }
   .detail-backdrop {
     /* Centred on the screen at its full width (the page is centred too), so it reaches both edges without widening
