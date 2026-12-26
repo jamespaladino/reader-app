@@ -98,7 +98,7 @@ export function BookDetail({ entry, back, backLabel = 'Library', remove, updateR
   // Chosen once per cover, so the backdrop doesn't change when the large cover loads.
   const backdropUrl = useMemo(() => info.cover_url && /^https?:\/\//i.test(info.cover_url) ? backdropCover(info.cover_url) : '', [info.cover_url])
   const tint = useCoverTint(backdropUrl)
-  // On phones it becomes the whole page's background (see styles.css), so it goes on <html>.
+  // On phones it also shows above the page, behind the status bar (see styles.css), so it goes on <html>.
   useLayoutEffect(() => {
     if (!tint) return
     const root = document.documentElement

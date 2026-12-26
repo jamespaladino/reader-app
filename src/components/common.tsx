@@ -557,8 +557,8 @@ function readCoverColor(url: string, image: HTMLImageElement) {
   const top = [0, 1, 2].map(channel => Math.round(parts.slice(0, 18).reduce((sum, part) => sum + part[channel], 0) / 18))
   coverTints.set(key, {
     color: `rgb(${top.join(' ')})`,
-    light: coverStrength(parts, 245, value => value >= .28),
-    dark: coverStrength(parts, 25, value => value <= .1),
+    light: coverStrength(parts, 245, value => value >= .3),
+    dark: coverStrength(parts, 25, value => value <= .08),
   })
   colorListeners.forEach(listener => listener())
 }
@@ -591,7 +591,7 @@ export function CoverBlur({ url, height }: { url: string; height?: number }) {
   const draw = () => {
     const target = canvas.current, image = picture.current?.querySelector('img')
     if (!target?.clientWidth || !image?.complete || !image.naturalWidth) return
-    const width = 48, scale = width / target.clientWidth, sigma = 22 * scale, reach = Math.ceil(sigma * 2.5)
+    const width = 64, scale = width / target.clientWidth, sigma = 14 * scale, reach = Math.ceil(sigma * 2.5)
     const size = { width, height: Math.max(1, Math.round(target.clientHeight * scale)) }
     const steps = Array.from({ length: reach * 2 + 1 }, (_, i) => i - reach)
     const weights = steps.map(step => Math.exp(-step * step / (2 * sigma * sigma)))
