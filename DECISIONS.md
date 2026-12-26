@@ -5,6 +5,7 @@ reverts and anything that was rejected, since git records what changed but not w
 
 - 2026-12-26: Import shows its progress as a plain bar instead of five numbered steps, and on phones its main actions moved
   from the top bar to a bar fixed at the bottom, at James's request, because they're easier to reach there.
+  Back is a chevron at the top left there, as on other phone pages, and the bar lines up with the page's content.
 - 2026-12-26: Large choices share one component and one size, 56px, and stack at full width on phones, at James's request.
   He chose the smallest of three sizes. Import, Recommendations and Settings → MCP had each styled their own.
   Fiction and Nonfiction became pills like the other answers in Guide me, to keep it simpler.

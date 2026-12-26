@@ -7,7 +7,7 @@
 //   Confirm and after the import. Books already saved get theirs written to the library as they arrive.
 // - Importing saves every book in one request.
 // The page stays mounted while any of this runs, so leaving it doesn't stop the work.
-import { Check, ChevronDown, CircleAlert, ClipboardPaste, Command as CommandIcon, Info, CircleCheck, FileText, Library, Paperclip, Pen, RotateCw, Search, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, CircleAlert, ClipboardPaste, Command as CommandIcon, Info, CircleCheck, FileText, Library, Paperclip, Pen, RotateCw, Search, X } from 'lucide-react'
 import { flushSync } from 'react-dom'
 import { Fragment, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { blankReading, duplicate, localToday, statuses, type Entry, type Metadata, type Reading, type Status } from '../library'
@@ -552,41 +552,40 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
   </>
   const chooseFile = <Button onClick={() => csvInput.current?.click()}><FileText /> Choose CSV file</Button>
 
-  // The bar at the bottom: Back on the left and the next step last. On phones it also holds the actions that larger
-  // screens show in the page (choosing the file, and what to do once finished), and Cancel is in the top bar instead.
-  const actions = step === 'source' && !origin ? !phone && <Button variant="ghost" className="-ml-2.5" onClick={close}>Cancel</Button>
-  : step === 'source' && origin !== 'list' ? <>
-    <Button variant="outline" onClick={() => chooseOrigin(null)}>Back</Button>
-    {phone && chooseFile}
-  </> : step === 'source' ? <>
-    <Button variant="outline" onClick={() => chooseOrigin(null)}>Back</Button>
-    <Button disabled={reading || (!source.trim() && !attachments.some(item => item.status === 'done'))} onClick={startReview}>Continue</Button>
-  </> : step === 'match' ? <>
-    {/* Matches can only be changed on this step, so Continue waits until every book has been checked. */}
-    <Button variant="outline" onClick={() => setStep('source')}>Back</Button>
-    <Button disabled={matching} onClick={() => setStep('review')}>Continue</Button>
-  </> : step === 'review' ? <>
-    <Button variant="outline" disabled={busy} onClick={() => setStep('match')}>Back</Button>
-    <Button disabled={busy || !!reviewReason} onClick={() => setStep('confirm')}>Continue</Button>
-  </> : step === 'confirm' ? <>
-    <Button variant="outline" onClick={() => setStep('review')}>Back</Button>
-    <Button disabled={!!reviewReason} onClick={() => void runImport()}>Start import</Button>
-  </> : finishedImport ? phone && finishActions
-  : <Button variant={phone ? 'outline' : 'ghost'} className="md:-ml-2.5" asChild><a href="#all">Keep browsing</a></Button>
+  const back = step === 'source' ? origin && (() => chooseOrigin(null)) : step === 'match' ? () => setStep('source')
+    : step === 'review' ? () => setStep('match') : step === 'confirm' ? () => setStep('review') : null
+  const backDisabled = step === 'review' && busy
+
+  // The main action, in a bar at the bottom. On larger screens Back (or Cancel, on the opening choices) is at its start;
+  // on phones that's in the top bar, and this one also holds the actions that larger screens show in the page: choosing
+  // the file, and what to do once finished.
+  const action = step === 'source' && !origin ? null
+    : step === 'source' && origin !== 'list' ? phone && chooseFile
+    : step === 'source' ? <Button disabled={reading || (!source.trim() && !attachments.some(item => item.status === 'done'))} onClick={startReview}>Continue</Button>
+    // Matches can only be changed on this step, so Continue waits until every book has been checked.
+    : step === 'match' ? <Button disabled={matching} onClick={() => setStep('review')}>Continue</Button>
+    : step === 'review' ? <Button disabled={busy || !!reviewReason} onClick={() => setStep('confirm')}>Continue</Button>
+    : step === 'confirm' ? <Button disabled={!!reviewReason} onClick={() => void runImport()}>Start import</Button>
+    : finishedImport ? phone && finishActions
+    : <Button variant={phone ? 'outline' : 'ghost'} className="md:-ml-2.5" asChild><a href="#all">Keep browsing</a></Button>
+  const leave = phone ? null : back ? <Button variant="outline" disabled={backDisabled} onClick={back}>Back</Button>
+    : step === 'source' && <Button variant="ghost" className="-ml-2.5" onClick={close}>Cancel</Button>
   const progress = { current: step, started: step !== 'source' || !!origin, complete: finishedImport }
 
-  // On phones the page starts 32px under the fixed top bar (its top padding, a 32px row, 8px and the 4px progress bar),
-  // which carries the title, so the page's own header is for screen readers only.
+  // On phones a fixed top bar carries the title, so the page's own header is for screen readers only. The page starts
+  // under that bar (its top padding, a 32px row, 8px, the 4px progress bar and 12px), 32px below the progress bar.
   return <Page title="Import library"
     headerClassName="max-md:sr-only"
-    className="import-page flex flex-col max-md:-mt-(--bar-top) max-md:pt-[calc(var(--bar-top)_+_44px_+_2rem)]">
-    {/* The progress bar is the top bar's bottom edge, so it stays in view and nothing moves when it fills. */}
-    {phone ? <div className="fixed inset-x-0 top-0 z-10 bg-background/95 pt-(--bar-top) backdrop-blur">
-      <div className="mb-2 grid h-8 grid-cols-[1fr_auto_1fr] items-center px-7">
-        {!progress.started && <Button variant="ghost" className="-ml-2.5 justify-self-start" onClick={close}>Cancel</Button>}
+    className="import-page flex flex-col max-md:-mt-(--bar-top) max-md:pt-[calc(var(--bar-top)_+_56px_+_1.25rem)]">
+    {/* The progress bar sits in the top bar, lined up with the page's content, so it stays in view. The opening choices
+      hide it but keep its place, so nothing moves when it appears. */}
+    {phone ? <div className="fixed inset-x-0 top-0 z-10 bg-background/95 px-7 pt-(--bar-top) pb-3 backdrop-blur">
+      <div className="mb-2 grid h-8 grid-cols-[1fr_auto_1fr] items-center">
+        {back ? <Button variant="ghost" size="icon" className="-ml-2" aria-label="Back" disabled={backDisabled} onClick={back}><ChevronLeft /></Button>
+          : !progress.started && <Button variant="ghost" className="-ml-2.5 justify-self-start" onClick={close}>Cancel</Button>}
         <span aria-hidden="true" className="col-start-2 font-serif text-lg font-normal leading-tight">Import</span>
       </div>
-      <StepProgress {...progress} className="rounded-none" />
+      <StepProgress {...progress} className={progress.started ? '' : 'invisible'} />
     </div> : progress.started && <StepProgress {...progress} className="mb-8 max-w-xl" />}
 
     <div className="flex flex-1 flex-col pb-6 md:pb-20">
@@ -799,11 +798,11 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
     {/* The buttons sit in a bar fixed to the bottom, and the page scrolls under it. On phones they're 44px tall for
       thumbs, the last one fills the width, and the bar rises above the keyboard. On larger screens the bar is beside the
       sidebar, lined up with the page's content. */}
-    {actions && <div style={{ bottom: visibleArea?.below }}
+    {(leave || action) && <div style={{ bottom: visibleArea?.below }}
       className="fixed right-0 bottom-0 left-(--content-offset) z-10 border-t bg-background/95 backdrop-blur max-md:left-0 max-md:px-7 md:px-[clamp(1.65rem,4vw,4.4rem)]">
       <div className={'mx-auto flex max-w-(--page-width) items-center justify-between gap-2 py-3 max-md:*:h-11 max-md:*:px-5 max-md:*:last:flex-1'
         + (visibleArea?.below ? '' : ' max-md:pb-[max(.75rem,env(safe-area-inset-bottom))]')}>
-        {actions}
+        {leave}{action}
       </div>
     </div>}
 
