@@ -342,7 +342,9 @@ body[data-entry-page] .mobile-bar { display: none !important; }
 /* In the home screen app iOS blurs a strip below the status bar, so phone pages start lower, clear of it. */
 @media (max-width: 767px) and (display-mode: standalone) { :root { --bar-top: calc(var(--safe-top) + 1.65rem); } }
 
-@keyframes detail-status-fade { from { opacity: 0; } }
+/* A number rather than opacity itself: iOS never paints an element whose opacity is animated by scrolling. */
+@property --detail-status-fade { syntax: "<number>"; inherits: false; initial-value: 1; }
+@keyframes detail-status-fade { from { --detail-status-fade: 0; } }
 
 @media (max-width: 1050px) {
   .books.grid { grid-template-columns: repeat(auto-fill,minmax(min(100%, 180px),1fr)); gap: 1rem; }
@@ -386,7 +388,7 @@ body[data-entry-page] .mobile-bar { display: none !important; }
     /* Once the page scrolls, the colour thins out below the strip and blurs what passes under it, so the strip has no
        hard edge. At the top of the page the backdrop does this already, so it fades in with the first few lines. */
     .detail-status-bar::after {
-      content: ""; position: absolute; inset: 100% 0 auto; height: 3.25rem;
+      content: ""; position: absolute; inset: 100% 0 auto; height: 3.25rem; opacity: var(--detail-status-fade);
       background: linear-gradient(to bottom, var(--cover-top), color-mix(in srgb, var(--cover-top) 78%, transparent) 25%,
         color-mix(in srgb, var(--cover-top) 38%, transparent) 55%, color-mix(in srgb, var(--cover-top) 10%, transparent) 80%, transparent);
       -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
