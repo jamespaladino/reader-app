@@ -1,6 +1,6 @@
 // The Recommendations page (see SPEC.md). It shows a SuggestionsModel and holds no logic of its own.
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { ArrowUp, MessageCircle, Signpost, type LucideIcon } from 'lucide-react'
+import { ArrowUp, Compass, MessageCircle, type LucideIcon } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
@@ -198,7 +198,7 @@ function Classify({ model }: { model: SuggestionsModel }) {
 // The first step: the two ways of asking, being compared.
 // Ask has the same icon as on a book's page.
 export const ways: { way: Way; icon: LucideIcon; label: string }[] = [
-  { way: 'questions', icon: Signpost, label: 'Guide me' },
+  { way: 'questions', icon: Compass, label: 'Guide me' },
   { way: 'prompt', icon: MessageCircle, label: 'Ask' },
 ]
 
