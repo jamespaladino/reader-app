@@ -186,9 +186,9 @@ export default function BookSearch({ entries, recent, classifications, store, op
           {recentEntries.map(entry => <li key={entry.id} className="w-[calc((100%-2rem)/3)] shrink-0 md:w-[calc((100%-6.25rem)/6)]"><CoverLink entry={entry} /></li>)}
         </ul>
       </Section>}
-      {entries.some(entry => entry.status === 'finished') && <Section title="Find your next book" data-section tabIndex={-1} className="gap-1 outline-none">
-        {/* The rows' hover fill reaches past the page's edges, so their contents line up with the covers. As text, they're 12px under
-            the heading like the covers, 16px apart, and 32px from the next section. */}
+      {entries.some(entry => entry.status === 'finished') && <Section title="Find your next book" data-section tabIndex={-1} className="gap-2 outline-none">
+        {/* The rows' hover fill reaches past the page's edges, so their contents line up with the covers. The title, Guide me and
+            Ask have baselines 36px apart, and the next section is 32px below. */}
         <div className="-mx-3 -mb-2 grid">
           {ways.map(({ way, icon: Icon, label }) => <ListRow key={way} data-way={way} button title={label} media={<ItemMedia variant="icon"><Icon /></ItemMedia>}
             className="min-h-9 rounded-lg px-3" onClick={() => ask(way)} />)}
