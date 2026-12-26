@@ -7,7 +7,7 @@
 //   Confirm and after the import. Books already saved get theirs written to the library as they arrive.
 // - Importing saves every book in one request.
 // The page stays mounted while any of this runs, so leaving it doesn't stop the work.
-import { Check, ChevronDown, ChevronLeft, CircleAlert, ClipboardPaste, Command as CommandIcon, Info, CircleCheck, FileText, Library, Paperclip, Pen, RotateCw, Search, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, CircleAlert, ClipboardPaste, Command as CommandIcon, Info, CircleCheck, FileText, Paperclip, Pen, RotateCw, Search, X } from 'lucide-react'
 import { flushSync } from 'react-dom'
 import { Fragment, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { blankReading, duplicate, localToday, statuses, type Entry, type Metadata, type Reading, type Status } from '../library'
@@ -549,8 +549,8 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
   // View library leaves it open in the background.
   const finishActions = <>
     <Button size={size} variant="outline" onClick={restart}>Import more</Button>
-    {matching || detailing || carried.current.length > 0 ? <Button size={size} asChild><a href="#all"><Library /> View library</a></Button>
-      : <Button size={size} onClick={done}><Library /> View library</Button>}
+    {matching || detailing || carried.current.length > 0 ? <Button size={size} asChild><a href="#all">View library</a></Button>
+      : <Button size={size} onClick={done}>View library</Button>}
   </>
   const chooseFile = <Button size={size} onClick={() => csvInput.current?.click()}><FileText /> Choose CSV file</Button>
 
@@ -575,14 +575,14 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
   const progress = { current: step, started: step !== 'source' || !!origin, complete: finishedImport }
 
   // On phones a fixed top bar carries the title, so the page's own header is for screen readers only. The page starts
-  // under that bar (its top padding, a 32px row, 8px, the 4px progress bar and 12px), 32px below the progress bar.
+  // under that bar (its top padding, a 32px row, 16px, the 4px progress bar and 16px), 32px below the progress bar.
   return <Page title="Import library"
     headerClassName="max-md:sr-only"
-    className="import-page flex flex-col max-md:-mt-(--bar-top) max-md:pt-[calc(var(--bar-top)_+_56px_+_1.25rem)]">
+    className="import-page flex flex-col max-md:-mt-(--bar-top) max-md:pt-[calc(var(--bar-top)_+_68px_+_1rem)]">
     {/* The progress bar sits in the top bar, lined up with the page's content, so it stays in view. The opening choices
       hide it but keep its place, so nothing moves when it appears. */}
-    {phone ? <div className="fixed inset-x-0 top-0 z-10 bg-background/95 px-7 pt-(--bar-top) pb-3 backdrop-blur">
-      <div className="mb-2 grid h-8 grid-cols-[1fr_auto_1fr] items-center">
+    {phone ? <div className="fixed inset-x-0 top-0 z-10 bg-background/95 px-7 pt-(--bar-top) pb-4 backdrop-blur">
+      <div className="mb-4 grid h-8 grid-cols-[1fr_auto_1fr] items-center">
         {back ? <Button variant="ghost" size="icon" className="-ml-2" aria-label="Back" disabled={backDisabled} onClick={back}><ChevronLeft /></Button>
           : !progress.started && <Button variant="ghost" className="-ml-2.5 justify-self-start" onClick={close}>Cancel</Button>}
         <span aria-hidden="true" className="col-start-2 font-serif text-lg font-normal leading-tight">Import</span>
@@ -797,12 +797,12 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
       </div>}
     </div>
 
-    {/* The buttons sit in a bar fixed to the bottom, and the page scrolls under it. On phones the last
-      one fills the width, and the bar rises above the keyboard. On larger screens the bar is beside the sidebar, lined
+    {/* The buttons sit in a bar fixed to the bottom, and the page scrolls under it. On phones they
+      share the full width, and the bar rises above the keyboard. On larger screens the bar is beside the sidebar, lined
       up with the page's content. */}
     {(leave || action) && <div style={{ bottom: visibleArea?.below }}
       className="fixed right-0 bottom-0 left-(--content-offset) z-10 border-t bg-background/95 backdrop-blur max-md:left-0 max-md:px-7 md:px-[clamp(1.65rem,4vw,4.4rem)]">
-      <div className={'mx-auto flex max-w-(--page-width) items-center justify-between gap-2 py-3 max-md:*:last:flex-1'
+      <div className={'mx-auto flex max-w-(--page-width) items-center justify-between gap-2 py-3 max-md:*:flex-1'
         + (visibleArea?.below ? '' : ' max-md:pb-[max(.75rem,env(safe-area-inset-bottom))]')}>
         {leave}{action}
       </div>
