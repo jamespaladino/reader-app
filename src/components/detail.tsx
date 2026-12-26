@@ -1,5 +1,5 @@
 import { ChevronLeft, Barcode, Calendar, FileText, Hash, MessageCircle, MoreHorizontal, PenLine, Star, Tag, Trash2 } from 'lucide-react'
-import { useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { changeStatus, readingFields, statuses, type Entry, type Reading, type Status } from '../library'
 import { zeroWeights, type classification } from '../insights/classification'
@@ -42,13 +42,12 @@ export function BookDetail({ entry, back, backLabel = 'Library', remove, updateR
   const [adding, setAdding] = useState(false)
   // On phones the cover, blurred, colours the top of the page down to just past the Status, Note and Ask buttons, where
   // it fades out. Its height follows those buttons as the title wraps or the window changes.
-  const backdrop = useRef<HTMLDivElement>(null)
   const actions = useRef<HTMLElement>(null)
   const [backdropHeight, setBackdropHeight] = useState<number>()
   useLayoutEffect(() => {
-    const area = backdrop.current, end = actions.current
-    if (!area || !end) return
-    const measure = () => setBackdropHeight(end.getBoundingClientRect().bottom - area.getBoundingClientRect().top + 96)
+    const end = actions.current
+    if (!end) return
+    const measure = () => setBackdropHeight(end.getBoundingClientRect().bottom + window.scrollY + 96)
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(document.body)
@@ -99,6 +98,14 @@ export function BookDetail({ entry, back, backLabel = 'Library', remove, updateR
   // Chosen once per cover, so the backdrop doesn't change when the large cover loads.
   const backdropUrl = useMemo(() => info.cover_url && /^https?:\/\//i.test(info.cover_url) ? backdropCover(info.cover_url) : '', [info.cover_url])
   const coverColor = useCoverColor(backdropUrl)
+  // On phones it becomes the whole page's background (see styles.css), so it goes on <html>.
+  useLayoutEffect(() => {
+    if (!coverColor) return
+    const root = document.documentElement
+    root.dataset.cover = ''
+    root.style.setProperty('--cover-color', coverColor)
+    return () => { delete root.dataset.cover; root.style.removeProperty('--cover-color') }
+  }, [coverColor])
   const hasInfo = Boolean(info.description || info.publication_year || info.isbn || info.page_count || genres.length || subjects.length)
   const StatusIcon = statusIcons[reading.status]
   function selectStatus(status: Status) {
@@ -108,9 +115,8 @@ export function BookDetail({ entry, back, backLabel = 'Library', remove, updateR
   }
   // The shared page layout (the same width, centring and phone inset as every page); the book page brings its own
   // header, so it uses the class rather than Page.
-  return <div className="page detail-page" data-tinted={coverColor ? true : undefined} style={coverColor ? { '--cover-color': coverColor } as CSSProperties : undefined}>
-    {coverColor && <div aria-hidden="true" className="detail-status-bar md:hidden" />}
-    <div ref={backdrop} aria-hidden="true" className="detail-backdrop md:hidden" style={{ height: backdropHeight }}>
+  return <div className="page detail-page">
+    <div aria-hidden="true" className="detail-backdrop md:hidden" style={{ height: backdropHeight }}>
       {backdropUrl && <CoverBlur url={backdropUrl} height={backdropHeight} />}
     </div>
     <div className="detail-top-bar">
