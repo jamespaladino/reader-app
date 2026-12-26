@@ -112,12 +112,15 @@ function RowStatus({ row, name, disabled, setStatus, change }: {
     })} /> }} />
 }
 
-// How far through the steps the import is: empty on the opening choices, full once it has finished.
+// How far along the import is. Every screen moves it on: the opening choices come first, then the five steps, and it's
+// full only once the import has finished.
 function StepProgress({ current, started, complete, className }: { current: Step; started: boolean; complete: boolean; className?: string }) {
   const index = steps.findIndex(step => step.id === current)
-  const value = complete ? 100 : started ? (index + 1) / (steps.length + 1) * 100 : 0
+  const total = steps.length + 1
+  const screen = started ? index + 2 : 1
+  const value = (complete ? total : Math.min(screen, total - 1)) / total * 100
   return <ProgressBar aria-label="Import progress" value={value} aria-valuenow={Math.round(value)} className={className}
-    aria-valuetext={complete ? 'Finished' : `Step ${index + 1} of ${steps.length}: ${steps[index].label}`} />
+    aria-valuetext={complete ? 'Finished' : `Step ${screen} of ${total}: ${steps[index].label}`} />
 }
 
 // A checkbox that slides in from the left when selecting starts on phones, pushing the row's content across, and
@@ -144,7 +147,7 @@ function ScreenProgress({ title, label, done, total }: { title: string; label: s
 
 // Centres its content in the screen beside the sidebar. Only the content takes taps, so the bars around it still work.
 function ScreenCenter({ children }: { children: ReactNode }) {
-  return <div className="pointer-events-none fixed inset-y-0 right-0 left-(--content-offset) grid place-items-center px-10 max-md:left-0">
+  return <div className="pointer-events-none fixed inset-y-0 right-0 left-(--content-offset) grid place-items-center px-10 max-md:left-0 max-md:px-7">
     <div className="pointer-events-auto grid max-h-[70dvh] w-full justify-items-center overflow-y-auto">{children}</div>
   </div>
 }
@@ -579,24 +582,23 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
   return <Page title="Import library"
     headerClassName="max-md:sr-only"
     className="import-page flex flex-col max-md:-mt-(--bar-top) max-md:pt-[calc(var(--bar-top)_+_68px_+_1rem)]">
-    {/* The progress bar sits in the top bar, lined up with the page's content, so it stays in view. The opening choices
-      hide it but keep its place, so nothing moves when it appears. */}
+    {/* The progress bar sits in the top bar, lined up with the page's content, so it stays in view. */}
     {phone ? <div className="fixed inset-x-0 top-0 z-10 bg-background/95 px-7 pt-(--bar-top) pb-4 backdrop-blur">
       <div className="mb-4 grid h-8 grid-cols-[1fr_auto_1fr] items-center">
         {back ? <Button variant="ghost" size="icon" className="-ml-2" aria-label="Back" disabled={backDisabled} onClick={back}><ChevronLeft /></Button>
           : !progress.started && <Button variant="ghost" className="-ml-2.5 justify-self-start" onClick={close}>Cancel</Button>}
         <span aria-hidden="true" className="col-start-2 font-serif text-lg font-normal leading-tight">Import</span>
       </div>
-      <StepProgress {...progress} className={progress.started ? '' : 'invisible'} />
-    </div> : progress.started && <StepProgress {...progress} className="mb-8 max-w-xl" />}
+      <StepProgress {...progress} />
+    </div> : <StepProgress {...progress} className="mb-8 max-w-xl" />}
 
     <div className="flex flex-1 flex-col pb-6 md:pb-20">
       {step === 'source' && <div className="grid grid-cols-1 gap-4">
-        {!origin && <section ref={sourceSection} tabIndex={-1} aria-label="Where are your books?" className="outline-none">
+        {!origin && <ScreenCenter><section ref={sourceSection} tabIndex={-1} aria-label="Where are your books?" className="w-full max-w-xl outline-none">
           <Choices columns={3}>
             {origins.map(({ id, label, icon }) => <Choice key={id} onClick={() => chooseOrigin(id)}>{icon}{label}</Choice>)}
           </Choices>
-        </section>}
+        </section></ScreenCenter>}
         {/* Another app's library export: choosing the file starts matching straight away. */}
         {origin && origin !== 'list' && <section ref={sourceSection} tabIndex={-1} aria-label={'Import from ' + origin} className="grid justify-items-start gap-4 outline-none">
           <ol className="grid list-decimal gap-2 pl-5 text-sm text-muted-foreground">
