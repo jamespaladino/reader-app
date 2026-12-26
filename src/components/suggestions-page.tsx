@@ -18,6 +18,8 @@ import { AskSheet, BlankState, Choice, Choices, FormSheet, Page, PageLoader, use
 import { count, LeftOut, ModelError } from './suggestions-shared'
 import { greyscale, ReadDialog, runAction, SuggestedBook, type ButtonAction } from './suggested-book'
 
+const foundRoute = '#search/recommendations'
+
 const about = 'Books nourish the way we feel, act and think. Tell Holster what you’re seeking, or let your reading history guide you.'
 
 // The page's steps take each other's place, and focus moves to whichever arrives. Each is named for screen readers.
@@ -25,13 +27,25 @@ const section = (label: string) => ({ 'data-section': true, tabIndex: -1, 'aria-
 const sectionStyle = 'scroll-mt-4 rounded-lg outline-none focus-visible:ring-1 focus-visible:ring-ring'
 
 // `first` is the page to ask from, in place of this page's own first step: Search.
-export function SuggestionsPage({ model, first }: { model: SuggestionsModel; first?: (ask: (way: Way) => void) => ReactNode }) {
+// `found` is whether the address is that of the books found from there.
+export function SuggestionsPage({ model, first, found = false }: { model: SuggestionsModel; first?: (ask: (way: Way) => void) => ReactNode; found?: boolean }) {
   // The book whose Read dialog is open, and the place it was opened from.
   const [asking, setAsking] = useState<{ set: SetId; index: number; candidate: Candidate; moved: boolean }>()
   const askedAt = useRef<number>(undefined)
   // A step has been left, so focus follows the section that arrives.
   const swapped = useRef(false)
   const { step, seeking } = model
+
+  // Search for books was pressed, so its pane closing isn't the reader closing it.
+  const pressed = useRef(false)
+  const wasFound = useRef(found)
+  useEffect(() => {
+    if (!first) return
+    if (wasFound.current && !found) model.leave()
+    // Such as after a reload, which doesn't keep them.
+    else if (found && !seeking) location.replace('#search')
+    wasFound.current = found
+  }, [found, seeking])
 
   // The pressed button leaves with its section, as does a set whose first request fails.
   useEffect(() => {
@@ -62,13 +76,28 @@ export function SuggestionsPage({ model, first }: { model: SuggestionsModel; fir
     read={(index, candidate, moved) => { askedAt.current = index; setAsking({ set: set.id, index, candidate, moved }) }} />
 
   if (first) {
-    const pane = { model, close: model.leave, search: go(model.seek) }
+    const { way } = model
+    const pane = {
+      model,
+      close: () => {
+        if (pressed.current) return
+        model.leave()
+        // Back to the row it was opened from, once the pane has gone.
+        setTimeout(() => { if (document.activeElement === document.body) document.querySelector<HTMLElement>(`[data-way="${way}"]`)?.focus({ preventScroll: true }) })
+      },
+      search: go(() => {
+        pressed.current = true
+        model.seek()
+        // A phone's pane has a step in the history, which the books take over.
+        if (history.state?.holsterEntryPage) location.replace(foundRoute)
+        else location.hash = foundRoute
+      }),
+    }
     if (!model.seeking) return <>
-      {first(model.choose)}
-      {model.way && (model.unavailable ? <Unavailable model={model} close={model.leave} />
-        : model.way === 'prompt' ? <Ask {...pane} /> : <Questions {...pane} />)}
+      {first(chosen => { pressed.current = false; model.choose(chosen) })}
+      {way && (way === 'prompt' ? <Ask {...pane} /> : <Questions {...pane} />)}
     </>
-    return <Page title="Recommendations" back={go(model.leave)} className={greyscale}>
+    return <Page title="Recommendations" width="narrow" back={go(() => history.back())} className={greyscale}>
       <div className="grid grid-cols-1 gap-6">
         <ModelError model={model} />
         {model.set ? showSet(model.set) : !model.error && <section {...section('Finding books')} className={sectionStyle}>
@@ -187,6 +216,7 @@ type Pane = { model: SuggestionsModel; close: () => void; search: () => void }
 function Ask({ model, close, search }: Pane) {
   const page = usePhonePage(close)
   const blank = !model.prompt.trim()
+  if (model.unavailable) return <Unavailable title="Ask" page={page} close={close} reason={model.unavailable} />
   return <AskSheet page={page} title="Ask" close={close}>
     <BlankState className="flex-1" icon={<MessageCircle />} title="What do you want to read?" description="Say it in your own words, such as something funny about getting older." />
     <div className={page.root ? 'px-4' : 'px-6'}>
@@ -210,11 +240,10 @@ function Ask({ model, close, search }: Pane) {
   </AskSheet>
 }
 
-// In place of either pane's contents when the AI can't be used here.
-function Unavailable({ model, close }: Omit<Pane, 'search'>) {
-  const title = ways.find(({ way }) => way === model.way)!.label
-  return <AskSheet page={usePhonePage(close)} title={title} close={close}>
-    <BlankState className="flex-1" title={title + ' isn’t available'} description={model.unavailable} />
+// In place of a pane's contents when the AI can't be used here.
+function Unavailable({ title, reason, page, close }: { title: string; reason: string; page: ReturnType<typeof usePhonePage>; close: () => void }) {
+  return <AskSheet page={page} title={title} close={close}>
+    <BlankState className="flex-1" title={title + ' isn’t available'} description={reason} />
   </AskSheet>
 }
 
@@ -228,6 +257,7 @@ const option = 'h-auto min-h-8 max-w-full shrink scroll-mt-20 py-1.5 whitespace-
 function Questions({ model, close, search }: Pane) {
   const page = usePhonePage(close)
   const id = useId()
+  if (model.unavailable) return <Unavailable title="Guide me" page={page} close={close} reason={model.unavailable} />
 
   return <FormSheet page={page} title="Guide me" close={close}
     action={<Button onClick={search}>Search for books</Button>}>

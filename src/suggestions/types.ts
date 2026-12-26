@@ -159,7 +159,8 @@ export type SuggestionsModel = {
   back?(): void
   set?: SetView
   error?: string
-  retry(): void
+  // Missing when trying again can't help.
+  retry?(): void
   // Why AI requests can't be made here. The AI buttons are left out when set.
   unavailable?: string
   classify(): void

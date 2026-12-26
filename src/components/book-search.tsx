@@ -116,6 +116,12 @@ export default function BookSearch({ entries, recent, classifications, store, op
   const highlights = notebook.filter(item => booksById.has(item.entry_id))
   const nothing = !books.length && !highlights.length && !notebookPending && !reply?.failed && more.state === 'ready' && !more.books.length
 
+  // The first match is the one Enter opens, also when a better one arrives. Moving to another row lasts until then.
+  const first = books[0] ? 'book:' + books[0].entry.id : highlights[0] ? 'annotation:' + highlights[0].id
+    : more.books[0] ? 'more:' + more.books[0].book.external_id : ''
+  const [selected, setSelected] = useState(first)
+  useEffect(() => setSelected(first), [term, first])
+
   function changeQuery(value: string) {
     setQuery(value)
     onQueryChange?.(value)
@@ -130,7 +136,7 @@ export default function BookSearch({ entries, recent, classifications, store, op
   // While searching on a phone, the title gives up its space and the field moves to where Add book's search sits (FormSheet).
   return <Page title="Search" width="narrow" className="flex flex-1 flex-col"
     headerClassName={cn('max-h-9 transition-[max-height,margin,opacity]', slide, active && 'mb-0! max-h-0 opacity-0')}>
-    <CommandPage label="Search" shouldFilter={false} loop vimBindings={false} searching={Boolean(term)} className={cn(!term && 'flex-none')}>
+    <CommandPage label="Search" value={selected} onValueChange={setSelected} shouldFilter={false} loop vimBindings={false} searching={Boolean(term)} className={cn(!term && 'flex-none')}>
       <div className={cn('flex items-center transition-[margin,padding]', slide,
         active && 'sticky top-0 z-10 -mt-(--bar-top) bg-background pt-[calc(var(--bar-top)_-_.25rem)] pb-2')}>
         <div className="min-w-0 flex-1">
@@ -142,11 +148,9 @@ export default function BookSearch({ entries, recent, classifications, store, op
         </div>
       </div>
       {term && <CommandResults label="Search results" page>
-        {books.length > 0 && <CommandSection heading="Your library">
+        {(books.length > 0 || highlights.length > 0) && <CommandSection heading="Your library">
           {books.slice(0, 50).map(({ entry, context }) => <BookRow key={entry.id} value={'book:' + entry.id} book={entry.book} context={context}
             onSelect={() => openBook(entry.id)} />)}
-        </CommandSection>}
-        {highlights.length > 0 && <CommandSection heading="Notes">
           {highlights.map(item => {
             const { id, book } = booksById.get(item.entry_id)!
             return <CommandRow key={item.id} value={'annotation:' + item.id} onSelect={() => openBook(id, { id: item.id, term })}>
@@ -161,7 +165,7 @@ export default function BookSearch({ entries, recent, classifications, store, op
           {more.error && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 px-2 py-3 text-sm">
             {more.error}
             {/* Enter would otherwise open the first match. */}
-            <Button variant="outline" onKeyDown={event => event.stopPropagation()} onClick={more.retry}>Try again</Button>
+            <Button variant="outline" onKeyDown={event => event.stopPropagation()} onClick={() => { more.retry(); if (!phone) input.current?.focus() }}>Try again</Button>
           </div>}
           {more.books.map(result => {
             const { book } = result
@@ -183,9 +187,9 @@ export default function BookSearch({ entries, recent, classifications, store, op
         </ul>
       </Section>}
       {entries.some(entry => entry.status === 'finished') && <Section title="Find your next book" data-section tabIndex={-1} className="gap-1 outline-none">
-        {/* The rows' hover fill reaches past the page's edges, so their contents line up with the covers. */}
-        <div className="-mx-3 grid">
-          {ways.map(({ way, icon: Icon, label }) => <ListRow key={way} button title={label} media={<ItemMedia variant="icon"><Icon /></ItemMedia>}
+        {/* The rows' hover fill reaches past the page's edges, so their contents line up with the covers and the gap below matches. */}
+        <div className="-mx-3 -mb-3 grid">
+          {ways.map(({ way, icon: Icon, label }) => <ListRow key={way} data-way={way} button title={label} media={<ItemMedia variant="icon"><Icon /></ItemMedia>}
             className="min-h-12 rounded-lg px-3" onClick={() => ask(way)} />)}
         </div>
       </Section>}

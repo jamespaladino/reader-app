@@ -80,7 +80,8 @@ are the same as in `SPEC.md`. **Back** returns to Search.
   of the search and shows how many are done. There's no Classify button here, and nothing is sent before you
   press Search for books. A large library makes the first search slower; later ones only classify new books.
 - **finding, found:** as in `SPEC.md`.
-- **error:** what went wrong, and **Try again**. Books already classified aren't sent again.
+- **error:** what went wrong, and **Try again**. If none of the Read books are on Open Library, it says so and asks the AI
+  nothing. Books already classified aren't sent again.
 - **unavailable:** the AI can't be used here. The pane says so in place of its questions or message box.
 
 ## Data

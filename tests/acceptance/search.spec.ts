@@ -107,10 +107,9 @@ test.describe('typing', () => {
     await start(page, { note: 'The art of paying attention' })
     await box(page).fill('the art of')
     await expect(results(page, 'More books').getByRole('option')).toHaveCount(2)
-    await expect(results(page, 'Your library').getByRole('option')).toContainText(['The Art of Learning'])
-    await expect(results(page, 'Notes').getByRole('option')).toContainText(['Walden'])
+    await expect(results(page, 'Your library').getByRole('option')).toContainText(['The Art of Learning', 'Walden'])
     await expect(results(page, 'More books')).not.toContainText('The Art of Learning')
-    const tops = await Promise.all(['Your library', 'Notes', 'More books'].map(async name => (await results(page, name).boundingBox())!.y))
+    const tops = await Promise.all(['Your library', 'More books'].map(async name => (await results(page, name).boundingBox())!.y))
     expect(tops).toEqual([...tops].sort((a, b) => a - b))
   })
 
@@ -138,6 +137,24 @@ test.describe('typing', () => {
     await page.goBack()
     await expect(box(page)).toHaveValue('odyssey')
     await expect(results(page, 'Your library').getByRole('option')).toContainText(['The Odyssey'])
+  })
+
+  test('Enter opens the first match while typing narrows it down', async ({ page }) => {
+    await start(page)
+    await box(page).pressSequentially('the r', { delay: 60 })
+    await expect(results(page, 'Your library').getByRole('option').first()).toContainText('The Republic')
+    await expect(results(page, 'Your library').getByRole('option').first()).toHaveAttribute('aria-selected', 'true')
+    await box(page).press('Enter')
+    await expect(page.getByRole('heading', { name: 'The Republic' }).first()).toBeVisible()
+  })
+
+  test('Back from a book returns to the same place', async ({ page }) => {
+    const [book] = demoEntries()
+    await page.addInitScript(() => localStorage.setItem('holster-recent-books-v1:demo', JSON.stringify(['b0'])))
+    await start(page, { entries: Array.from({ length: 60 }, (_, i) => ({ ...book, id: 'b' + i, book_id: 'b' + i, book: { ...book.book, id: 'b' + i, title: 'Book ' + i, isbn: null } })) })
+    await section(page, 'Your library').getByRole('link', { name: 'Book 57' }).click()
+    await page.getByRole('button', { name: 'Back', exact: true }).click()
+    await expect(section(page, 'Your library').getByRole('link', { name: 'Book 55' })).toBeInViewport()
   })
 
   test('when Open Library fails, your own results stay and Try again works', async ({ page }) => {
@@ -210,6 +227,47 @@ test.describe('finding the next book', () => {
     await expect(row(page, 'Ask')).toBeVisible()
   })
 
+  test('the phone’s back gesture and Search itself return from the books to Search', async ({ page }) => {
+    await page.setViewportSize(phone)
+    await start(page, { hash: '#home' })
+    const bar = page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('link', { name: 'Search' })
+    const heading = (name: string) => page.getByRole('heading', { name, level: 1 })
+    await bar.click()
+    await row(page, 'Guide me').click()
+    await searchForBooks(page).click()
+    await expect(page.getByRole('article')).toHaveCount(5, { timeout: 30_000 })
+    await page.goBack()
+    await expect(heading('Search')).toBeVisible()
+    await expect(questions(page)).toHaveCount(0)
+    await row(page, 'Guide me').click()
+    await searchForBooks(page).click()
+    await expect(heading('Recommendations')).toBeVisible()
+    await bar.click()
+    await expect(heading('Search')).toBeVisible()
+    await page.goBack()
+    await expect(heading('Search')).toBeVisible()
+  })
+
+  test('a search that fails after going back leaves Search as it is', async ({ page }) => {
+    await start(page)
+    let fail = () => {}
+    const held = new Promise<void>(resolve => { fail = resolve })
+    await page.route('**/api/companion/suggest**', async route => { await held; await route.fulfill({ status: 500, json: { error: 'It broke.' } }) })
+    await row(page, 'Ask').click()
+    await promptBox(page).fill('Something about courage')
+    const sent = page.waitForRequest('**/api/companion/suggest**')
+    await searchForBooks(page).click()
+    await sent
+    await page.getByRole('button', { name: 'Back', exact: true }).click()
+    await box(page).fill('walden')
+    const failed = page.waitForResponse('**/api/companion/suggest**')
+    fail()
+    await failed
+    await page.waitForTimeout(300)
+    await expect(box(page)).toHaveValue('walden')
+    await expect(page.getByText('It broke.')).toHaveCount(0)
+  })
+
   test('if it fails, Try again carries on without classifying the same books twice', async ({ page }) => {
     const asked = await start(page)
     let down = true
@@ -227,12 +285,23 @@ test.describe('finding the next book', () => {
   })
 
   test('with no AI, the pane says so', async ({ page }) => {
-    await page.route('**/api/companion/status', route => route.fulfill({ json: { available: false, message: 'The AI is off.' } }))
+    let answered = () => {}
+    const held = new Promise<void>(resolve => { answered = resolve })
+    await page.route('**/api/companion/status', async route => { await held; await route.fulfill({ json: { available: false, message: 'The AI is off.' } }) })
+    await page.setViewportSize(phone)
     await start(page)
+    // Also when that's only known once a pane is open.
+    await row(page, 'Ask').click()
+    await promptBox(page).fill('Something funny')
+    answered()
+    await expect(page.getByText('The AI is off.')).toBeVisible()
+    await page.getByRole('button', { name: 'Close' }).click()
+    await page.setViewportSize({ width: 1280, height: 800 })
     for (const name of ['Guide me', 'Ask'] as const) {
       await row(page, name).click()
       await expect(pane(page, name)).toContainText('The AI is off.')
       await pane(page, name).getByRole('button', { name: 'Close' }).click()
+      await expect(row(page, name)).toBeFocused()
     }
   })
 })

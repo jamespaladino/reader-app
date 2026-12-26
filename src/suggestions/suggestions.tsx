@@ -47,6 +47,9 @@ export function Admin(props: Props) {
 }
 
 // Search (see SPEC-search.md), and the recommendations asked for from it.
-export function Search({ search, ...props }: Props & { search: Omit<ComponentProps<typeof BookSearch>, 'entries' | 'ask'> }) {
-  return <SuggestionsPage model={useModel(props, 'visit')} first={ask => <BookSearch {...search} entries={props.entries} ask={ask} />} />
+export function Search({ found, search, ...props }: Props & {
+  // The route is the recommendations' own, so the phone's back gesture returns from them to Search.
+  found: boolean
+  search: Omit<ComponentProps<typeof BookSearch>, 'entries' | 'ask'> }) {
+  return <SuggestionsPage model={useModel(props, 'visit')} found={found} first={ask => <BookSearch {...search} entries={props.entries} ask={ask} />} />
 }

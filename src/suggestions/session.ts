@@ -15,8 +15,8 @@ export type SessionState = {
   saved: Saved
   classifications: Record<string, Classification>
   classifying?: { done: number; total: number }
-  // A search from the Search page that hasn't started finding books: Read books are classified first.
-  preparing: boolean
+  // A search pressed on the Search page is showing: classifying, finding, found or failed. Until it's left.
+  seeking: boolean
   // A whole new set, or more candidates for one that's showing.
   finding: Partial<Record<SetId, 'set' | 'more'>>
   // What's been written so far of why these books, for sets being found.
@@ -39,7 +39,7 @@ const newRun = () => Date.now().toString(36) + '-' + Math.random().toString(36).
 const visitOf = ({ answers, prompt, way, showing, began }: Visit): Visit => ({ answers, prompt, way, showing, began })
 
 export function createSession(services: Services) {
-  let state: SessionState = { saved: services.load(), classifications: {}, preparing: false, finding: {}, summaries: {}, adding: [], requests: 0 }
+  let state: SessionState = { saved: services.load(), classifications: {}, seeking: false, finding: {}, summaries: {}, adding: [], requests: 0 }
   let entries: Entry[] = []
   const listeners = new Set<() => void>()
   // Sets another tab is already finding books for. Left to it until it saves something.
@@ -246,19 +246,22 @@ export function createSession(services: Services) {
   let seeks = 0
   async function seek() {
     const mine = ++seeks
-    set({ failure: undefined, preparing: true })
+    set({ failure: undefined, seeking: true })
     // One left running is waited for, not started twice.
     await classifyRun
     if (mine === seeks && !state.failure && unclassified().length) await classify()
     if (mine !== seeks) return
     if (state.failure) return set({ failure: { ...state.failure, retry: () => void seek() } })
-    set({ preparing: false })
+    // Recommendations come from what's been read, so with nothing to go on there's nothing to ask.
+    if (!entries.some(entry => entry.status === 'finished' && classificationOf(entry))) {
+      return set({ failure: { message: 'None of your Read books are on Open Library, so there’s nothing to base recommendations on.' } })
+    }
     search()
   }
   // Back to the Search page, with what was asked kept. Requests already on their way carry on.
   function leave() {
     seeks++
-    set({ failure: undefined, preparing: false })
+    set({ failure: undefined, seeking: false })
     choose()
   }
 
@@ -326,7 +329,7 @@ export function createSession(services: Services) {
   // A new visit asks a new question, so nothing from the last one is filled in or reused.
   function begin() {
     seeks++
-    set({ failure: undefined, preparing: false })
+    set({ failure: undefined, seeking: false })
     update(current => ({ ...current, answers: {}, prompt: undefined, way: undefined, showing: undefined, began: new Date().toISOString() }))
   }
 

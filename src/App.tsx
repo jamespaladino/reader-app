@@ -85,12 +85,19 @@ function AccountAvatar({ label, size, className, fallbackClassName }: { label: s
 function useRoute() {
   const get = () => window.location.hash.slice(1) || 'home'
   const [route, setRoute] = useState(get)
+  // Where Search was scrolled to when it was left. Read here because the new page is drawn straight after.
+  const searchScroll = useRef(0)
   useEffect(() => {
-    const update = () => setRoute(get())
+    let last = get()
+    const update = () => {
+      if (last === 'search') searchScroll.current = window.scrollY
+      last = get()
+      setRoute(last)
+    }
     addEventListener('hashchange', update)
     return () => removeEventListener('hashchange', update)
   }, [])
-  return route
+  return { route, searchScroll }
 }
 
 // `remember` keeps the account's theme on this device, so index.html can paint the next start in it before Holster loads.
@@ -150,7 +157,7 @@ function Auth() {
 export function App() {
   const [session, setSession] = useState<Session | null | undefined>(supabase ? undefined : null)
   const [authError, setAuthError] = useState('')
-  const route = useRoute()
+  const { route } = useRoute()
   useEffect(() => {
     if (!supabase) return
     const { data } = supabase.auth.onAuthStateChange((_event, session) => setSession(session))
@@ -394,13 +401,14 @@ function Workspace({ session }: { session: Session | null }) {
   const [filters, setFilters] = useState(emptyLibraryFilters)
   const [selected, setSelected] = useState(() => new Set<string>())
   const selectionAnchor = useRef<string | null>(null)
-  const route = useRoute()
+  const { route, searchScroll } = useRoute()
   const isInsights = route === 'insights'
   const isHome = route === 'home'
   const isNotebook = route === 'notebook'
   const isImport = route === 'import'
   const isProfile = route === 'profile'
-  const isSearch = route === 'search'
+  const searchFound = route === 'search/recommendations'
+  const isSearch = route === 'search' || searchFound
   // On phones, Settings is a full-screen page over the profile page, like Add to Notebook. Closing it goes back to
   // where it opened from, or to the profile page when the app opened on Settings.
   const phoneSettings = route === 'settings' && phone
@@ -510,13 +518,13 @@ function Workspace({ session }: { session: Session | null }) {
     previousRoute.current = route
     if (route.startsWith('book/') && !prior.startsWith('book/')) setBookOrigin(prior)
     // The search is kept while looking at a book it found, and starts empty after going anywhere else.
-    if (route !== 'search' && !route.startsWith('book/')) pageQuery.current = ''
+    if (!route.startsWith('search') && !route.startsWith('book/')) pageQuery.current = ''
     if (route !== 'home' && !route.startsWith('book/')) setHomeOpened(false)
     const libraryView = route === 'all' || libraryStatusViews.some(item => item.page === route)
     if (applyingDrill.current && libraryView) applyingDrill.current = false
     else if (!(route.startsWith('book/') || prior.startsWith('book/') && libraryView)) clearLibraryFilters()
     setError('')
-    window.scrollTo(0, 0)
+    window.scrollTo(0, route === 'search' && prior.startsWith('book/') ? searchScroll.current : 0)
   }, [route])
   useEffect(() => { setSelected(new Set()); selectionAnchor.current = null }, [route, filters])
   // On phones, the checkboxes show only while selecting, chosen from the Library's ⋯ menu.
@@ -1014,7 +1022,7 @@ function Workspace({ session }: { session: Session | null }) {
           <NotebookView revision={notebookRevision} library={entries} notebook={notebook} />
         </Page> :
         isSearch ? <Suspense fallback={<Page title="Search" width="narrow"><PageLoader label="Loading search…" /></Page>}>
-          <SearchPage key={account} account={account} userId={session?.user.id} entries={entries} add={add} update={updateReading} search={searchProps} />
+          <SearchPage key={account} found={searchFound} account={account} userId={session?.user.id} entries={entries} add={add} update={updateReading} search={searchProps} />
         </Suspense> :
         isInsights ? <Page title="Insights">
           <Suspense fallback={<PageLoader label="Loading insights…" />}><Insights entries={entries} profile={profile} drill={openInsightBooks} /></Suspense>
