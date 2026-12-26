@@ -1,5 +1,5 @@
 // Home: a quiet welcome that puts the books you're reading front and centre.
-import { ArrowDownToLine, Library, Plus } from 'lucide-react'
+import { ArrowDownToLine, Plus } from 'lucide-react'
 import { type CSSProperties, type MouseEvent, type ReactNode, useLayoutEffect, useRef } from 'react'
 import { selectLibrary, emptyFilters, type Entry } from '@/library'
 import { Button } from '@/components/ui/button'
@@ -33,17 +33,12 @@ export function Home({ entries, matching, addBook, importLibrary, opened, open }
   if (!shelf.length) return <HomePage title="Welcome back!" subtitle="What are you reading next?">
     <div className="home-actions">
       <Button size="lg" onClick={addBook}><Plus /> Add book</Button>
-      <Button size="lg" variant="outline" asChild><a href="#all"><Library /> Browse your library</a></Button>
     </div>
   </HomePage>
 
   return <HomePage title="Welcome back!" subtitle={reading.length
     ? `You're reading ${reading.length} ${reading.length === 1 ? 'book' : 'books'} right now` : 'What are you reading next?'}>
     <Shelf books={shelf} label={reading.length ? 'Currently reading' : 'Up next'} opened={opened} open={open} />
-
-    {!reading.length && <div className="home-actions">
-      <Button variant="ghost" asChild><a href="#all"><Library /> Browse your library</a></Button>
-    </div>}
   </HomePage>
 }
 
