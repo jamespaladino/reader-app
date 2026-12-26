@@ -9,7 +9,7 @@ export function ModelError({ model }: { model: SuggestionsModel }) {
   return model.error && <Alert>
     <AlertDescription className="flex flex-wrap items-center justify-between gap-3 text-foreground">
       {model.error}
-      <Button variant="outline" onClick={model.retry}>Try again</Button>
+      {model.retry && <Button variant="outline" onClick={model.retry}>Try again</Button>}
     </AlertDescription>
   </Alert>
 }

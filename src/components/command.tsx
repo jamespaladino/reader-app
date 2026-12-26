@@ -6,13 +6,10 @@ export function CommandPalette(props: ComponentProps<typeof CommandDialog>) {
   return <CommandDialog {...props} className={cn('top-[min(25dvh,10rem)] sm:max-w-xl', props.className)} />
 }
 
-// `fixed` keeps the results at their full height even when there are few or none, so a palette whose results arrive
-// as you type doesn't change size; its content is a column filling that height, so loading and empty states centre.
-// `page` lets the results run down a page, such as Search on phones, instead of scrolling in a box.
-export function CommandResults({ className, fixed = false, page = false, ...props }: ComponentProps<typeof CommandList> & { fixed?: boolean; page?: boolean }) {
+// `page` lets the results run down a page, as on Search, instead of scrolling in a box.
+export function CommandResults({ className, page = false, ...props }: ComponentProps<typeof CommandList> & { page?: boolean }) {
   return <CommandList {...props} className={cn(
     'max-h-[min(24rem,60dvh,calc(75dvh-4rem))] px-1 pt-2 pb-1',
-    fixed && 'h-[min(24rem,60dvh,calc(75dvh-4rem))] [&>[cmdk-list-sizer]]:flex [&>[cmdk-list-sizer]]:min-h-full [&>[cmdk-list-sizer]]:flex-col',
     page && 'flex max-h-none flex-1 flex-col overflow-visible [&>[cmdk-list-sizer]]:flex [&>[cmdk-list-sizer]]:flex-1 [&>[cmdk-list-sizer]]:flex-col',
     className,
   )} />
@@ -25,11 +22,6 @@ export function CommandPage({ className, searching, ...props }: ComponentProps<t
   return <Command {...props} onKeyDown={event => { if (event.key === 'Enter' && !searching) event.preventDefault() }} className={cn(
     '-mx-1 h-auto w-auto flex-1 overflow-visible bg-transparent p-0 [&:not(:focus-within)_[cmdk-item]]:bg-transparent',
     !searching && '[&_[cmdk-item]]:bg-transparent', className)} />
-}
-
-// A loading or empty message centred in fixed CommandResults.
-export function CommandMessage({ className, ...props }: ComponentProps<'div'>) {
-  return <div {...props} className={cn('flex flex-1 items-center justify-center gap-2 py-6 text-sm text-muted-foreground', className)} />
 }
 
 export function CommandSection(props: ComponentProps<typeof CommandGroup>) {

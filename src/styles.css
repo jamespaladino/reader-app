@@ -212,6 +212,8 @@ body[data-entry-page] .mobile-bar { display: none !important; }
 .cover[data-size="sm"] .cover-art { display: none; }
 .list .book-cover-link { width: fit-content; }
 .book-status { display: grid; place-items: center; }
+/* The same rows without room for a checkbox, as on Search. */
+.books.list.book-rows .book-item { padding-left: .75rem; }
 
 .library-selection {
   position: fixed;

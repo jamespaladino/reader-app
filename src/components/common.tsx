@@ -209,7 +209,7 @@ export function Page({ title, description, media, actions, back, width = 'wide',
 // A form that takes over, such as Add note and Add book. On phones it's a full-screen page with a top bar: close (or
 // back, for a later step), the title, and the main action. On larger screens it's a drawer from the right, with Cancel
 // (or Back) and the main action in its footer. `page` is the caller's usePhonePage, which also gives it the visible area.
-export function FormSheet({ page, title, description, hideTitle = false, search, close, back, busy = false, action, secondary, children }: {
+export function FormSheet({ page, title, description, hideTitle = false, search, close, back, busy = false, action, actionAtBottom = false, secondary, children }: {
   page: ReturnType<typeof usePhonePage>; title: string; description?: string
   // The content names itself, such as a chosen book, so the title is for screen readers only.
   hideTitle?: boolean
@@ -217,6 +217,9 @@ export function FormSheet({ page, title, description, hideTitle = false, search,
   // Cancel on its right and no border below; in the drawer it heads the content.
   search?: ReactNode
   close: () => void; back?: () => void; busy?: boolean; action?: ReactNode
+  // On phones, puts the action in a bar fixed to the bottom, as in Import, for a form without a keyboard. It should be
+  // shadcn's large size there.
+  actionAtBottom?: boolean
   // On larger screens, a control at the start of the footer's row, such as an icon button.
   secondary?: ReactNode
   children: ReactNode
@@ -231,16 +234,19 @@ export function FormSheet({ page, title, description, hideTitle = false, search,
       <Button variant="ghost" disabled={busy} onClick={close}>Cancel</Button>
     </div>
     // Equal side columns keep the title centred between the close and action buttons. They're at least 5rem and grow
-    // together to fit a longer action, such as Add to library; the title takes what's left and truncates.
+    // together to fit a longer action; the title takes what's left and truncates.
     : <div className={cn(bar, 'grid grid-cols-[minmax(5rem,1fr)_minmax(0,auto)_minmax(5rem,1fr)] items-center gap-2')}>
       {back
         ? <Button variant="ghost" size="icon" className="-ml-2" aria-label="Back" disabled={busy} onClick={back}><ChevronLeft /></Button>
         : <Button variant="ghost" size="icon" className="-ml-2" aria-label="Close" disabled={busy} onClick={close}><XIcon /></Button>}
       <h1 id={titleId} className={cn('truncate text-center font-serif text-lg font-normal leading-tight', hideTitle && 'sr-only')}>{title}</h1>
-      <span className="col-start-3 justify-self-end">{action}</span>
+      <span className="col-start-3 justify-self-end">{!actionAtBottom && action}</span>
     </div>}
     {description && <p className="-mt-2 text-center text-sm text-muted-foreground">{description}</p>}
     {children}
+    {actionAtBottom && <div className="fixed inset-x-0 bottom-0 z-10 border-t bg-background/95 px-4 backdrop-blur">
+      <div className="grid py-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">{action}</div>
+    </div>}
   </section>, page.root)
   return <Modal drawer="always" title={title} description={description} hideHeader={hideTitle} close={() => { if (!busy) close() }}
     footer={<div className="flex w-full items-center gap-2">

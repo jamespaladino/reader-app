@@ -17,7 +17,7 @@ function sessionFor(services: Services) {
 // `start` is what happens as the page opens: a new visit, or a request so the preview can show it in progress.
 export function useSuggestions(entries: Entry[], services: Services, start?: 'visit' | 'classify' | 'suggest'): SuggestionsModel {
   const session = sessionFor(services)
-  const { saved, classifications, classifying, finding, summaries, failure, adding } = useSyncExternalStore(session.subscribe, session.get)
+  const { saved, classifications, classifying, seeking, finding, summaries, failure, adding } = useSyncExternalStore(session.subscribe, session.get)
   const [loading, setLoading] = useState(true)
   const [unavailable, setUnavailable] = useState<string>()
   const [ready, setReady] = useState(false)
@@ -111,10 +111,13 @@ export function useSuggestions(entries: Entry[], services: Services, start?: 'vi
     prompt: saved.prompt ?? '',
     write: prompt => session.update(current => ({ ...current, prompt })),
     search: session.search,
+    seek: () => void session.seek(),
+    seeking,
+    leave: session.leave,
     more: unavailable ? undefined : session.more,
     back: unavailable || step === 'choose' ? undefined : () => session.choose(),
     error: failure?.message,
-    retry: session.retry,
+    retry: failure?.retry && session.retry,
     classify: () => void session.classify(),
     act: session.act,
     because: session.because,

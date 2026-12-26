@@ -520,6 +520,60 @@ describe('a session', () => {
     })
   })
 
+  describe('a search from the Search page', () => {
+    const read = entry({ external_source: 'open_library', external_id: 'OL90W' })
+    const settle = () => new Promise(resolve => setTimeout(resolve, 5))
+
+    it('classifies first, and tries again without repeating what worked', async () => {
+      const classify = vi.fn<Services['classify']>().mockRejectedValueOnce(new Error('down')).mockResolvedValue({ OL90W: candidate(90).classification })
+      const { session, services } = setup(undefined, { classify })
+      session.setEntries([read])
+      await session.seek()
+      expect(session.get()).toMatchObject({ seeking: true, failure: { message: 'down' } })
+      expect(services.suggest).not.toHaveBeenCalled()
+      session.retry(); await settle()
+      expect(classify).toHaveBeenCalledTimes(2)
+      expect(services.suggest).toHaveBeenCalledTimes(1)
+      expect(session.get()).toMatchObject({ seeking: true, saved: { showing: 'reading' } })
+      session.leave()
+      await session.seek()
+      expect(classify).toHaveBeenCalledTimes(2)
+    })
+
+    it('asks nothing when no Read book has a match', async () => {
+      const { session, services } = setup()
+      session.setEntries([entry({})])
+      await session.seek()
+      expect(session.get().failure).toMatchObject({ message: expect.stringContaining('None of your Read books') })
+      expect(services.suggest).not.toHaveBeenCalled()
+    })
+
+    it('left before it fails, isn’t shown again', async () => {
+      let fail = (_: Error) => {}
+      const { session } = setup(undefined, { classify: async () => ({ OL90W: candidate(90).classification }), suggest: () => new Promise((_, reject) => { fail = reject }) })
+      session.setEntries([read])
+      await session.seek(); session.leave()
+      fail(new Error('down')); await settle()
+      expect(session.get().seeking).toBe(false)
+    })
+
+    it('left while classifying, finds nothing until asked again, and doesn’t classify twice', async () => {
+      let finish = () => {}
+      const classify = vi.fn<Services['classify']>(() => new Promise(resolve => { finish = () => resolve({ OL90W: candidate(90).classification }) }))
+      const { session, services } = setup(undefined, { classify })
+      session.setEntries([read])
+      const first = session.seek(); await settle()
+      session.leave()
+      const second = session.seek(); await settle()
+      session.leave()
+      finish(); await first; await second
+      expect(services.suggest).not.toHaveBeenCalled()
+      await session.seek()
+      expect(classify).toHaveBeenCalledTimes(1)
+      expect(services.suggest).toHaveBeenCalledTimes(1)
+    })
+  })
+
   it('keeps what each search was sent and came back with', async () => {
     const { session, services, storage } = setup()
     await session.find('reading', 'set')

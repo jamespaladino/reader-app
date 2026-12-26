@@ -15,6 +15,8 @@ export type SessionState = {
   saved: Saved
   classifications: Record<string, Classification>
   classifying?: { done: number; total: number }
+  // A search pressed on the Search page is showing: classifying, finding, found or failed. Until it's left.
+  seeking: boolean
   // A whole new set, or more candidates for one that's showing.
   finding: Partial<Record<SetId, 'set' | 'more'>>
   // What's been written so far of why these books, for sets being found.
@@ -37,7 +39,7 @@ const newRun = () => Date.now().toString(36) + '-' + Math.random().toString(36).
 const visitOf = ({ answers, prompt, way, showing, began }: Visit): Visit => ({ answers, prompt, way, showing, began })
 
 export function createSession(services: Services) {
-  let state: SessionState = { saved: services.load(), classifications: {}, finding: {}, summaries: {}, adding: [], requests: 0 }
+  let state: SessionState = { saved: services.load(), classifications: {}, seeking: false, finding: {}, summaries: {}, adding: [], requests: 0 }
   let entries: Entry[] = []
   const listeners = new Set<() => void>()
   // Sets another tab is already finding books for. Left to it until it saves something.
@@ -82,9 +84,11 @@ export function createSession(services: Services) {
     return { ...targetFrom(classified, year, answers, need), shift: readingShift(classified, year) }
   }
 
-  async function classify() {
-    if (state.classifying) return
-    const todo = entries.filter(entry => entry.status === 'finished' && workId(entry) !== null && !classificationOf(entry))
+  const unclassified = () => entries.filter(entry => entry.status === 'finished' && workId(entry) !== null && !classificationOf(entry))
+  let classifyRun: Promise<void> | undefined
+  const classify = () => classifyRun ??= classifyAll().finally(() => { classifyRun = undefined })
+  async function classifyAll() {
+    const todo = unclassified()
     const run = newRun()
     const output: ClassifyOutput = { kind: 'classify', run, at: '', books: [] }
     let done = 0
@@ -238,6 +242,29 @@ export function createSession(services: Services) {
     else if (promptOf(state.saved)) show('prompt')
   }
 
+  // The Search page's search, which classifies whatever hasn't been first. Leaving it, or pressing again, replaces it.
+  let seeks = 0
+  async function seek() {
+    const mine = ++seeks
+    set({ failure: undefined, seeking: true })
+    // One left running is waited for, not started twice.
+    await classifyRun
+    if (mine === seeks && !state.failure && unclassified().length) await classify()
+    if (mine !== seeks) return
+    if (state.failure) return set({ failure: { ...state.failure, retry: () => void seek() } })
+    // Recommendations come from what's been read, so with nothing to go on there's nothing to ask.
+    if (!entries.some(entry => entry.status === 'finished' && classificationOf(entry))) {
+      return set({ failure: { message: 'None of your Read books are on Open Library, so there’s nothing to base recommendations on.' } })
+    }
+    search()
+  }
+  // Back to the Search page, with what was asked kept. Requests already on their way carry on.
+  function leave() {
+    seeks++
+    set({ failure: undefined, seeking: false })
+    choose()
+  }
+
   // Shows a kind of set, and finds one only if there isn't one already.
   function show(id: SetId) {
     elsewhere.delete(id)
@@ -301,7 +328,8 @@ export function createSession(services: Services) {
 
   // A new visit asks a new question, so nothing from the last one is filled in or reused.
   function begin() {
-    set({ failure: undefined })
+    seeks++
+    set({ failure: undefined, seeking: false })
     update(current => ({ ...current, answers: {}, prompt: undefined, way: undefined, showing: undefined, began: new Date().toISOString() }))
   }
 
@@ -318,6 +346,6 @@ export function createSession(services: Services) {
     retry() { const failure = state.failure; set({ failure: undefined }); failure?.retry?.() },
     // Another tab saved.
     changed() { elsewhere.clear(); update(current => current); set({}) },
-    update, learn, targetFor, classify, find, topUp, show, choose, search, more, begin, act, because, undo,
+    update, learn, targetFor, classify, find, topUp, show, choose, search, seek, leave, more, begin, act, because, undo,
   }
 }

@@ -1,4 +1,4 @@
-// The books each account opened most recently, newest first, shown first in Search library before anything is typed.
+// The books each account opened most recently, newest first, shown first on Search before anything is typed.
 // Kept on this device only.
 const keep = 5
 

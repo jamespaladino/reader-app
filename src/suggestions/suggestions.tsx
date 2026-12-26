@@ -1,4 +1,6 @@
 // Connects the Recommendations and Admin pages to the library and the account they're opened in.
+import type { ComponentProps } from 'react'
+import BookSearch from '../components/book-search'
 import { SuggestionsAdmin } from '../components/suggestions-admin'
 import { SuggestionsPage } from '../components/suggestions-page'
 import { blankBook, duplicate, type Entry, type Metadata, type Reading } from '../library'
@@ -42,4 +44,12 @@ export function Recommendations(props: Props) {
 
 export function Admin(props: Props) {
   return <SuggestionsAdmin model={useModel(props)} />
+}
+
+// Search (see SPEC-search.md), and the recommendations asked for from it.
+export function Search({ found, search, ...props }: Props & {
+  // The route is the recommendations' own, so the phone's back gesture returns from them to Search.
+  found: boolean
+  search: Omit<ComponentProps<typeof BookSearch>, 'entries' | 'ask'> }) {
+  return <SuggestionsPage model={useModel(props, 'visit')} found={found} first={ask => <BookSearch {...search} entries={props.entries} ask={ask} />} />
 }

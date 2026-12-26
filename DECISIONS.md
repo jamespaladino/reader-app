@@ -3,6 +3,13 @@
 One line per decision, newest first: the date, what was decided and why. Include
 reverts and anything that was rejected, since git records what changed but not why.
 
+- 2026-12-26: On Search, the library and the results use the rows of Library's list, at James's request, but in
+  regular text sizes. This replaces the cover grid. Compact result rows and Library's grid cards were rejected.
+- 2026-12-26: On phones, Guide me's Search for books and Add book's Add to library are in a bar fixed to the bottom, as in Import, at James's request.
+- 2026-12-26: The new Search page (`SPEC-search.md`) opens on Recent, then Guide me and Ask, then the library's covers.
+  Tried in mockups and rejected: recommendations waiting on opening, topics, and a row of more books by an author you've
+  read. Guide me and Ask are rows with a chevron, chosen over large buttons, tiles and a question box, because they start a flow.
+  The desktop search pop-up is gone, so there's one Search everywhere, and Read books are classified inside the first search.
 - 2026-12-26: Import's Match step shows an alert only for something the page doesn't already show, at James's request:
   matching is paused, Open Library is down, or books will be skipped. The headings give the counts, and Continue
   counts books as they're matched. Matched books lost their green tick, since matched is the normal state.

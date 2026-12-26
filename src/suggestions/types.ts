@@ -149,11 +149,18 @@ export type SuggestionsModel = {
   // nothing happens while it's blank. Asks the AI only when there's no such
   // set already.
   search(): void
+  // The same from the Search page, where unclassified Read books are classified first rather than from a button.
+  seek(): void
+  // Whether a search is preparing, finding, showing its books or has failed, rather than still being asked.
+  seeking: boolean
+  // Ends that, or closes the pane, with what was asked kept.
+  leave(): void
   // To the first step, with what was asked kept. A request already on its way carries on. Missing on the first step and when AI requests can't be made.
   back?(): void
   set?: SetView
   error?: string
-  retry(): void
+  // Missing when trying again can't help.
+  retry?(): void
   // Why AI requests can't be made here. The AI buttons are left out when set.
   unavailable?: string
   classify(): void
