@@ -179,19 +179,19 @@ export default function BookSearch({ entries, recent, classifications, store, op
         {nothing && <BlankState role="status" className="flex-1" title="No matches" description="Try another title, author or ISBN." />}
       </CommandResults>}
     </CommandPage>
-    {!term && entries.length > 0 && <div className="mt-8 grid grid-cols-1 gap-12">
+    {!term && entries.length > 0 && <div className="mt-8 grid grid-cols-1 gap-8">
       {recentEntries.length > 0 && <Section title="Recent">
         {/* It scrolls to the screen's edges on phones, with room for the covers' shadows. */}
         <ul className="-mx-7 -mt-2 -mb-8 flex gap-4 overflow-x-auto px-7 pt-2 pb-8 [scrollbar-width:none] md:mx-0 md:gap-5 md:px-0">
           {recentEntries.map(entry => <li key={entry.id} className="w-[calc((100%-2rem)/3)] shrink-0 md:w-[calc((100%-6.25rem)/6)]"><CoverLink entry={entry} /></li>)}
         </ul>
       </Section>}
-      {entries.some(entry => entry.status === 'finished') && <Section title="Find your next book" data-section tabIndex={-1} className="gap-0 outline-none">
-        {/* The rows' hover fill reaches past the page's edges, so their contents line up with the covers. The space doubles
-            each time: 12px under a heading, 24px between the rows and 48px between sections. */}
-        <div className="-mx-3 -mb-3 grid">
+      {entries.some(entry => entry.status === 'finished') && <Section title="Find your next book" data-section tabIndex={-1} className="gap-1 outline-none">
+        {/* The rows' hover fill reaches past the page's edges, so their contents line up with the covers. As text, they're 12px under
+            the heading like the covers, 16px apart, and 32px from the next section. */}
+        <div className="-mx-3 -mb-2 grid">
           {ways.map(({ way, icon: Icon, label }) => <ListRow key={way} data-way={way} button title={label} media={<ItemMedia variant="icon"><Icon /></ItemMedia>}
-            className="rounded-lg px-3" onClick={() => ask(way)} />)}
+            className="min-h-9 rounded-lg px-3" onClick={() => ask(way)} />)}
         </div>
       </Section>}
       {rest.length > 0 && <Section title="Your library">
