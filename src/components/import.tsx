@@ -14,7 +14,7 @@ import { blankReading, duplicate, localToday, statuses, type Entry, type Metadat
 import { enrichMetadata, openLibrarySources } from '../google-books'
 import { importIssues, importValues, parseList, type ImportRow } from '../markdown'
 import { csvSources, readLibraryCsv, type CsvSource } from '../library-csv'
-import { batchSize, bookDetails, findMatch, pastedMatch, searchMany, type Result } from '../open-library'
+import { batchSize, bookDetails, findPastedMatch, pastedBatchMatch, searchMany, type Result } from '../open-library'
 import { goodreadsLogo, storyGraphLogo } from './app-logos'
 import { Completion, errorMessage, SearchResults } from './book-forms'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -394,7 +394,7 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
     const results = await searchMany(batch.map(row => importValues(row).book), signal)
     if (current !== generation.current) return
     for (const row of batch) {
-      const match = pastedMatch(importValues(row).book, results)
+      const match = pastedBatchMatch(importValues(row).book, results)
       if (match) setOutcome(row.id, { book: match.book, match, message: 'Matched' })
       else searchAlone.current.add(row.id)
     }
@@ -402,7 +402,7 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
 
   const matchAlone = (row: ImportRow) => run([row.id], async signal => {
     const current = generation.current
-    const { match, guess, message } = await findMatch(importValues(row).book, signal, pastedMatch)
+    const { match, guess, message } = await findPastedMatch(importValues(row).book, signal)
     if (current === generation.current) setOutcome(row.id, { book: match?.book, match, guess, message })
   })
 

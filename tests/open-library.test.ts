@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { blankBook } from '../src/library'
 import { importValues, parseList } from '../src/markdown'
-import { bestMatch, fillBookMetadata, findMatch, matchBookMetadata, pastedMatch, searchBooks, searchMany } from '../src/open-library'
+import { bestMatch, fillBookMetadata, findPastedMatch, matchBookMetadata, pastedBatchMatch, pastedMatch, searchBooks, searchMany } from '../src/open-library'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -101,6 +101,7 @@ it.each([
   ['Dune - Brian Herbert', 'Dune', 'Frank Herbert'],
   ['Dune - Frank Herbert', 'Dune Messiah', 'Frank Herbert'],
   ['Dune', 'Summary of Dune', 'Quick Reads'],
+  ['The Odyssey - Homer', 'Homer', 'Homer Odyssey English'],
   ['Henry IV - Shakespeare', 'Henry V', 'William Shakespeare'],
   ['The Dark Tower II - Stephen King', 'The Dark Tower', 'Stephen King'],
   ['The Art of Learning - Josh Waitzkin', 'The Art of Learning', 'Josh Kaufman'],
@@ -113,7 +114,33 @@ it('offers the first result as a guess when none is a match', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => Response.json({
     docs: [{ key: '/works/OL981W', title: 'Guessed Book', author_name: ['Another Author'] }],
   })))
-  expect(await findMatch({ ...blankBook, title: 'Guessed Book', authors: ['Alex Test'] })).toMatchObject({
+  expect(await findPastedMatch({ ...blankBook, title: 'Guessed Book', authors: ['Alex Test'] })).toMatchObject({
     guess: { book: { external_id: 'OL981W' } }, message: 'Review suggested',
   })
+})
+
+it('finds a translated book by its edition and shows it under the pasted names', () => {
+  const original = { book: { ...blankBook, title: 'Преступление и наказание', authors: ['Фёдор Достоевский'], external_id: 'OL1W' }, editions: 1181,
+    also: { title: 'Crime and punishment', authors: ['F Dostoevsky', 'Fyodor Dostoevsky'] } }
+  const duplicate = found('Crime and Punishment', 'Fyodor Dostoevsky', 2)
+  expect(pastedMatch(pasted('Crime & Punishment - Dostoevsky'), [duplicate, original])?.book)
+    .toMatchObject({ external_id: 'OL1W', title: 'Crime and punishment', authors: ['Fyodor Dostoevsky'] })
+})
+
+it('prefers the widely published work to a namesake', () => {
+  const novel = { ...found("Harry Potter and the Philosopher's Stone", 'J. K. Rowling', 405), also: { title: "Harry Potter and the Sorcerer's Stone", authors: [] } }
+  const score = found("Harry Potter and the Sorcerer's Stone", 'John Williams')
+  expect(pastedMatch(pasted("Harry Potter and the Sorcerer's Stone"), [score, novel])?.book.authors).toEqual(['J. K. Rowling'])
+  // The shared search can't see edition titles, so the rare namesake isn't taken from it.
+  expect(pastedBatchMatch(pasted("Harry Potter and the Sorcerer's Stone"), [score])).toBeUndefined()
+})
+
+it('leaves a rare namesake for the reader when the first result is far better known', () => {
+  const novel = found("Harry Potter and the Philosopher's Stone", 'J. K. Rowling', 405)
+  expect(pastedMatch(pasted("Harry Potter and the Sorcerer's Stone"), [novel, found("Harry Potter and the Sorcerer's Stone", 'Drew Struzan')])).toBeUndefined()
+})
+
+it('uses the commonest spelling of an author filed under another alphabet', () => {
+  const book = { ...found('ノルウェイの森', '村上春樹', 57), also: { title: 'Norwegian Wood', authors: ['Kharuki Murakami', 'HARUKI MURAKAMI', 'Haruki Murakami'] } }
+  expect(pastedMatch(pasted('Norwegian Wood - Murakami'), [book])?.book).toMatchObject({ title: 'Norwegian Wood', authors: ['Haruki Murakami'] })
 })

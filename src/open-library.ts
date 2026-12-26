@@ -3,16 +3,20 @@ import { authorMatches, blankBook, normalize, type Metadata } from './library.ts
 type Document = {
   key: string; title: string; subtitle?: string; author_name?: string[]; first_publish_year?: number
   cover_i?: number; isbn?: string[]; edition_key?: string[]; number_of_pages_median?: number; edition_count?: number
+  author_alternative_name?: string[]; editions?: { docs?: { title?: string }[] }
 }
 type Work = { description?: string | { value?: string }; subjects?: string[]; covers?: number[] }
 type Edition = {
   key?: string; title?: string; subtitle?: string; number_of_pages?: number; isbn_13?: string[]; isbn_10?: string[]
   works?: { key: string }[]; authors?: { key: string }[]; covers?: number[]; publish_date?: string
 }
-export type Result = { book: Metadata; edition?: string; editions?: number }
+// `also` holds the title of the edition the search found and the author's other names: Open Library files Crime and
+// Punishment under its Russian title and author.
+export type Result = { book: Metadata; edition?: string; editions?: number; also?: { title?: string; authors: string[] } }
 
 const origin = 'https://openlibrary.org'
 const fields = 'key,title,subtitle,author_name,first_publish_year,cover_i,isbn,edition_key,number_of_pages_median,edition_count'
+const otherNames = ',author_alternative_name,editions,editions.title'
 const searches = new Map<string, Result[]>()
 const details = new Map<string, Metadata>()
 
@@ -33,14 +37,14 @@ async function get<T>(path: string, signal?: AbortSignal, allowMissing = false):
   return response.json() as Promise<T>
 }
 
-export async function searchBooks(query: string, signal?: AbortSignal): Promise<Result[]> {
+export async function searchBooks(query: string, signal?: AbortSignal, withOtherNames = false): Promise<Result[]> {
   const input = query.trim().replace(/\s+/g, ' ')
   const isbnInput = input.replace(/^ISBN(?:-1[03])?\s*:?\s*/i, '').replace(/[\s-]/g, '').toUpperCase()
   const isbn = /^(?:\d{9}[\dX]|\d{13})$/.test(isbnInput) ? isbnInput : null
-  const key = isbn ?? input.toLowerCase()
+  const key = (isbn ?? input.toLowerCase()) + (withOtherNames ? '|names' : '')
   const existing = searches.get(key)
   if (existing) return existing
-  const params = new URLSearchParams({ fields, limit: '12', q: isbn ? 'isbn:' + isbn : input })
+  const params = new URLSearchParams({ fields: fields + (withOtherNames ? otherNames : ''), limit: withOtherNames ? '8' : '12', q: isbn ? 'isbn:' + isbn : input })
   const data = await get<{ docs: Document[] }>('/search.json?' + params, signal)
   const results = resultsFrom(data.docs, isbn)
   if (isbn && !results.length) {
@@ -58,6 +62,7 @@ function resultsFrom(docs: Document[] = [], isbn: string | null = null): Result[
       cover_url: doc.cover_i ? cover(doc.cover_i) : null },
     edition: isbn ? undefined : doc.edition_key?.[0],
     editions: doc.edition_count,
+    ...((doc.editions || doc.author_alternative_name) && { also: { title: doc.editions?.docs?.[0]?.title?.trim(), authors: doc.author_alternative_name ?? [] } }),
   }))
 }
 
@@ -108,7 +113,7 @@ function cover(id: number) {
 export async function bookDetails(result: Result, signal?: AbortSignal): Promise<Metadata> {
   const { book, edition } = result
   if (!book.external_id) return book
-  const key = [book.external_id, edition, book.isbn].join(':')
+  const key = [book.external_id, edition, book.isbn, book.title].join(':')
   const existing = details.get(key)
   if (existing) return existing
   const [workResponse, editionResponse] = await Promise.allSettled([
@@ -187,7 +192,7 @@ const honorifics = new Set(['dr', 'prof', 'professor', 'sir', 'lt', 'col', 'gen'
 // Years, ratings and formats noted beside a book: "(1965)", "4/5", "[audiobook]".
 const withoutNotes = (text: string) => text.replace(/[([](?:\d{4}|audio ?book|e-?book|kindle|hardcover|paperback)[)\]]/gi, ' ')
   .replace(/\b\d(?:\.\d)?\/(?:5|10)(?!\d)/g, ' ').replace(/\s+/g, ' ').trim()
-const words = (text: string) => text.normalize('NFKD').replace(/[\p{M}'’]/gu, '').toLowerCase()
+const words = (text: string) => text.replace(/\bf\*+c?k/gi, 'fuck').replace(/\bsh\*+t/gi, 'shit').normalize('NFKD').replace(/[\p{M}'’]/gu, '').toLowerCase()
   .split(/[^\p{L}\p{N}]+/u).filter(word => word && !ignoredWords.has(word))
 const nameWords = (name: string) => words(name).filter(word => !honorifics.has(word))
 
@@ -205,7 +210,7 @@ function withinEdits(a: string, b: string, limit: number) {
 function sameWord(a: string, b: string) {
   if (a === b) return true
   const length = Math.min(a.length, b.length)
-  return length >= 5 && !/\d/.test(a + b) && withinEdits(a, b, length >= 8 ? 2 : 1)
+  return length >= 5 && !/\d/.test(a + b) && withinEdits(a, b, length >= 10 ? 2 : 1)
 }
 const includesWord = (list: string[], word: string) => list.some(other => sameWord(other, word))
 // Numbers, single letters and Roman numerals ("Henry V") are never let through as a stray word.
@@ -218,57 +223,103 @@ function sameAuthor(pasted: string, found: string) {
   return a.length === 1 || b.length === 1 || a[0][0] === b[0][0]
 }
 
-function pastedScore(book: Metadata, { book: found }: Result) {
+// Whether a pasted book is this title by these authors, reading its words wherever they were written.
+function explains(book: Metadata, foundTitle: string, subtitle: string | null, foundAuthors: string[]) {
   const title = words(withoutNotes(book.title)), authors = book.authors.flatMap(author => nameWords(withoutNotes(author)))
   const pasted = [...title, ...authors]
-  const foundTitle = words(found.title.split(/[:(\[]| - | — /)[0])
-  if (!title.length || !foundTitle.length) return 0
-  const foundNames = found.authors.map(nameWords)
-  const initials = foundNames.flatMap(name => {
+  const main = words(foundTitle.split(/[:(\[]| - | — /)[0])
+  if (!title.length || !main.length || !main.every(word => includesWord(pasted, word))) return false
+  const names = foundAuthors.map(nameWords)
+  // A book named after its author ("Homer") has to be the title that was pasted, not just the author.
+  if (main.every(word => includesWord(names.flat(), word)) && !title.every(word => includesWord(main, word))) return false
+  const initials = names.flatMap(name => {
     const letters = name.filter(word => word.length === 1)
     return [...letters, letters.join(''), ...name.slice(0, -1).map(word => word[0])]
   })
-  const known = [...words(found.title + ' ' + (found.subtitle ?? '')), ...foundNames.flat()]
+  const known = [...words(foundTitle + ' ' + (subtitle ?? '')), ...names.flat()]
   const explained = (word: string) => includesWord(known, word) || (initials.includes(word) && !title.includes(word))
-  const strayPasted = pasted.filter(word => !explained(word)), strayTitle = foundTitle.filter(word => !includesWord(pasted, word))
-  const agrees = book.authors.some(author => found.authors.some(other => sameAuthor(withoutNotes(author), other)))
-  // Every word is accounted for, in both directions.
-  if (!strayPasted.length && !strayTitle.length) return 1
-  // The title and an author agree, and only other authors' names differ.
-  if (agrees && !strayTitle.length && title.every(explained)) return 0.9
-  // One word of a long title differs, by an author who agrees.
-  const strayWords = title.filter(word => !explained(word))
-  if (agrees && foundTitle.length >= 4 && strayTitle.length <= 1 && strayWords.length <= 1 &&
-    ![...strayTitle, ...strayWords].some(distinguishing)) return 0.8
-  return 0
+  // Every word is accounted for, or the title and an author agree and only other authors differ.
+  return pasted.every(explained) || (title.every(explained) &&
+    book.authors.some(author => foundAuthors.some(other => sameAuthor(withoutNotes(author), other))))
 }
 
-// bestMatch, then the roughest reading of a pasted line that still points to one book.
+// The commonest spelling among an author's other names ("Haruki Murakami", not "Kharuki"), with the pasted surname if possible.
+function usualName(names: string[], pasted: string[]) {
+  const written = names.filter(name => /^\p{Lu}\p{Ll}+(?: \p{Lu}[\p{L}.]*)* \p{Lu}\p{Ll}+$/u.test(name))
+  const surname = written.filter(name => pasted.some(author => nameWords(author).at(-1) === nameWords(name).at(-1)))
+  const spellings = names.map(normalize)
+  const alike = (name: string) => spellings.reduce((sum, other) => sum + (other === name ? 100 : withinEdits(name, other, 2) ? 1 : 0), 0)
+  return (surname.length ? surname : written).map(name => ({ name, count: alike(normalize(name)) })).sort((a, b) => b.count - a.count)[0]?.name
+}
+
+const latin = (text: string) => /\p{Script=Latin}/u.test(text)
+// The result under the names the reader knows: the edition's title where the work's is another one, and the author in
+// the alphabet they pasted.
+function underPastedNames(book: Metadata, result: Result): Result {
+  const { also, book: found } = result
+  if (!also) return result
+  const authors = [...found.authors, ...also.authors]
+  const title = also.title && !explains(book, found.title, found.subtitle, authors) &&
+    (explains(book, also.title, null, authors) || (latin(book.title) && !latin(found.title) && latin(also.title))) ? also.title : found.title
+  const names = found.authors.map((name, index) => {
+    if (latin(name) || !latin(book.title) || index > 0) return name
+    const pasted = book.authors.find(author => nameWords(author).length > 1 && also.authors.some(other => sameAuthor(author, other)))
+    return pasted ?? usualName(also.authors, book.authors) ?? name
+  })
+  return { ...result, book: { ...found, title, authors: names } }
+}
+
 export function pastedMatch(book: Metadata, results: Result[]) {
   // A volume's number has to be in the result: "The Dark Tower II" isn't "The Dark Tower". Series notes in brackets don't count.
   const volume = words(book.title.split(/[:(\[]/)[0]).filter(distinguishing)
-  results = results.filter(({ book: found }) => {
-    const known = words([found.title, found.subtitle, ...found.authors].filter(Boolean).join(' '))
+  const possible = results.filter(({ book: found, also }) => {
+    const known = words([found.title, found.subtitle, also?.title, ...found.authors, ...(also?.authors ?? [])].filter(Boolean).join(' '))
     return volume.every(word => known.includes(word))
   })
-  return bestMatch(book, results) ?? results.map((result, index) => ({ result, index, score: pastedScore(book, result) }))
-    .filter(candidate => candidate.score)
-    .sort((a, b) => b.score - a.score || (b.result.editions ?? 0) - (a.result.editions ?? 0) || a.index - b.index)[0]?.result
+  // The work with the most editions is the one meant, rather than a study guide or a duplicate record of the same name.
+  const match = possible.filter(({ book: found, also }) => {
+    const authors = [...found.authors, ...(also?.authors ?? [])]
+    return explains(book, found.title, found.subtitle, authors) || (!!also?.title && explains(book, also.title, null, authors))
+  }).sort((a, b) => (b.editions ?? 0) - (a.editions ?? 0))[0] ?? bestMatch(book, possible)
+  // With no author to go by, a rare namesake of a far better-known first result is left for the reader: a poster book
+  // called Harry Potter and the Sorcerer's Stone, where Open Library has the novel as the Philosopher's Stone.
+  const known = results[0]?.editions ?? 0
+  if (match && !book.authors.length && known >= 50 && known > (match.editions ?? 0) * 20) return
+  return match && underPastedNames(book, match)
+}
+
+// A shared search returns neither edition titles nor other names, so only a widely published match is taken from it. A
+// rarer one may be a duplicate of a better-known work, and gets a search of its own. An ISBN already names the book.
+export function pastedBatchMatch(book: Metadata, results: Result[]) {
+  if (book.isbn) return bestMatch(book, results)
+  const match = pastedMatch(book, results)
+  return match && (match.editions ?? 0) >= 10 ? match : undefined
 }
 
 export const searchText = (book: Metadata) => withoutNotes([book.title, book.authors[0]].filter(Boolean).join(' ')) || book.title
 
 // The search part of matching, for a book a batch search missed: its title and first author, then its title alone.
-// Without a match, `guess` is the first result, for the reader to confirm.
-export async function findMatch(book: Metadata, signal?: AbortSignal, pick = bestMatch): Promise<{ match?: Result; guess?: Result; message: string }> {
-  let results = await searchBooks(searchText(book), signal)
+export async function findMatch(book: Metadata, signal?: AbortSignal): Promise<{ match?: Result; message: string }> {
+  const { match, results } = await search(book, [book.title, book.authors[0]].filter(Boolean).join(' '), bestMatch, signal)
+  return match ? { match, message: 'Matched' } : { message: results.length ? 'Review suggested' : 'No match found' }
+}
+
+// The same for a pasted book. Without a match, `guess` is the first result, for the reader to confirm.
+export async function findPastedMatch(book: Metadata, signal?: AbortSignal): Promise<{ match?: Result; guess?: Result; message: string }> {
+  const { match, results } = await search(book, searchText(book), pastedMatch, signal, true)
+  return match ? { match, message: 'Matched' }
+    : { guess: results[0] && underPastedNames(book, results[0]), message: results.length ? 'Review suggested' : 'No match found' }
+}
+
+async function search(book: Metadata, query: string, pick: (book: Metadata, results: Result[]) => Result | undefined, signal?: AbortSignal, withOtherNames = false) {
+  let results = await searchBooks(query, signal, withOtherNames)
   let match = pick(book, results)
   if (!match && book.authors.length) {
-    const titleResults = await searchBooks(book.title, signal)
+    const titleResults = await searchBooks(book.title, signal, withOtherNames)
     match = pick(book, titleResults)
     results = results.length ? results : titleResults
   }
-  return match ? { match, message: 'Matched' } : { guess: results[0], message: results.length ? 'Review suggested' : 'No match found' }
+  return { match, results }
 }
 
 export async function matchBookMetadata(book: Metadata, signal?: AbortSignal, onDetails?: () => void) {
