@@ -543,14 +543,16 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
   const byStatus = (Object.keys(statuses) as Status[]).map(status => ({ status, count: candidates.filter(row => row.status === status).length }))
   const finishedImport = step === 'import' && !busy && !!result
 
+  // Buttons fixed to the bottom of a phone's screen are shadcn's large size.
+  const size = phone ? 'lg' : 'default'
   // Details still on their way keep coming after Import more. Closing the page would stop them, so until they're in,
   // View library leaves it open in the background.
   const finishActions = <>
-    <Button variant="outline" onClick={restart}>Import more</Button>
-    {matching || detailing || carried.current.length > 0 ? <Button asChild><a href="#all"><Library /> View library</a></Button>
-      : <Button onClick={done}><Library /> View library</Button>}
+    <Button size={size} variant="outline" onClick={restart}>Import more</Button>
+    {matching || detailing || carried.current.length > 0 ? <Button size={size} asChild><a href="#all"><Library /> View library</a></Button>
+      : <Button size={size} onClick={done}><Library /> View library</Button>}
   </>
-  const chooseFile = <Button onClick={() => csvInput.current?.click()}><FileText /> Choose CSV file</Button>
+  const chooseFile = <Button size={size} onClick={() => csvInput.current?.click()}><FileText /> Choose CSV file</Button>
 
   const back = step === 'source' ? origin && (() => chooseOrigin(null)) : step === 'match' ? () => setStep('source')
     : step === 'review' ? () => setStep('match') : step === 'confirm' ? () => setStep('review') : null
@@ -561,13 +563,13 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
   // the file, and what to do once finished.
   const action = step === 'source' && !origin ? null
     : step === 'source' && origin !== 'list' ? phone && chooseFile
-    : step === 'source' ? <Button disabled={reading || (!source.trim() && !attachments.some(item => item.status === 'done'))} onClick={startReview}>Continue</Button>
+    : step === 'source' ? <Button size={size} disabled={reading || (!source.trim() && !attachments.some(item => item.status === 'done'))} onClick={startReview}>Continue</Button>
     // Matches can only be changed on this step, so Continue waits until every book has been checked.
-    : step === 'match' ? <Button disabled={matching} onClick={() => setStep('review')}>Continue</Button>
-    : step === 'review' ? <Button disabled={busy || !!reviewReason} onClick={() => setStep('confirm')}>Continue</Button>
-    : step === 'confirm' ? <Button disabled={!!reviewReason} onClick={() => void runImport()}>Start import</Button>
+    : step === 'match' ? <Button size={size} disabled={matching} onClick={() => setStep('review')}>Continue</Button>
+    : step === 'review' ? <Button size={size} disabled={busy || !!reviewReason} onClick={() => setStep('confirm')}>Continue</Button>
+    : step === 'confirm' ? <Button size={size} disabled={!!reviewReason} onClick={() => void runImport()}>Start import</Button>
     : finishedImport ? phone && finishActions
-    : <Button variant={phone ? 'outline' : 'ghost'} className="md:-ml-2.5" asChild><a href="#all">Keep browsing</a></Button>
+    : <Button size={size} variant={phone ? 'outline' : 'ghost'} className="md:-ml-2.5" asChild><a href="#all">Keep browsing</a></Button>
   const leave = phone ? null : back ? <Button variant="outline" disabled={backDisabled} onClick={back}>Back</Button>
     : step === 'source' && <Button variant="ghost" className="-ml-2.5" onClick={close}>Cancel</Button>
   const progress = { current: step, started: step !== 'source' || !!origin, complete: finishedImport }
@@ -795,12 +797,12 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
       </div>}
     </div>
 
-    {/* The buttons sit in a bar fixed to the bottom, and the page scrolls under it. On phones they're 44px tall for
-      thumbs, the last one fills the width, and the bar rises above the keyboard. On larger screens the bar is beside the
-      sidebar, lined up with the page's content. */}
+    {/* The buttons sit in a bar fixed to the bottom, and the page scrolls under it. On phones the last
+      one fills the width, and the bar rises above the keyboard. On larger screens the bar is beside the sidebar, lined
+      up with the page's content. */}
     {(leave || action) && <div style={{ bottom: visibleArea?.below }}
       className="fixed right-0 bottom-0 left-(--content-offset) z-10 border-t bg-background/95 backdrop-blur max-md:left-0 max-md:px-7 md:px-[clamp(1.65rem,4vw,4.4rem)]">
-      <div className={'mx-auto flex max-w-(--page-width) items-center justify-between gap-2 py-3 max-md:*:h-11 max-md:*:px-5 max-md:*:last:flex-1'
+      <div className={'mx-auto flex max-w-(--page-width) items-center justify-between gap-2 py-3 max-md:*:last:flex-1'
         + (visibleArea?.below ? '' : ' max-md:pb-[max(.75rem,env(safe-area-inset-bottom))]')}>
         {leave}{action}
       </div>

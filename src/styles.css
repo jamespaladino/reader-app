@@ -423,8 +423,8 @@ body[data-entry-page] .mobile-bar { display: none !important; }
     max-width: calc(100% - 1.15rem);
   }
   .main-content:has(.library-selection) { padding-bottom: calc(12rem + env(safe-area-inset-bottom)); }
-  /* About 12px above the import's bar: a 44px button, 24px of padding and a border. */
-  .library-selection.import-selection { bottom: calc(5.05rem + env(safe-area-inset-bottom)); }
+  /* About 12px above the import's bar: a 36px button, 24px of padding and a border. */
+  .library-selection.import-selection { bottom: calc(4.55rem + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 460px) {
   .mobile-bar a, .mobile-bar button { padding-inline: 0; font-size: .6875rem; }
