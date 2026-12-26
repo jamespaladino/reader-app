@@ -1,4 +1,5 @@
-// Import library: a full-page flow in five steps (add books, match, review, confirm, import).
+// Import library: a full-page flow in five steps (add books, match, review, confirm, import). It opens on three choices of
+// where the books come from, and the steps show once one is chosen.
 // Open Library allows about one request a second, so the work is spread out instead of making you wait for it:
 // - Match lists the books at once and matches them in batches of several titles per search, the books on screen first,
 //   so covers, titles and authors fill in as you look. Continue waits for every book, since matches can't be changed later.
@@ -6,20 +7,22 @@
 //   Confirm and after the import. Books already saved get theirs written to the library as they arrive.
 // - Importing saves every book in one request.
 // The page stays mounted while any of this runs, so leaving it doesn't stop the work.
-import { Check, ChevronDown, CircleAlert, Command as CommandIcon, Info, CircleCheck, FileText, Library, Paperclip, Pen, RotateCw, Search, X } from 'lucide-react'
+import { Check, ChevronDown, CircleAlert, ClipboardPaste, Command as CommandIcon, Info, CircleCheck, FileText, Library, Paperclip, Pen, RotateCw, Search, X } from 'lucide-react'
+import { flushSync } from 'react-dom'
 import { Fragment, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { blankReading, duplicate, localToday, statuses, type Entry, type Metadata, type Reading, type Status } from '../library'
 import { enrichMetadata, openLibrarySources } from '../google-books'
 import { importIssues, importValues, parseList, type ImportRow } from '../markdown'
 import { csvSources, readLibraryCsv, type CsvSource } from '../library-csv'
 import { batchSize, bestMatch, bookDetails, findMatch, searchMany, type Result } from '../open-library'
+import { goodreadsLogo, storyGraphLogo } from './app-logos'
 import { Completion, errorMessage, SearchResults } from './book-forms'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
-import { Field, FieldDescription, FieldLabel, FieldTitle } from '@/components/ui/field'
+import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupTextarea } from '@/components/ui/input-group'
 import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -36,11 +39,18 @@ import { BulkActions } from './bulk-actions'
 type Review = { book?: Metadata; match?: Result; message: string; detailed?: boolean }
 type Saving = { done: number; total: number }
 type Step = 'source' | 'match' | 'review' | 'confirm' | 'import'
+// Where the books come from: another app's export, or a pasted list.
+type Origin = CsvSource | 'list'
 type Attachment = {
   id: string; name: string; status: 'reading' | 'done' | 'error'; message?: string; rows: Omit<ImportRow, 'id'>[]
 }
 const steps: { id: Step; label: string }[] = [
   { id: 'source', label: 'Add books' }, { id: 'match', label: 'Match' }, { id: 'review', label: 'Review' }, { id: 'confirm', label: 'Confirm' }, { id: 'import', label: 'Import' },
+]
+const origins: { id: Origin; label: string; icon: ReactNode }[] = [
+  { id: 'Goodreads', label: 'Goodreads', icon: goodreadsLogo },
+  { id: 'StoryGraph', label: 'StoryGraph', icon: storyGraphLogo },
+  { id: 'list', label: 'Paste a list', icon: <ClipboardPaste aria-hidden="true" /> },
 ]
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 // A matched book takes Open Library's details, title and authors included, so rough titles (say, from a
@@ -159,6 +169,8 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
   close: () => void; report: (status: JobStatus | null) => void; done: () => void
 }) {
   const [step, setStep] = useState<Step>('source')
+  // Nothing is chosen at first, so the page opens on the choices.
+  const [origin, setOrigin] = useState<Origin | null>(null)
   const [source, setSource] = useState('')
   const [rows, setRows] = useState<ImportRow[]>([])
   const [review, setReviewState] = useState<Record<number, Review>>({})
@@ -183,6 +195,8 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
   const [selecting, setSelecting] = useState(false)
   const showChecks = !phone || selecting
   const list = useRef<HTMLDivElement>(null)
+  const sourceSection = useRef<HTMLElement>(null)
+  const errorAlert = useRef<HTMLDivElement>(null)
   const disposed = useRef(false)
   // The background work reads these rather than the render's values, which may be a step behind.
   const reviewNow = useRef(review)
@@ -204,9 +218,18 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
       controller.current.abort()
     }
   }, [])
-  // Each step starts at the top. So does a new error, which shows there, since Continue can be used from further down.
-  useEffect(() => { window.scrollTo(0, 0) }, [step])
-  useEffect(() => { if (error) window.scrollTo(0, 0) }, [error])
+  // Each step starts at the top.
+  useEffect(() => { window.scrollTo(0, 0) }, [step, origin])
+  // An error shows below what caused it, so nothing moves. It's brought into view, clear of the bar of buttons.
+  useEffect(() => { if (error) errorAlert.current?.scrollIntoView({ block: 'nearest' }) }, [error])
+
+  // Choosing where the books come from, or going back to the choices. The button used is gone, so focus moves to what
+  // replaced it. A pasted list and its files are kept.
+  function chooseOrigin(next: Origin | null) {
+    setError('')
+    flushSync(() => setOrigin(next))
+    sourceSection.current?.focus({ preventScroll: true })
+  }
 
   function setReview(update: Record<number, Review>) {
     reviewNow.current = update
@@ -240,6 +263,8 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
   async function importCsv(file: File | undefined) {
     if (csvInput.current) csvInput.current.value = ''
     if (!file) return
+    // Cleared first, so a second wrong file is announced again.
+    setError('')
     try {
       const { rows } = readLibraryCsv(await file.text())
       if (!rows.length) throw new Error('This export has no books in it.')
@@ -516,7 +541,7 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
       return outcome?.match && !outcome.detailed && entry ? [{ entered: importValues(row).book, match: outcome.match, entry }] : []
     }))
     generation.current++
-    setStep('source'); setSource(''); attachments.forEach(item => removeAttachment(item.id)); setRows([]); setReview({}); setSaved([])
+    setStep('source'); setOrigin(null); setSource(''); attachments.forEach(item => removeAttachment(item.id)); setRows([]); setReview({}); setSaved([])
     savedEntries.current.clear(); setResult(''); setFailures([]); setError(''); setOpenLibraryDown(false)
   }
 
@@ -528,8 +553,12 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
   const byStatus = (Object.keys(statuses) as Status[]).map(status => ({ status, count: candidates.filter(row => row.status === status).length }))
   const finishedImport = step === 'import' && !busy && !!result
 
-  const actions = step === 'source' ? <>
+  const actions = step === 'source' && !origin ? <>
     <Button variant="ghost" className="md:-ml-2.5" onClick={close}>Cancel</Button>
+  </> : step === 'source' && origin !== 'list' ? <>
+    <Button variant="outline" onClick={() => chooseOrigin(null)}>Back</Button>
+  </> : step === 'source' ? <>
+    <Button variant="outline" onClick={() => chooseOrigin(null)}>Back</Button>
     <Button disabled={reading || (!source.trim() && !attachments.some(item => item.status === 'done'))} onClick={startReview}>Continue</Button>
   </> : step === 'match' ? <>
     {/* Matches can only be changed on this step, so Continue waits until every book has been checked. */}
@@ -548,7 +577,7 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
   // On phones the page starts right under the fixed bar (its top padding, a 32px button, 8px and its 1px border),
   // then the same 32px above the stepper as below it.
   // On phones the bar below carries the title, so the page's own header is for screen readers only.
-  return <Page title="Import library" description="Bring in your reading history, check it, then add it to your library."
+  return <Page title="Import library"
     headerClassName="max-md:sr-only"
     className="import-page flex flex-col max-md:-mt-(--bar-top) max-md:pt-[calc(var(--bar-top)_+_41px_+_2rem)]">
     {/* On phones the buttons sit in a bar fixed to the top, like the add highlight page; larger screens keep them at the bottom. */}
@@ -558,34 +587,31 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
       <span aria-hidden="true" className="col-start-2 flex h-8 items-center font-serif text-lg font-normal leading-tight">Import</span>
       {actions}
     </div>
-    <div className="mb-8 md:-mt-2"><Stepper current={step} complete={finishedImport} /></div>
+    {(step !== 'source' || origin) && <div className="mb-8 md:-mt-2"><Stepper current={step} complete={finishedImport} /></div>}
 
     <div className="flex flex-1 flex-col pb-6 md:pb-20">
-      {step === 'source' && <div className="grid grid-cols-1 gap-8">
-        {error && <Alert variant="destructive"><CircleAlert /><AlertDescription>{error}</AlertDescription></Alert>}
+      {step === 'source' && <div className="grid grid-cols-1 gap-4">
+        {!origin && <section ref={sourceSection} tabIndex={-1} aria-label="Where are your books?" className="max-w-xl outline-none">
+          {/* Large choices, like the ways to ask in Recommendations: stacked on phones, side by side on larger screens. */}
+          <div className="grid gap-2 md:grid-cols-3">
+            {origins.map(({ id, label, icon }) => <Button key={id} variant="outline"
+              className="min-h-24 gap-2 bg-transparent text-base dark:bg-transparent dark:hover:bg-muted" onClick={() => chooseOrigin(id)}>
+              {icon}{label}
+            </Button>)}
+          </div>
+        </section>}
         {/* Another app's library export: choosing the file starts matching straight away. */}
-        <Field>
-          <FieldTitle>From another app</FieldTitle>
+        {origin && origin !== 'list' && <section ref={sourceSection} tabIndex={-1} aria-label={'Import from ' + origin} className="grid justify-items-start gap-4 outline-none">
+          <ol className="grid list-decimal gap-2 pl-5 text-sm text-muted-foreground">
+            {csvSources[origin].steps.map(text => <li key={text}>{text}</li>)}
+          </ol>
           <input ref={csvInput} type="file" hidden aria-label="Library export"
             accept=".csv,text/csv" onChange={event => void importCsv(event.target.files?.[0])} />
-          <ItemGroup className="gap-2">
-            {(Object.entries(csvSources) as [CsvSource, typeof csvSources[CsvSource]][]).map(([name, { instructions }]) =>
-              <Item key={name} variant="outline">
-                <ItemContent>
-                  <ItemTitle>{name}</ItemTitle>
-                  {/* These are steps to follow, so they're never cut short. */}
-                  <ItemDescription className="line-clamp-none">{instructions}</ItemDescription>
-                </ItemContent>
-                {/* On phones the button goes below, so the instructions get the full width. */}
-                <ItemActions className="max-md:basis-full">
-                  <Button variant="outline" size="sm" aria-label={'Choose ' + name + ' export'} onClick={() => csvInput.current?.click()}>Choose CSV</Button>
-                </ItemActions>
-              </Item>)}
-          </ItemGroup>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor={listId}>Paste a list</FieldLabel>
-          <FieldDescription>One book per line. Or add PDF, text, or markdown files.</FieldDescription>
+          <Button onClick={() => csvInput.current?.click()}><FileText /> Choose CSV file</Button>
+        </section>}
+        {origin === 'list' && <section ref={sourceSection} tabIndex={-1} aria-label="Paste a list" className="outline-none"><Field>
+          <FieldLabel htmlFor={listId} className="sr-only">Paste a list</FieldLabel>
+          <FieldDescription id={listId + '-hint'}>One book per line.</FieldDescription>
           <input ref={attachInput} type="file" multiple hidden aria-label="Files"
             accept=".md,.markdown,.txt,.pdf,text/markdown,text/plain,application/pdf" onChange={event => void addAttachments([...(event.target.files ?? [])])} />
           <InputGroup>
@@ -602,20 +628,21 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
                       {item.status === 'error' && <ItemDescription className="text-destructive">{item.message}</ItemDescription>}
                     </ItemContent>
                     <ItemActions>
-                      <Button variant="ghost" size="icon-xs" aria-label={'Remove ' + item.name} disabled={item.status === 'reading'}
-                        onClick={() => removeAttachment(item.id)}><X /></Button>
+                      <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-xs" aria-label={'Remove ' + item.name} disabled={item.status === 'reading'}
+                        onClick={() => removeAttachment(item.id)}><X /></Button></TooltipTrigger><TooltipContent>Remove</TooltipContent></Tooltip>
                     </ItemActions>
                   </Item>
                 </li>)}
               </ul>
             </InputGroupAddon>}
-            <InputGroupTextarea id={listId} value={source} className="max-h-[50dvh]" onChange={event => { setSource(event.target.value); setError('') }}
+            <InputGroupTextarea id={listId} aria-describedby={listId + '-hint'} value={source} className="max-h-[50dvh]" onChange={event => { setSource(event.target.value); setError('') }}
               placeholder={'The Left Hand of Darkness — Ursula K. Le Guin\nWalden — Henry David Thoreau'} />
             <InputGroupAddon align="block-end">
               <InputGroupButton variant="outline" size="sm" onClick={() => attachInput.current?.click()}><Paperclip /> Add files</InputGroupButton>
             </InputGroupAddon>
           </InputGroup>
-        </Field>
+        </Field></section>}
+        {error && <div ref={errorAlert} className="scroll-mb-24"><Alert variant="destructive"><CircleAlert /><AlertDescription>{error}</AlertDescription></Alert></div>}
       </div>}
 
       {step === 'match' && <div className="grid gap-4">

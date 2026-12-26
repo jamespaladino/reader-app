@@ -3,6 +3,9 @@
 One line per decision, newest first: the date, what was decided and why. Include
 reverts and anything that was rejected, since git records what changed but not why.
 
+- 2026-12-26: Import opens on three choices, Goodreads, StoryGraph and Paste a list, at James's request, because it's one of
+  the first things a new reader sees. The export steps, paste box, files and step numbers show once one is chosen. The
+  intro line and obvious headings went too, and errors show below what caused them, so nothing moves.
 - 2026-12-25: The published site updates only after every check passes, including the acceptance tests. Before, the
   deploy ran only the unit tests, and didn't wait for the rest. The Supabase functions are still deployed by hand.
 - 2026-12-23: AI on the published site runs in a Supabase function rather than on Cloudflare, because sign-in and the
