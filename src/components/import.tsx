@@ -14,7 +14,7 @@ import { blankReading, duplicate, localToday, statuses, type Entry, type Metadat
 import { enrichMetadata, openLibrarySources } from '../google-books'
 import { importIssues, importValues, parseList, type ImportRow } from '../markdown'
 import { csvSources, readLibraryCsv, type CsvSource } from '../library-csv'
-import { batchSize, bestMatch, bookDetails, findMatch, searchMany, type Result } from '../open-library'
+import { batchSize, bookDetails, findMatch, pastedMatch, searchMany, type Result } from '../open-library'
 import { goodreadsLogo, storyGraphLogo } from './app-logos'
 import { Completion, errorMessage, SearchResults } from './book-forms'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -37,7 +37,8 @@ import { BulkActions } from './bulk-actions'
 
 // A row's match. `match` is the Open Library search result, kept for fetching its details; `book` is what the row
 // shows and imports, and `detailed` says whether it has its description and details yet.
-type Review = { book?: Metadata; match?: Result; message: string; detailed?: boolean }
+// `guess` is the first search result for a book that wasn't matched.
+type Review = { book?: Metadata; match?: Result; guess?: Result; message: string; detailed?: boolean }
 type Saving = { done: number; total: number }
 type Step = 'source' | 'match' | 'review' | 'confirm' | 'import'
 // Where the books come from: another app's export, or a pasted list.
@@ -391,7 +392,7 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
     const results = await searchMany(batch.map(row => importValues(row).book), signal)
     if (current !== generation.current) return
     for (const row of batch) {
-      const match = bestMatch(importValues(row).book, results)
+      const match = pastedMatch(importValues(row).book, results)
       if (match) setOutcome(row.id, { book: match.book, match, message: 'Matched' })
       else searchAlone.current.add(row.id)
     }
@@ -399,8 +400,8 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
 
   const matchAlone = (row: ImportRow) => run([row.id], async signal => {
     const current = generation.current
-    const { match, message } = await findMatch(importValues(row).book, signal)
-    if (current === generation.current) setOutcome(row.id, { book: match?.book, match, message })
+    const { match, guess, message } = await findMatch(importValues(row).book, signal, pastedMatch)
+    if (current === generation.current) setOutcome(row.id, { book: match?.book, match, guess, message })
   })
 
   // A matched book's description and details: Open Library's, then Google Books' for any gaps. A book that's already

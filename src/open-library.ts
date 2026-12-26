@@ -179,16 +179,96 @@ export function bestMatch(book: Metadata, results: Result[]) {
   return ranked[0]?.result
 }
 
+// Pasted lists are rougher than the books bestMatch expects: "Dune - Herbert", "Frank Herbert - Dune", "Lt. Col. Dave
+// Grossman", "The Great Gatsbey". So where bestMatch finds nothing, the pasted words are compared with the result's title
+// and authors together, wherever each one was written.
+const ignoredWords = new Set(['a', 'an', 'the', 'and', 'by'])
+const honorifics = new Set(['dr', 'prof', 'professor', 'sir', 'lt', 'col', 'gen', 'capt', 'maj', 'sgt', 'rev', 'mr', 'mrs', 'ms', 'phd', 'md', 'jr', 'sr'])
+// Years, ratings and formats noted beside a book: "(1965)", "4/5", "[audiobook]".
+const withoutNotes = (text: string) => text.replace(/[([](?:\d{4}|audio ?book|e-?book|kindle|hardcover|paperback)[)\]]/gi, ' ')
+  .replace(/\b\d(?:\.\d)?\/(?:5|10)(?!\d)/g, ' ').replace(/\s+/g, ' ').trim()
+const words = (text: string) => text.normalize('NFKD').replace(/[\p{M}'’]/gu, '').toLowerCase()
+  .split(/[^\p{L}\p{N}]+/u).filter(word => word && !ignoredWords.has(word))
+const nameWords = (name: string) => words(name).filter(word => !honorifics.has(word))
+
+function withinEdits(a: string, b: string, limit: number) {
+  if (Math.abs(a.length - b.length) > limit) return false
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i]
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+    row = next
+  }
+  return row[b.length] <= limit
+}
+// The same word, allowing a typo in a longer one. Numbers have to be exact: they tell volumes apart.
+function sameWord(a: string, b: string) {
+  if (a === b) return true
+  const length = Math.min(a.length, b.length)
+  return length >= 5 && !/\d/.test(a + b) && withinEdits(a, b, length >= 8 ? 2 : 1)
+}
+const includesWord = (list: string[], word: string) => list.some(other => sameWord(other, word))
+// Numbers, single letters and Roman numerals ("Henry V") are never let through as a stray word.
+const distinguishing = (word: string) => /\d/.test(word) || word.length === 1 || /^[ivx]+$/.test(word)
+
+// The same surname, and the same first initial where both names have one.
+function sameAuthor(pasted: string, found: string) {
+  const a = nameWords(pasted), b = nameWords(found)
+  if (!a.length || !b.length || !sameWord(a.at(-1)!, b.at(-1)!)) return false
+  return a.length === 1 || b.length === 1 || a[0][0] === b[0][0]
+}
+
+function pastedScore(book: Metadata, { book: found }: Result) {
+  const title = words(withoutNotes(book.title)), authors = book.authors.flatMap(author => nameWords(withoutNotes(author)))
+  const pasted = [...title, ...authors]
+  const foundTitle = words(found.title.split(/[:(\[]| - | — /)[0])
+  if (!title.length || !foundTitle.length) return 0
+  const foundNames = found.authors.map(nameWords)
+  const initials = foundNames.flatMap(name => {
+    const letters = name.filter(word => word.length === 1)
+    return [...letters, letters.join(''), ...name.slice(0, -1).map(word => word[0])]
+  })
+  const known = [...words(found.title + ' ' + (found.subtitle ?? '')), ...foundNames.flat()]
+  const explained = (word: string) => includesWord(known, word) || (initials.includes(word) && !title.includes(word))
+  const strayPasted = pasted.filter(word => !explained(word)), strayTitle = foundTitle.filter(word => !includesWord(pasted, word))
+  const agrees = book.authors.some(author => found.authors.some(other => sameAuthor(withoutNotes(author), other)))
+  // Every word is accounted for, in both directions.
+  if (!strayPasted.length && !strayTitle.length) return 1
+  // The title and an author agree, and only other authors' names differ.
+  if (agrees && !strayTitle.length && title.every(explained)) return 0.9
+  // One word of a long title differs, by an author who agrees.
+  const strayWords = title.filter(word => !explained(word))
+  if (agrees && foundTitle.length >= 4 && strayTitle.length <= 1 && strayWords.length <= 1 &&
+    ![...strayTitle, ...strayWords].some(distinguishing)) return 0.8
+  return 0
+}
+
+// bestMatch, then the roughest reading of a pasted line that still points to one book.
+export function pastedMatch(book: Metadata, results: Result[]) {
+  // A volume's number has to be in the result: "The Dark Tower II" isn't "The Dark Tower". Series notes in brackets don't count.
+  const volume = words(book.title.split(/[:(\[]/)[0]).filter(distinguishing)
+  results = results.filter(({ book: found }) => {
+    const known = words([found.title, found.subtitle, ...found.authors].filter(Boolean).join(' '))
+    return volume.every(word => known.includes(word))
+  })
+  return bestMatch(book, results) ?? results.map((result, index) => ({ result, index, score: pastedScore(book, result) }))
+    .filter(candidate => candidate.score)
+    .sort((a, b) => b.score - a.score || (b.result.editions ?? 0) - (a.result.editions ?? 0) || a.index - b.index)[0]?.result
+}
+
+export const searchText = (book: Metadata) => withoutNotes([book.title, book.authors[0]].filter(Boolean).join(' ')) || book.title
+
 // The search part of matching, for a book a batch search missed: its title and first author, then its title alone.
-export async function findMatch(book: Metadata, signal?: AbortSignal): Promise<{ match?: Result; message: string }> {
-  let results = await searchBooks([book.title, book.authors[0]].filter(Boolean).join(' '), signal)
-  let match = bestMatch(book, results)
+// Without a match, `guess` is the first result, for the reader to confirm.
+export async function findMatch(book: Metadata, signal?: AbortSignal, pick = bestMatch): Promise<{ match?: Result; guess?: Result; message: string }> {
+  let results = await searchBooks(searchText(book), signal)
+  let match = pick(book, results)
   if (!match && book.authors.length) {
     const titleResults = await searchBooks(book.title, signal)
-    match = bestMatch(book, titleResults)
+    match = pick(book, titleResults)
     results = results.length ? results : titleResults
   }
-  return match ? { match, message: 'Matched' } : { message: results.length ? 'Review suggested' : 'No match found' }
+  return match ? { match, message: 'Matched' } : { guess: results[0], message: results.length ? 'Review suggested' : 'No match found' }
 }
 
 export async function matchBookMetadata(book: Metadata, signal?: AbortSignal, onDetails?: () => void) {
