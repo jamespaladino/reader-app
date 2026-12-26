@@ -43,8 +43,8 @@ The title, the search box, then three sections:
 
 1. **Recent:** the covers of up to five books opened most recently, in a row that scrolls sideways if it doesn't fit.
 2. **Find your next book:** two rows, **Guide me** and **Ask**, each with its icon and a chevron.
-3. **Your library:** every other book, newest first, in the same rows as Library's list: cover, title, author and an icon
-   for Read, Reading or To Read. Search results use these rows too, so a book looks the same in all three places.
+3. **Your library:** every other book, newest first, in the same rows as Library's list, with regular text sizes: cover, title,
+   author and an icon for Read, Reading or To Read. Search results use these rows too.
 
 A cover or row opens its book, and Back returns to Search where you left it.
 

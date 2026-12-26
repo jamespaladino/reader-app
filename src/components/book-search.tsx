@@ -191,7 +191,7 @@ export default function BookSearch({ entries, recent, classifications, store, op
             className="min-h-9 rounded-lg px-3" onClick={() => ask(way)} />)}
         </div>
       </Section>}
-      {rest.length > 0 && <Section title="Your library" className="gap-0">
+      {rest.length > 0 && <Section title="Your library" className="gap-2">
         <ul className="books list book-rows -mx-3">{rest.map(entry => <li key={entry.id}>
           <a className="book-item" href={'#book/' + entry.id}><BookLine book={entry.book} context={entry.book.authors.join(', ')} status={entry.status} /></a>
         </li>)}</ul>
@@ -213,13 +213,13 @@ function CoverLink({ entry }: { entry: Entry }) {
   return <a className="book-cover-link" href={'#book/' + entry.id} aria-label={entry.book.title}><Cover book={entry.book} /></a>
 }
 
-// What a row shows, as in Library's list: the cover (or a pen for a note), the title, a line of detail and the status.
+// What a row shows, as in Library's list but in regular text sizes: the cover (or a pen for a note), the title, a line of detail and the status.
 // 'new' is a book that isn't in the library.
 function BookLine({ book, context, status, note = false }: { book: Metadata; context?: string; status?: Status | 'new'; note?: boolean }) {
   const Icon = status && (status === 'new' ? Plus : statusIcons[status])
   return <>
     {note ? <PenLine className="size-4 justify-self-center text-muted-foreground" aria-hidden="true" /> : <Cover book={book} size="sm" />}
-    <span className="book-text"><span className="book-title">{book.title}</span>{context && <span className="book-author block truncate">{context}</span>}</span>
+    <span className="book-text"><span className="block font-serif text-sm wrap-anywhere">{book.title}</span>{context && <span className="mt-0.5 block truncate text-xs text-muted-foreground">{context}</span>}</span>
     {Icon && <span className={cn('book-status', status !== 'new' && 'text-muted-foreground/50')}>
       <Icon className="size-4" aria-hidden="true" /><span className="sr-only">{status === 'new' ? 'Add to library' : statuses[status]}</span>
     </span>}
@@ -227,7 +227,7 @@ function BookLine({ book, context, status, note = false }: { book: Metadata; con
 }
 
 // Results look like the page they replace: the same headings and rows, lined up with the field.
-const resultSection = 'books list book-rows -mx-3 overflow-visible [&+&]:mt-8 **:[[cmdk-group-heading]]:px-3 **:[[cmdk-group-heading]]:py-0 '
+const resultSection = 'books list book-rows -mx-3 overflow-visible [&+&]:mt-8 **:[[cmdk-group-heading]]:px-3 **:[[cmdk-group-heading]]:pt-0 **:[[cmdk-group-heading]]:pb-2 '
   + '**:[[cmdk-group-heading]]:text-base **:[[cmdk-group-heading]]:leading-6 **:[[cmdk-group-heading]]:text-foreground'
 
 // Without the registry item's hidden tick, which would take a column.
