@@ -379,8 +379,9 @@ body[data-entry-page] .mobile-bar { display: none !important; }
   html[data-theme="dark"] { --cover-strength: var(--cover-dark, .22); }
   .detail-backdrop {
     /* Centred on the screen at its full width (the page is centred too), so it reaches both edges without widening
-       the page. */
-    position: absolute; z-index: -1; pointer-events: none; overflow: hidden;
+       the page. The background is solid so the grain has something to blend into; over the see-through cover alone
+       it shows as grey specks. */
+    position: absolute; z-index: -1; pointer-events: none; overflow: hidden; background: var(--background);
     top: calc(-1 * var(--bar-top)); left: 50%; width: 100vw; transform: translateX(-50%);
     /* An eased fade, so the colour thins out gradually rather than in a straight ramp. */
     --fade: #000 45%, rgb(0 0 0 / .9) 54%, rgb(0 0 0 / .72) 63%, rgb(0 0 0 / .5) 72%, rgb(0 0 0 / .3) 81%, rgb(0 0 0 / .14) 89%, rgb(0 0 0 / .04) 96%, transparent;
@@ -405,10 +406,11 @@ body[data-entry-page] .mobile-bar { display: none !important; }
   html[data-cover] .detail-backdrop::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 6rem; background: linear-gradient(to bottom, var(--cover-top), transparent); }
   /* A fine film grain over the colour, faded out with it by the mask. */
   .detail-backdrop::after {
-    content: ""; position: absolute; inset: 0; opacity: .22; mix-blend-mode: overlay;
+    content: ""; position: absolute; inset: 0; opacity: .15; mix-blend-mode: overlay;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
     background-size: 160px;
   }
+  [data-theme="dark"] .detail-backdrop::after { opacity: .3; }
   /* Rows start at the page inset. The heading ends with the ⋯ ghost button, and the toolbar starts with the ghost
      All button, whose text sits 10px inside it. */
   .page.library-page { --row-start: var(--page-inset); }
