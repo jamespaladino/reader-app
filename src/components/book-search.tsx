@@ -1,7 +1,7 @@
 import { PenLine, Plus } from 'lucide-react'
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { words } from '../insights/classification'
-import { duplicate, statuses, type Entry, type Metadata, type Reading } from '../library'
+import { duplicate, statuses, type Entry, type Metadata, type Reading, type Status } from '../library'
 import { type Highlight, type HighlightStore, type NotebookMatch } from '../highlights'
 import { searchBooks, type Result } from '../open-library'
 import type { Way } from '../suggestions/types'
@@ -147,22 +147,20 @@ export default function BookSearch({ entries, recent, classifications, store, op
           <Button variant="ghost" className="mr-1" onClick={cancel}>Cancel</Button>
         </div>
       </div>
-      {term && <CommandResults label="Search results" page>
-        {(books.length > 0 || highlights.length > 0) && <CommandSection heading="Your library">
-          {books.slice(0, 50).map(({ entry, context }) => <BookRow key={entry.id} value={'book:' + entry.id} book={entry.book} context={context}
-            onSelect={() => openBook(entry.id)} />)}
+      {term && <CommandResults label="Search results" page className="pt-6">
+        {(books.length > 0 || highlights.length > 0) && <CommandSection heading="Your library" className={resultSection}>
+          {books.slice(0, 50).map(({ entry, context }) => <ResultRow key={entry.id} value={'book:' + entry.id} book={entry.book} context={context}
+            status={entry.status} onSelect={() => openBook(entry.id)} />)}
           {highlights.map(item => {
             const { id, book } = booksById.get(item.entry_id)!
-            return <CommandRow key={item.id} value={'annotation:' + item.id} onSelect={() => openBook(id, { id: item.id, term })}>
-              <span className="grid w-[37px] shrink-0 place-items-center"><PenLine aria-hidden="true" /></span>
-              <RowText title={book.title} detail={(item.page ? 'Page ' + item.page + ' · ' : '') + excerpt(item.text, term)} />
-            </CommandRow>
+            return <ResultRow key={item.id} value={'annotation:' + item.id} book={book} note
+              context={(item.page ? 'Page ' + item.page + ' · ' : '') + excerpt(item.text, term)} onSelect={() => openBook(id, { id: item.id, term })} />
           })}
         </CommandSection>}
-        {reply?.term === term && reply.failed && <p role="alert" className="px-2 py-3 text-sm">Couldn’t search your notes.</p>}
-        {(more.books.length > 0 || more.state === 'loading' || more.error) && <CommandSection heading="More books">
-          {more.state === 'loading' && <p role="status" className="flex items-center gap-2 px-2 py-3 text-sm text-muted-foreground"><Spinner role={undefined} aria-hidden="true" />Searching Open Library…</p>}
-          {more.error && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 px-2 py-3 text-sm">
+        {reply?.term === term && reply.failed && <p role="alert" className="px-3 py-3 text-sm">Couldn’t search your notes.</p>}
+        {(more.books.length > 0 || more.state === 'loading' || more.error) && <CommandSection heading="More books" className={resultSection}>
+          {more.state === 'loading' && <p role="status" className="flex items-center gap-2 px-3 py-3 text-sm text-muted-foreground"><Spinner role={undefined} aria-hidden="true" />Searching Open Library…</p>}
+          {more.error && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 px-3 py-3 text-sm">
             {more.error}
             {/* Enter would otherwise open the first match. */}
             <Button variant="outline" onKeyDown={event => event.stopPropagation()} onClick={() => { more.retry(); if (!phone) input.current?.focus() }}>Try again</Button>
@@ -170,10 +168,9 @@ export default function BookSearch({ entries, recent, classifications, store, op
           {more.books.map(result => {
             const { book } = result
             const added = entries.find(entry => duplicate(entry.book, book))
-            const Icon = added ? statusIcons[added.status] : Plus
-            return <BookRow key={book.external_id} value={'more:' + book.external_id} book={book} context={book.authors.join(', ')}
+            return <ResultRow key={book.external_id} value={'more:' + book.external_id} book={book} context={book.authors.join(', ')}
               onSelect={() => added ? openBook(added.id) : setAdding(result)}
-              end={<><Icon aria-hidden="true" /><span className="sr-only">{added ? statuses[added.status] : 'Add to library'}</span></>} />
+              status={added?.status ?? 'new'} />
           })}
         </CommandSection>}
         {nothing && <BlankState role="status" className="flex-1" title="No matches" description="Try another title, author or ISBN." />}
@@ -194,8 +191,10 @@ export default function BookSearch({ entries, recent, classifications, store, op
             className="min-h-9 rounded-lg px-3" onClick={() => ask(way)} />)}
         </div>
       </Section>}
-      {rest.length > 0 && <Section title="Your library">
-        <ul className="grid grid-cols-3 gap-4 md:grid-cols-6 md:gap-5">{rest.map(entry => <li key={entry.id}><CoverLink entry={entry} /></li>)}</ul>
+      {rest.length > 0 && <Section title="Your library" className="gap-0">
+        <ul className="books list book-rows -mx-3">{rest.map(entry => <li key={entry.id}>
+          <a className="book-item" href={'#book/' + entry.id}><BookLine book={entry.book} context={entry.book.authors.join(', ')} status={entry.status} /></a>
+        </li>)}</ul>
       </Section>}
     </div>}
     {adding && <AddBook chosen={adding} entries={entries} add={addBook} close={() => setAdding(undefined)} />}
@@ -214,14 +213,26 @@ function CoverLink({ entry }: { entry: Entry }) {
   return <a className="book-cover-link" href={'#book/' + entry.id} aria-label={entry.book.title}><Cover book={entry.book} /></a>
 }
 
-function RowText({ title, detail }: { title: string; detail?: string }) {
-  return <span className="grid min-w-0 flex-1"><span className="truncate font-medium">{title}</span>
-    {detail && <small className="truncate text-xs text-muted-foreground">{detail}</small>}</span>
+// What a row shows, as in Library's list: the cover (or a pen for a note), the title, a line of detail and the status.
+// 'new' is a book that isn't in the library.
+function BookLine({ book, context, status, note = false }: { book: Metadata; context?: string; status?: Status | 'new'; note?: boolean }) {
+  const Icon = status && (status === 'new' ? Plus : statusIcons[status])
+  return <>
+    {note ? <PenLine className="size-4 justify-self-center text-muted-foreground" aria-hidden="true" /> : <Cover book={book} size="sm" />}
+    <span className="book-text"><span className="book-title">{book.title}</span>{context && <span className="book-author block truncate">{context}</span>}</span>
+    {Icon && <span className={cn('book-status', status !== 'new' && 'text-muted-foreground/50')}>
+      <Icon className="size-4" aria-hidden="true" /><span className="sr-only">{status === 'new' ? 'Add to library' : statuses[status]}</span>
+    </span>}
+  </>
 }
 
-// Without the registry item's hidden tick, `end` lines up with the row's edge.
-function BookRow({ book, context, end, ...props }: { book: Metadata; context?: string; end?: ReactNode } & Pick<ComponentProps<typeof CommandRow>, 'value' | 'onSelect'>) {
-  return <CommandRow {...props} className="[&>svg:last-of-type]:hidden"><Cover book={book} size="sm" className="shrink-0" /><RowText title={book.title} detail={context} />{end}</CommandRow>
+// Results look like the page they replace: the same headings and rows, lined up with the field.
+const resultSection = 'books list book-rows -mx-3 overflow-visible [&+&]:mt-8 **:[[cmdk-group-heading]]:px-3 **:[[cmdk-group-heading]]:py-0 '
+  + '**:[[cmdk-group-heading]]:text-base **:[[cmdk-group-heading]]:leading-6 **:[[cmdk-group-heading]]:text-foreground'
+
+// Without the registry item's hidden tick, which would take a column.
+function ResultRow({ value, onSelect, ...line }: ComponentProps<typeof BookLine> & Pick<ComponentProps<typeof CommandRow>, 'value' | 'onSelect'>) {
+  return <CommandRow value={value} onSelect={onSelect} className="book-item [&>svg:last-child]:hidden"><BookLine {...line} /></CommandRow>
 }
 
 // Open Library's matches that weren't in the library when they arrived, looked up once typing pauses.

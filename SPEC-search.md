@@ -43,10 +43,10 @@ The title, the search box, then three sections:
 
 1. **Recent:** the covers of up to five books opened most recently, in a row that scrolls sideways if it doesn't fit.
 2. **Find your next book:** two rows, **Guide me** and **Ask**, each with its icon and a chevron.
-3. **Your library:** the covers of every other book, newest first, in a grid that runs down the page. It's three across
-   on phones and six on computers. Recent covers are the same size, so the two line up.
+3. **Your library:** every other book, newest first, in the same rows as Library's list: cover, title, author and an icon
+   for Read, Reading or To Read. Search results use these rows too, so a book looks the same in all three places.
 
-A cover opens its book, and Back returns to Search where you left it.
+A cover or row opens its book, and Back returns to Search where you left it.
 
 - **loading:** as now, until the library arrives.
 - **empty:** no books yet. Only the box shows, which can still find books to add.
@@ -107,7 +107,7 @@ Opening it
 - Recent, Find your next book and Your library show in that order.
 - Before any book has been opened, Recent isn't there.
 - A book in Recent isn't repeated in Your library.
-- A cover opens its book, and Back returns to Search.
+- A cover or row opens its book, and Back returns to Search.
 - With no books, only the box shows. With no Read books, Guide me and Ask aren't there.
 - Opening the page sends nothing to the AI.
 
