@@ -13,6 +13,9 @@ reverts and anything that was rejected, since git records what changed but not w
 - 2026-12-26: Import opens on three choices, Goodreads, StoryGraph and Paste a list, at James's request, because it's one of
   the first things a new reader sees. The export steps, paste box and files show once one is chosen. The
   intro line and obvious headings went too, and errors show below what caused them, so nothing moves.
+- 2026-12-26: Every version of Home has the same layout: a greeting, then books or large choices. Books are in the Library's
+  order, newest first; before, they came in no useful order. Background refreshes that fail no longer show an error,
+  because nobody asked for them and they run again within a minute.
 - 2026-12-25: The published site updates only after every check passes, including the acceptance tests. Before, the
   deploy ran only the unit tests, and didn't wait for the rest. The Supabase functions are still deployed by hand.
 - 2026-12-23: AI on the published site runs in a Supabase function rather than on Cloudflare, because sign-in and the

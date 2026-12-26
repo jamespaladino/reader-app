@@ -480,7 +480,7 @@ body[data-entry-page] .mobile-bar { display: none !important; }
 /* Full-width rule under the detail tabs, aligned with the active underline like the library toolbar. */
 
 /* Home */
-.home { min-height: calc(100dvh - 7.5rem); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3.5rem; text-align: center; padding-block: 2rem; }
+.home { min-height: calc(100dvh - 7.55rem); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3.5rem; text-align: center; padding-block: 2rem; }
 .home-header { display: grid; gap: .6rem; }
 .home-subtitle { color: var(--muted-foreground); font-size: 1.05rem; }
 .home-shelf { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: clamp(1.5rem, 4vw, 3rem); list-style: none; margin: 0; padding: 0; }
@@ -490,5 +490,10 @@ body[data-entry-page] .mobile-bar { display: none !important; }
 .home-cover { width: clamp(7.5rem, 12vw, 11rem); }
 .home-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
 /* On phones Home fills the space between .main-content's top and bottom padding, so it centres there without scrolling. */
-@media (max-width: 767px) { .home { min-height: calc(100dvh - var(--bar-top) - 5rem - env(safe-area-inset-bottom)); } }
+@media (max-width: 767px) {
+  .home { min-height: calc(100dvh - var(--bar-top) - 5rem - env(safe-area-inset-bottom)); }
+  .home-shelf[data-row="3"] { width: 100%; max-width: 26rem; gap: 1.5rem 1rem; }
+  .home-shelf[data-row="3"] > li { width: calc((100% - 2rem) / 3); }
+  .home-shelf[data-row="3"] .home-cover { width: 100%; }
+}
 @media (prefers-reduced-motion: reduce) { .home-book { transition: none; } .home-book:hover { transform: none; } .book-selection, .books.list .book-item { transition: none; } }

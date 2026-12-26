@@ -1,38 +1,42 @@
 // Home: a quiet welcome that puts the books you're reading front and centre.
 import { ArrowDownToLine, Library, Plus } from 'lucide-react'
-import type { Entry } from '@/library'
+import type { ReactNode } from 'react'
+import { selectLibrary, emptyFilters, type Entry } from '@/library'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { BlankState, Cover } from './common'
+import { Choice, Choices, Cover } from './common'
 
 const upNextCount = 3
 
-export function Home({ entries, addBook, importLibrary }: { entries: Entry[]; addBook: () => void; importLibrary: () => void }) {
-  const reading = entries.filter(entry => entry.status === 'reading')
-  const upNext = reading.length ? [] : entries.filter(entry => entry.status === 'want').slice(0, upNextCount)
-  const shelf = reading.length ? reading : upNext
+export function Home({ entries, matching, addBook, importLibrary }: {
+  entries: Entry[]
+  // An import is matching or saving books, so choosing Import goes back to it.
+  matching: boolean
+  addBook: () => void; importLibrary: () => void
+}) {
+  if (!entries.length) return <HomePage title="Welcome to Holster" subtitle={matching ? 'Your import is still running.' : 'Add books you’ve read or want to read.'}>
+    <Choices>
+      <Choice onClick={importLibrary}><ArrowDownToLine aria-hidden="true" />{matching ? 'Continue import' : 'Import books'}</Choice>
+      <Choice onClick={addBook}><Plus aria-hidden="true" />Add book</Choice>
+    </Choices>
+  </HomePage>
 
-  if (!shelf.length) return <BlankState icon={<Library />}
-    title={entries.length ? 'You’re not reading anything right now' : 'Your library is empty'}
-    description={entries.length ? undefined : 'Add a book or import your reading list to get started.'}>
-    {entries.length ? <>
-      <Button variant="outline" asChild><a href="#all">Browse your library</a></Button>
-    </> : <>
-      <Button onClick={addBook}><Plus /> Add book</Button>
-      <Button variant="outline" onClick={importLibrary}><ArrowDownToLine /> Import books</Button>
-    </>}
-  </BlankState>
+  // Newest first, as the Library lists them.
+  const withStatus = (status: Entry['status']) => selectLibrary(entries, { ...emptyFilters, status })
+  const reading = withStatus('reading')
+  const shelf = reading.length ? reading : withStatus('want').slice(0, upNextCount)
 
-  const subtitle = reading.length ? `You're reading ${reading.length} ${reading.length === 1 ? 'book' : 'books'} right now`
-    : "You're not reading anything right now. Here's what's up next."
+  if (!shelf.length) return <HomePage title="Welcome back!" subtitle="What are you reading next?">
+    <Choices>
+      <Choice onClick={addBook}><Plus aria-hidden="true" />Add book</Choice>
+      <Choice asChild><a href="#all"><Library aria-hidden="true" />Browse your library</a></Choice>
+    </Choices>
+  </HomePage>
 
-  return <section className="home" aria-labelledby="home-title">
-    <header className="home-header">
-      <h1 id="home-title">Welcome back!</h1>
-      <p className="home-subtitle">{subtitle}</p>
-    </header>
-
-    <ul className="home-shelf" aria-label={reading.length ? 'Currently reading' : 'Up next'}>
+  return <HomePage title="Welcome back!" subtitle={reading.length
+    ? `You're reading ${reading.length} ${reading.length === 1 ? 'book' : 'books'} right now` : 'What are you reading next?'}>
+    {/* On phones, three to a row unless two fill the rows evenly. */}
+    <ul className="home-shelf" data-row={shelf.length === 3 || shelf.length > 4 ? 3 : 2} aria-label={reading.length ? 'Currently reading' : 'Up next'}>
       {shelf.map(entry => <li key={entry.id}>
         <Tooltip>
           <TooltipTrigger asChild>
@@ -52,5 +56,16 @@ export function Home({ entries, addBook, importLibrary }: { entries: Entry[]; ad
     {!reading.length && <div className="home-actions">
       <Button variant="ghost" asChild><a href="#all"><Library /> Browse your library</a></Button>
     </div>}
+  </HomePage>
+}
+
+// Every version of Home: a greeting, then the books or choices, centred on the screen.
+function HomePage({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
+  return <section className="home" aria-labelledby="home-title">
+    <header className="home-header">
+      <h1 id="home-title">{title}</h1>
+      <p className="home-subtitle">{subtitle}</p>
+    </header>
+    {children}
   </section>
 }
