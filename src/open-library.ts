@@ -304,11 +304,10 @@ export async function findMatch(book: Metadata, signal?: AbortSignal): Promise<{
   return match ? { match, message: 'Matched' } : { message: results.length ? 'Review suggested' : 'No match found' }
 }
 
-// The same for a pasted book. Without a match, `guess` is the first result, for the reader to confirm.
-export async function findPastedMatch(book: Metadata, signal?: AbortSignal): Promise<{ match?: Result; guess?: Result; message: string }> {
+// The same for a pasted book, whose search also asks for edition titles and authors' other names.
+export async function findPastedMatch(book: Metadata, signal?: AbortSignal): Promise<{ match?: Result; message: string }> {
   const { match, results } = await search(book, searchText(book), pastedMatch, signal, true)
-  return match ? { match, message: 'Matched' }
-    : { guess: results[0] && underPastedNames(book, results[0]), message: results.length ? 'Review suggested' : 'No match found' }
+  return match ? { match, message: 'Matched' } : { message: results.length ? 'Review suggested' : 'No match found' }
 }
 
 async function search(book: Metadata, query: string, pick: (book: Metadata, results: Result[]) => Result | undefined, signal?: AbortSignal, withOtherNames = false) {
