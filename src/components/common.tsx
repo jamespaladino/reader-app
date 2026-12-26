@@ -36,7 +36,7 @@ export function Choices({ columns, className, ...props }: ComponentProps<'div'> 
 
 // One of them: an icon beside a short label. `asChild` makes it a link.
 export function Choice({ className, ...props }: Omit<ComponentProps<typeof Button>, 'variant' | 'size'>) {
-  return <Button variant="outline" className={cn('h-14 gap-2 bg-transparent text-base dark:bg-transparent dark:hover:bg-muted', className)} {...props} />
+  return <Button variant="outline" className={cn('h-14 gap-2 bg-transparent dark:bg-transparent dark:hover:bg-muted', className)} {...props} />
 }
 
 // Whether the screen is phone-sized. Read synchronously on first render so a drawer doesn't start as a dialog.
