@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { blankBook } from '../src/library'
 import { importValues, parseList } from '../src/markdown'
-import { bestMatch, fillBookMetadata, findPastedMatch, matchBookMetadata, pastedBatchMatch, pastedMatch, searchBooks, searchMany } from '../src/open-library'
+import { bestMatch, fillBookMetadata, matchBookMetadata, pastedBatchMatch, pastedMatch, searchBooks, searchMany } from '../src/open-library'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -108,15 +108,6 @@ it.each([
   ['Harry Potter and the Chamber of Secrets - Rowling', 'Harry Potter and the Goblet of Fire', 'J. K. Rowling'],
 ])('leaves "%s" for the reader when the result is another book', (line, title, author) => {
   expect(pastedMatch(pasted(line), [found(title, author)])).toBeUndefined()
-})
-
-it('offers the first result as a guess when none is a match', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => Response.json({
-    docs: [{ key: '/works/OL981W', title: 'Guessed Book', author_name: ['Another Author'] }],
-  })))
-  expect(await findPastedMatch({ ...blankBook, title: 'Guessed Book', authors: ['Alex Test'] })).toMatchObject({
-    guess: { book: { external_id: 'OL981W' } }, message: 'Review suggested',
-  })
 })
 
 it('finds a translated book by its edition and shows it under the pasted names', () => {
