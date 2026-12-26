@@ -190,6 +190,7 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
   const list = useRef<HTMLDivElement>(null)
   const sourceSection = useRef<HTMLElement>(null)
   const errorAlert = useRef<HTMLDivElement>(null)
+  const listInput = useRef<HTMLTextAreaElement>(null)
   const disposed = useRef(false)
   // The background work reads these rather than the render's values, which may be a step behind.
   const reviewNow = useRef(review)
@@ -221,7 +222,9 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
   function chooseOrigin(next: Origin | null) {
     setError('')
     flushSync(() => setOrigin(next))
-    sourceSection.current?.focus({ preventScroll: true })
+    // On larger screens the box is ready to paste into. On phones that would open the keyboard over the page.
+    const target = next === 'list' && !phone ? listInput : sourceSection
+    target.current?.focus({ preventScroll: true })
   }
 
   function setReview(update: Record<number, Review>) {
@@ -608,7 +611,7 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
             accept=".csv,text/csv" onChange={event => void importCsv(event.target.files?.[0])} />
           {!phone && chooseFile}
         </section>}
-        {origin === 'list' && <section ref={sourceSection} tabIndex={-1} aria-label="Paste a list" className="outline-none"><Field>
+        {origin === 'list' && <section ref={sourceSection} tabIndex={-1} aria-label="Paste a list" className="max-w-xl outline-none"><Field>
           <FieldLabel htmlFor={listId} className="sr-only">Paste a list</FieldLabel>
           <FieldDescription id={listId + '-hint'}>One book per line.</FieldDescription>
           <input ref={attachInput} type="file" multiple hidden aria-label="Files"
@@ -634,14 +637,18 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
                 </li>)}
               </ul>
             </InputGroupAddon>}
-            <InputGroupTextarea id={listId} aria-describedby={listId + '-hint'} value={source} className="max-h-[50dvh]" onChange={event => { setSource(event.target.value); setError('') }}
-              placeholder={'The Left Hand of Darkness — Ursula K. Le Guin\nWalden — Henry David Thoreau'} />
-            <InputGroupAddon align="block-end">
+            {/* Tall enough to look like the place for a list. A long one scrolls inside the box, clear of its edges, and on
+              phones the box stops above the button at the bottom, or the keyboard. */}
+            <InputGroupTextarea id={listId} ref={listInput} aria-describedby={listId + '-hint'} value={source} className="mt-2 max-h-[50dvh] min-h-40 py-0"
+              style={{ maxHeight: visibleArea && `calc(${visibleArea.height}px - var(--safe-top) - env(safe-area-inset-bottom) - 18rem)` }}
+              onChange={event => { setSource(event.target.value); setError('') }}
+              placeholder={'Walden — Henry David Thoreau\nBeloved — Toni Morrison'} />
+            <InputGroupAddon align="block-end" className="pt-3">
               <InputGroupButton variant="outline" size="sm" onClick={() => attachInput.current?.click()}><Paperclip /> Add files</InputGroupButton>
             </InputGroupAddon>
           </InputGroup>
         </Field></section>}
-        {error && <div ref={errorAlert} className="scroll-mb-24"><Alert variant="destructive"><CircleAlert /><AlertDescription>{error}</AlertDescription></Alert></div>}
+        {error && <div ref={errorAlert} className="max-w-xl scroll-mb-24"><Alert variant="destructive"><CircleAlert /><AlertDescription>{error}</AlertDescription></Alert></div>}
       </div>}
 
       {step === 'match' && <div className="grid gap-4">
