@@ -234,7 +234,7 @@ export function FormSheet({ page, title, description, hideTitle = false, search,
       <Button variant="ghost" disabled={busy} onClick={close}>Cancel</Button>
     </div>
     // Equal side columns keep the title centred between the close and action buttons. They're at least 5rem and grow
-    // together to fit a longer action, such as Add to library; the title takes what's left and truncates.
+    // together to fit a longer action; the title takes what's left and truncates.
     : <div className={cn(bar, 'grid grid-cols-[minmax(5rem,1fr)_minmax(0,auto)_minmax(5rem,1fr)] items-center gap-2')}>
       {back
         ? <Button variant="ghost" size="icon" className="-ml-2" aria-label="Back" disabled={busy} onClick={back}><ChevronLeft /></Button>

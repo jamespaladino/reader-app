@@ -197,12 +197,13 @@ export function AddBook({ close, add, entries, status, chosen }: {
   // The same shell as Add note: a page on phones, a drawer on larger screens.
   const page = usePhonePage(close)
   const back = () => { request.current?.abort(); setMetadataLoading(false); setBook(null); setError(''); setNotice('') }
-  const action = book && <Button type="submit" form={formId} disabled={busy || metadataLoading} aria-busy={busy}>
+  const action = book && <Button type="submit" size={page.root ? 'lg' : 'default'} form={formId} disabled={busy || metadataLoading} aria-busy={busy}>
     {busy ? <Spinner /> : null} Add to library
   </Button>
 
   // Once a book is chosen it names the sheet, so the title is for screen readers only.
-  return <FormSheet page={page} title="Add a book" hideTitle={Boolean(book)} close={close} back={book && !chosen ? back : undefined} busy={busy} action={action}
+  return <FormSheet page={page} title="Add a book" hideTitle={Boolean(book)} close={close} back={book && !chosen ? back : undefined} busy={busy}
+    action={action} actionAtBottom={Boolean(book)}
     search={!book && <SearchField aria-label="Search Open Library" placeholder="Search title, author, or ISBN" value={query} onChange={e => setQuery(e.target.value)} />}>
     {!book ? <SearchResults query={query} select={choose} entries={entries} fill /> : <form id={formId} onSubmit={save} className="grid gap-6 pt-2">
       {/* The book and where it goes, centred; then its completion dates when it's Read; then what it's about, as on
