@@ -3,6 +3,12 @@
 One line per decision, newest first: the date, what was decided and why. Include
 reverts and anything that was rejected, since git records what changed but not why.
 
+- 2026-12-26: Import's Match step shows an alert only for something the page doesn't already show, at James's request:
+  matching is paused, Open Library is down, or books will be skipped. The headings give the counts, and Continue
+  counts books as they're matched. Matched books lost their green tick, since matched is the normal state.
+  A Find match button on unmatched books was tried and rejected: James prefers the pencil on every book, and a red
+  icon only on books with problems.
+  A book given a match by hand stays in its section, so it doesn't jump down the list.
 - 2026-12-26: Import shows its progress as a plain bar instead of five numbered steps, and on phones its main actions moved
   from the top bar to a bar fixed at the bottom, at James's request, because they're easier to reach there.
   Back is a chevron at the top left there, as on other phone pages, and the bar lines up with the page's content.
