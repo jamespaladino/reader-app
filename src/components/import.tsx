@@ -14,7 +14,7 @@ import { blankReading, duplicate, localToday, statuses, type Entry, type Metadat
 import { enrichMetadata, openLibrarySources } from '../google-books'
 import { importIssues, importValues, parseList, type ImportRow } from '../markdown'
 import { csvSources, readLibraryCsv, type CsvSource } from '../library-csv'
-import { batchSize, bestMatch, bookDetails, findMatch, searchMany, type Result } from '../open-library'
+import { batchSize, bookDetails, findPastedMatch, pastedBatchMatch, searchMany, searchText, type Result } from '../open-library'
 import { goodreadsLogo, storyGraphLogo } from './app-logos'
 import { Completion, errorMessage, SearchResults } from './book-forms'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -30,6 +30,7 @@ import { Choice, ChoicePicker, Choices, Cover, Modal, Page, SearchField, Selecti
 import { statusIcons } from './status-icons'
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemSeparator, ItemTitle } from '@/components/ui/item'
 import { Progress as ProgressBar } from '@/components/ui/progress'
+import { cn } from '@/lib/utils'
 import { Progress, type JobStatus } from './progress'
 import { useJobPause } from './use-job-pause'
 import { newId } from '../lib/id'
@@ -37,7 +38,8 @@ import { BulkActions } from './bulk-actions'
 
 // A row's match. `match` is the Open Library search result, kept for fetching its details; `book` is what the row
 // shows and imports, and `detailed` says whether it has its description and details yet.
-type Review = { book?: Metadata; match?: Result; message: string; detailed?: boolean }
+// `guess` is the first search result for a book that wasn't matched, offered on its row for the reader to accept.
+type Review = { book?: Metadata; match?: Result; guess?: Result; message: string; detailed?: boolean }
 type Saving = { done: number; total: number }
 type Step = 'source' | 'match' | 'review' | 'confirm' | 'import'
 // Where the books come from: another app's export, or a pasted list.
@@ -393,7 +395,7 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
     const results = await searchMany(batch.map(row => importValues(row).book), signal)
     if (current !== generation.current) return
     for (const row of batch) {
-      const match = bestMatch(importValues(row).book, results)
+      const match = pastedBatchMatch(importValues(row).book, results)
       if (match) setOutcome(row.id, { book: match.book, match, message: 'Matched' })
       else searchAlone.current.add(row.id)
     }
@@ -401,8 +403,8 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
 
   const matchAlone = (row: ImportRow) => run([row.id], async signal => {
     const current = generation.current
-    const { match, message } = await findMatch(importValues(row).book, signal)
-    if (current === generation.current) setOutcome(row.id, { book: match?.book, match, message })
+    const { match, guess, message } = await findPastedMatch(importValues(row).book, signal)
+    if (current === generation.current) setOutcome(row.id, { book: match?.book, match, guess, message })
   })
 
   // A matched book's description and details: Open Library's, then Google Books' for any gaps. A book that's already
@@ -497,10 +499,9 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
   }
 
   // A match chosen by hand. Its details are fetched with the others once you leave Match.
-  function selectMatch(match: Result) {
-    if (!selection) return
-    if (needsMatch(selection)) setResolved(current => new Set(current).add(selection.id))
-    setOutcome(selection.id, { book: match.book, match, message: 'Selected' })
+  function selectMatch(row: ImportRow, match: Result) {
+    if (needsMatch(row)) setResolved(current => new Set(current).add(row.id))
+    setOutcome(row.id, { book: match.book, match, guess: review[row.id]?.guess, message: 'Selected' })
     setSelection(null)
   }
 
@@ -686,22 +687,26 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
           {group.map((row, index) => {
             const outcome = review[row.id]
             const entered = importValues(row).book
-            const findMatch = () => { setSelection(row); setQuery([row.title, entered.authors[0]].filter(Boolean).join(' ')) }
+            const findMatch = () => { setSelection(row); setQuery(searchText(entered)) }
             const book = outcome?.book
-            const problem = needsMatch(row) && (!row.title.trim() ? 'Needs a match'
+            const guess = outcome?.guess
+            const problem = needsMatch(row) && !guess && (!row.title.trim() ? 'Needs a match'
               : !outcome || outcome.message === 'Metadata unavailable' ? "Couldn't check"
               : outcome.message === 'No match found' ? 'No match found' : 'Needs a match')
-            const shown = book ?? entered
+            const shown = book ?? guess?.book ?? entered
             return <Fragment key={row.id}>{index > 0 && <ItemSeparator className="my-0" />}<Item size="sm" className="px-0" data-row={row.id}>
               <ItemMedia className="shrink-0 self-start"><Cover book={shown} size="sm" /></ItemMedia>
               <ItemContent className="min-w-0">
                 <ItemTitle className="wrap-anywhere">{shown.title || 'Untitled'}</ItemTitle>
                 <ItemDescription>{shown.authors.join(', ') || 'No author'}</ItemDescription>
+                {guess && <ItemDescription className="wrap-anywhere">Your list: {[entered.title, entered.authors.join(', ')].filter(Boolean).join(' — ')}</ItemDescription>}
               </ItemContent>
-              {/* Only a book with a problem is marked. A matched one is the normal state, so it only gets the pencil. */}
+              {/* Only a book with a problem is marked. A matched one is the normal state, so it only gets the pencil.
+                A guess can be accepted here; its button keeps its space afterwards, so the row doesn't change height. */}
               <ItemActions className="-mr-1.5">
                 {problem && <WithTooltip text={problem}><span role="img" aria-label={problem} className="grid size-7 place-items-center"><CircleAlert className="size-4 text-destructive" /></span></WithTooltip>}
-                {problem || book ? <WithTooltip text="Edit match"><Button variant="ghost" size="icon-sm" aria-label={'Edit match for ' + (row.title || 'untitled book')} onClick={findMatch}><Pen /></Button></WithTooltip>
+                {guess && <Button variant="outline" size="sm" className={cn('mr-1', book && 'invisible')} aria-label={'Use ' + guess.book.title} onClick={() => selectMatch(row, guess)}>Use</Button>}
+                {problem || guess || book ? <WithTooltip text="Edit match"><Button variant="ghost" size="icon-sm" aria-label={'Edit match for ' + (row.title || 'untitled book')} onClick={findMatch}><Pen /></Button></WithTooltip>
                   : <span className="grid size-7 place-items-center"><Spinner role="img" aria-label="Matching" className="text-muted-foreground" /></span>}
               </ItemActions>
             </Item></Fragment>
@@ -820,7 +825,7 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
 
     {selection && <Modal title="Edit match" description={selection.title} close={() => setSelection(null)} className="h-[min(600px,90dvh)]">
       <SearchField aria-label="Search for a matching book" value={query} onChange={e => setQuery(e.target.value)} />
-      <SearchResults query={query} select={selectMatch} fill />
+      <SearchResults query={query} select={match => selectMatch(selection, match)} fill />
     </Modal>}
   </Page>
 }
