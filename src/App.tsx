@@ -1186,7 +1186,7 @@ function Workspace({ session }: { session: Session | null }) {
     />}
     {copyText && <Modal title="Reading context" description="Select the text below to copy your reading context." close={() => setCopyText('')}><Textarea className="copy-text" aria-label="Reading context" rows={10} readOnly value={copyText} onFocus={e => e.target.select()} /></Modal>}
     {/* Icons only; each keeps its name for screen readers and as a tooltip. The current page's is dark, the rest muted. */}
-    {/* Hidden during import, which has its own bar of buttons at the top. */}
+    {/* Hidden during import, which has its own bar of buttons at the bottom. */}
     {phoneSettings && <PhoneSettings name={accountLabel} email={accountEmail} close={closeSettings}
       avatar={<AccountAvatar label={accountLabel} size="lg" fallbackClassName="text-base" />}
       account={session && <AccountSettings user={session.user} />} signOut={session ? () => void signOut() : undefined}

@@ -3,10 +3,13 @@
 One line per decision, newest first: the date, what was decided and why. Include
 reverts and anything that was rejected, since git records what changed but not why.
 
+- 2026-12-26: Import shows its progress as a plain bar instead of five numbered steps, and on phones its main actions moved
+  from the top bar to a bar fixed at the bottom, at James's request, because they're easier to reach there.
 - 2026-12-26: Large choices share one component and one size, 56px, and stack at full width on phones, at James's request.
-  He chose the smallest of three sizes. Import, Recommendations, Guide me's Type and Settings → MCP had each styled their own.
+  He chose the smallest of three sizes. Import, Recommendations and Settings → MCP had each styled their own.
+  Fiction and Nonfiction became pills like the other answers in Guide me, to keep it simpler.
 - 2026-12-26: Import opens on three choices, Goodreads, StoryGraph and Paste a list, at James's request, because it's one of
-  the first things a new reader sees. The export steps, paste box, files and step numbers show once one is chosen. The
+  the first things a new reader sees. The export steps, paste box and files show once one is chosen. The
   intro line and obvious headings went too, and errors show below what caused them, so nothing moves.
 - 2026-12-25: The published site updates only after every check passes, including the acceptance tests. Before, the
   deploy ran only the unit tests, and didn't wait for the rest. The Supabase functions are still deployed by hand.

@@ -14,7 +14,7 @@ import { promptLimit } from '@/suggestions/requests'
 import { setNames, type Candidate, type SetId, type SetView, type SuggestionsModel, type Way, type Why } from '@/suggestions/types'
 import { MessageResponse } from './ai-elements/message'
 import { PromptInput, PromptInputBody, PromptInputFooter, PromptInputSubmit, PromptInputTextarea } from './ai-elements/prompt-input'
-import { AskSheet, BlankState, Choice, Choices, choicesLayout, choiceStyle, FormSheet, Page, PageLoader, usePhonePage } from './common'
+import { AskSheet, BlankState, Choice, Choices, FormSheet, Page, PageLoader, usePhonePage } from './common'
 import { count, LeftOut, ModelError } from './suggestions-shared'
 import { greyscale, ReadDialog, runAction, SuggestedBook, type ButtonAction } from './suggested-book'
 
@@ -198,16 +198,14 @@ function Questions({ model, close, search }: Pane) {
   return <FormSheet page={page} title="Guide me" close={close}
     action={<Button onClick={search}>Search for books</Button>}>
     <section aria-label="Questions" className="grid grid-cols-1 gap-9 pt-2">{questions.map(question => {
-      // Type is two large choices; the others are pills that wrap. A toggle rises when focused, so each
-      // group is isolated to keep it under the phone's top bar.
-      const large = question.id === 'type'
+      // A toggle rises when focused, so each group is isolated to keep it under the phone's top bar.
       return <div key={question.id} className="grid gap-3">
         <h2 id={id + question.id} className="font-sans text-sm leading-snug font-medium">{question.text}</h2>
         <ToggleGroup type="multiple" variant="outline" role="group" aria-labelledby={id + question.id}
-          className={cn('isolate w-full', large ? choicesLayout() : 'flex-wrap')}
+          className="isolate w-full flex-wrap"
           value={model.answers[question.id] ?? []} onValueChange={chosen => model.answer(question.id, chosen)}>
           {question.options.map(({ label }) => <ToggleGroupItem key={label} value={label}
-            className={cn(option, large ? choiceStyle : 'rounded-full px-3')}>{label}</ToggleGroupItem>)}
+            className={cn(option, 'rounded-full px-3')}>{label}</ToggleGroupItem>)}
         </ToggleGroup>
       </div>
     })}</section>

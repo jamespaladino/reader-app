@@ -1,5 +1,5 @@
 // Import library: a full-page flow in five steps (add books, match, review, confirm, import). It opens on three choices of
-// where the books come from, and the steps show once one is chosen.
+// where the books come from, and a progress bar shows how far along it is.
 // Open Library allows about one request a second, so the work is spread out instead of making you wait for it:
 // - Match lists the books at once and matches them in batches of several titles per search, the books on screen first,
 //   so covers, titles and authors fill in as you look. Continue waits for every book, since matches can't be changed later.
@@ -26,9 +26,10 @@ import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupTextarea } from '@/components/ui/input-group'
 import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { Choice, ChoicePicker, Choices, Cover, Modal, Page, SearchField, SelectionCheckbox, usePhone } from './common'
+import { Choice, ChoicePicker, Choices, Cover, Modal, Page, SearchField, SelectionCheckbox, usePhone, useVisibleArea } from './common'
 import { statusIcons } from './status-icons'
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemSeparator, ItemTitle } from '@/components/ui/item'
+import { Progress as ProgressBar } from '@/components/ui/progress'
 import { Progress, type JobStatus } from './progress'
 import { useJobPause } from './use-job-pause'
 import { newId } from '../lib/id'
@@ -111,24 +112,12 @@ function RowStatus({ row, name, disabled, setStatus, change }: {
     })} /> }} />
 }
 
-function Stepper({ current, complete = false }: { current: Step; complete?: boolean }) {
-  // Once the import has finished every step shows as done.
-  const index = complete ? steps.length : steps.findIndex(step => step.id === current)
-  // At every size each step takes an equal share of the width, up to 32rem in all, with its label below its number,
-  // and a line runs from the previous number to this one, stopping 4px short of each.
-  return <ol className="flex max-w-lg items-start text-xs" aria-label="Import steps">
-    {steps.map((step, i) => <Fragment key={step.id}>
-      <li className={'relative flex flex-1 basis-0 flex-col items-center gap-1 text-center ' + (i === index ? 'font-medium text-foreground' : 'text-muted-foreground')}
-        aria-current={i === index ? 'step' : undefined}>
-        {i > 0 && <span aria-hidden="true" className="absolute top-3 right-[calc(50%+16px)] left-[calc(-50%+16px)] h-px bg-border" />}
-        <span className={'grid size-6 place-items-center rounded-full border text-xs tabular-nums ' +
-          (i < index ? 'border-primary bg-primary text-primary-foreground' : i === index ? 'border-primary text-foreground' : '')}>
-          {i < index ? <Check className="size-3.5" /> : i + 1}
-        </span>
-        {step.label}
-      </li>
-    </Fragment>)}
-  </ol>
+// How far through the steps the import is: empty on the opening choices, full once it has finished.
+function StepProgress({ current, started, complete, className }: { current: Step; started: boolean; complete: boolean; className?: string }) {
+  const index = steps.findIndex(step => step.id === current)
+  const value = complete ? 100 : started ? (index + 1) / (steps.length + 1) * 100 : 0
+  return <ProgressBar aria-label="Import progress" value={value} aria-valuenow={Math.round(value)} className={className}
+    aria-valuetext={complete ? 'Finished' : `Step ${index + 1} of ${steps.length}: ${steps[index].label}`} />
 }
 
 // A checkbox that slides in from the left when selecting starts on phones, pushing the row's content across, and
@@ -192,6 +181,7 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
   const [bulkActionsOpen, setBulkActionsOpen] = useState(false)
   // On phones the checkboxes stay hidden until Select is tapped; Done hides them again and clears the selection.
   const phone = usePhone()
+  const visibleArea = useVisibleArea(phone)
   const [selecting, setSelecting] = useState(false)
   const showChecks = !phone || selecting
   const list = useRef<HTMLDivElement>(null)
@@ -553,10 +543,21 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
   const byStatus = (Object.keys(statuses) as Status[]).map(status => ({ status, count: candidates.filter(row => row.status === status).length }))
   const finishedImport = step === 'import' && !busy && !!result
 
-  const actions = step === 'source' && !origin ? <>
-    <Button variant="ghost" className="md:-ml-2.5" onClick={close}>Cancel</Button>
-  </> : step === 'source' && origin !== 'list' ? <>
+  // Details still on their way keep coming after Import more. Closing the page would stop them, so until they're in,
+  // View library leaves it open in the background.
+  const finishActions = <>
+    <Button variant="outline" onClick={restart}>Import more</Button>
+    {matching || detailing || carried.current.length > 0 ? <Button asChild><a href="#all"><Library /> View library</a></Button>
+      : <Button onClick={done}><Library /> View library</Button>}
+  </>
+  const chooseFile = <Button onClick={() => csvInput.current?.click()}><FileText /> Choose CSV file</Button>
+
+  // The bar at the bottom: Back on the left and the next step last. On phones it also holds the actions that larger
+  // screens show in the page (choosing the file, and what to do once finished), and Cancel is in the top bar instead.
+  const actions = step === 'source' && !origin ? !phone && <Button variant="ghost" className="-ml-2.5" onClick={close}>Cancel</Button>
+  : step === 'source' && origin !== 'list' ? <>
     <Button variant="outline" onClick={() => chooseOrigin(null)}>Back</Button>
+    {phone && chooseFile}
   </> : step === 'source' ? <>
     <Button variant="outline" onClick={() => chooseOrigin(null)}>Back</Button>
     <Button disabled={reading || (!source.trim() && !attachments.some(item => item.status === 'done'))} onClick={startReview}>Continue</Button>
@@ -570,24 +571,23 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
   </> : step === 'confirm' ? <>
     <Button variant="outline" onClick={() => setStep('review')}>Back</Button>
     <Button disabled={!!reviewReason} onClick={() => void runImport()}>Start import</Button>
-  </> : finishedImport ? null : <>
-    <Button variant="ghost" className="md:-ml-2.5" asChild><a href="#all">Keep browsing</a></Button>
-  </>
+  </> : finishedImport ? phone && finishActions
+  : <Button variant={phone ? 'outline' : 'ghost'} className="md:-ml-2.5" asChild><a href="#all">Keep browsing</a></Button>
+  const progress = { current: step, started: step !== 'source' || !!origin, complete: finishedImport }
 
-  // On phones the page starts right under the fixed bar (its top padding, a 32px button, 8px and its 1px border),
-  // then the same 32px above the stepper as below it.
-  // On phones the bar below carries the title, so the page's own header is for screen readers only.
+  // On phones the page starts 32px under the fixed top bar (its top padding, a 32px row, 8px and the 4px progress bar),
+  // which carries the title, so the page's own header is for screen readers only.
   return <Page title="Import library"
     headerClassName="max-md:sr-only"
-    className="import-page flex flex-col max-md:-mt-(--bar-top) max-md:pt-[calc(var(--bar-top)_+_41px_+_2rem)]">
-    {/* On phones the buttons sit in a bar fixed to the top, like the add highlight page; larger screens keep them at the bottom. */}
-    {/* The back or cancel button sits on the left, the title in the middle and the next step on the right. */}
-    <div className="fixed inset-x-0 top-0 z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-b bg-background/95 px-4 pt-(--bar-top) pb-2 backdrop-blur md:hidden
-      [&>*]:row-start-1 [&>:nth-child(2)]:col-start-1 [&>:nth-child(2)]:justify-self-start [&>:nth-child(3)]:col-start-3 [&>:nth-child(3)]:justify-self-end">
-      <span aria-hidden="true" className="col-start-2 flex h-8 items-center font-serif text-lg font-normal leading-tight">Import</span>
-      {actions}
-    </div>
-    {(step !== 'source' || origin) && <div className="mb-8 md:-mt-2"><Stepper current={step} complete={finishedImport} /></div>}
+    className="import-page flex flex-col max-md:-mt-(--bar-top) max-md:pt-[calc(var(--bar-top)_+_44px_+_2rem)]">
+    {/* The progress bar is the top bar's bottom edge, so it stays in view and nothing moves when it fills. */}
+    {phone ? <div className="fixed inset-x-0 top-0 z-10 bg-background/95 pt-(--bar-top) backdrop-blur">
+      <div className="mb-2 grid h-8 grid-cols-[1fr_auto_1fr] items-center px-7">
+        {!progress.started && <Button variant="ghost" className="-ml-2.5 justify-self-start" onClick={close}>Cancel</Button>}
+        <span aria-hidden="true" className="col-start-2 font-serif text-lg font-normal leading-tight">Import</span>
+      </div>
+      <StepProgress {...progress} className="rounded-none" />
+    </div> : progress.started && <StepProgress {...progress} className="mb-8 max-w-xl" />}
 
     <div className="flex flex-1 flex-col pb-6 md:pb-20">
       {step === 'source' && <div className="grid grid-cols-1 gap-4">
@@ -603,7 +603,7 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
           </ol>
           <input ref={csvInput} type="file" hidden aria-label="Library export"
             accept=".csv,text/csv" onChange={event => void importCsv(event.target.files?.[0])} />
-          <Button onClick={() => csvInput.current?.click()}><FileText /> Choose CSV file</Button>
+          {!phone && chooseFile}
         </section>}
         {origin === 'list' && <section ref={sourceSection} tabIndex={-1} aria-label="Paste a list" className="outline-none"><Field>
           <FieldLabel htmlFor={listId} className="sr-only">Paste a list</FieldLabel>
@@ -789,23 +789,20 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
               {failures.length > 0 && <Alert variant="destructive" className="text-left"><AlertDescription>
                 <ul className="list-disc pl-5">{failures.map(message => <li key={message}>{message}</li>)}</ul>
               </AlertDescription></Alert>}
-              <div className="flex flex-wrap justify-center gap-2">
-                {/* Details still on their way keep coming after Import more. Closing the page would stop them, so until
-                  they're in, View library leaves it open in the background. */}
-                <Button variant="outline" onClick={restart}>Import more</Button>
-                {matching || detailing || carried.current.length > 0 ? <Button asChild><a href="#all"><Library /> View library</a></Button>
-                  : <Button onClick={done}><Library /> View library</Button>}
-              </div>
+              {!phone && <div className="flex flex-wrap justify-center gap-2">{finishActions}</div>}
             </EmptyContent>
           </Empty>
         </ScreenCenter>}
       </div>}
     </div>
 
-    {/* On larger screens the buttons sit in a bar fixed to the bottom of the main area, beside the sidebar, lined up
-      with the page's content. */}
-    {actions && <div className="fixed right-0 bottom-0 left-(--content-offset) z-10 hidden border-t bg-background/95 px-[clamp(1.65rem,4vw,4.4rem)] backdrop-blur md:block">
-      <div className="mx-auto flex max-w-(--page-width) flex-wrap items-center justify-between gap-2 py-3">
+    {/* The buttons sit in a bar fixed to the bottom, and the page scrolls under it. On phones they're 44px tall for
+      thumbs, the last one fills the width, and the bar rises above the keyboard. On larger screens the bar is beside the
+      sidebar, lined up with the page's content. */}
+    {actions && <div style={{ bottom: visibleArea?.below }}
+      className="fixed right-0 bottom-0 left-(--content-offset) z-10 border-t bg-background/95 backdrop-blur max-md:left-0 max-md:px-7 md:px-[clamp(1.65rem,4vw,4.4rem)]">
+      <div className={'mx-auto flex max-w-(--page-width) items-center justify-between gap-2 py-3 max-md:*:h-11 max-md:*:px-5 max-md:*:last:flex-1'
+        + (visibleArea?.below ? '' : ' max-md:pb-[max(.75rem,env(safe-area-inset-bottom))]')}>
         {actions}
       </div>
     </div>}

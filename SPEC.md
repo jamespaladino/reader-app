@@ -50,7 +50,7 @@ what it develops in a reader, and have no benefits.
 **Recommendations** is a flow of three steps. The second opens in a pane over the first, and the third has **Back** above its title:
 
 1. **Choose:** the title, two sentences saying that books nourish how we feel, act and think, and that you can ask or be
-   guided, and two large buttons like Fiction and Nonfiction, **Guide me** and **Ask**.
+   guided, and two large buttons, **Guide me** and **Ask**.
 2. **Guide me** or **Ask:** the questions, in a pane like Add note, or a message box, in a pane like Ask
    on a book's page. Panes open from the right, or fill the screen on phones. Closing one keeps what was entered.
 3. **Recommendations:** why these books, then the list.
@@ -75,7 +75,7 @@ never in a published build.
 - **nutrition:** the second step, after **Guide me**. The **Questions**, one
   above the other, all optional. Each of the four has a heading and tappable short options that
   wrap onto new lines. Pick any number; tapping one again clears it. Last is **Type**, with
-  Fiction and Nonfiction as two large tiles. Choosing both is the same as neither. **Search for books**
+  Fiction and Nonfiction. Choosing both is the same as neither. **Search for books**
   always works, and closes the pane. It's in the pane's footer beside Cancel, or its top bar on a phone.
 - **prompt:** the second step, after **Ask**. A message box at the bottom of the pane, up to 500 characters. Its
   arrow is **Search for books**, which works once something is typed, as does Enter on a computer.
