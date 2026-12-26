@@ -6,11 +6,11 @@ import { blankRow, type ImportRow } from './markdown'
 export const csvSources = {
   Goodreads: {
     columns: { title: 'Title', authors: ['Author', 'Additional Authors'], isbn: ['ISBN13', 'ISBN'], status: 'Exclusive Shelf', rating: 'My Rating', date: 'Date Read' },
-    instructions: 'On goodreads.com, open My Books, then Import and export, and choose Export library.',
+    steps: ['On goodreads.com, open My Books.', 'Choose Import and export, then Export library.'],
   },
   StoryGraph: {
     columns: { title: 'Title', authors: ['Authors'], isbn: ['ISBN/UID'], status: 'Read Status', rating: 'Star Rating', date: 'Last Date Read' },
-    instructions: 'On thestorygraph.com, open Manage account, then choose Export StoryGraph library.',
+    steps: ['On thestorygraph.com, open Manage account.', 'Choose Export StoryGraph library.'],
   },
 }
 export type CsvSource = keyof typeof csvSources

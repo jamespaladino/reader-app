@@ -1,4 +1,5 @@
-// Import library: a full-page flow in five steps (add books, match, review, confirm, import).
+// Import library: a full-page flow in five steps (add books, match, review, confirm, import). It opens on three choices of
+// where the books come from, and a progress bar shows how far along it is.
 // Open Library allows about one request a second, so the work is spread out instead of making you wait for it:
 // - Match lists the books at once and matches them in batches of several titles per search, the books on screen first,
 //   so covers, titles and authors fill in as you look. Continue waits for every book, since matches can't be changed later.
@@ -6,26 +7,29 @@
 //   Confirm and after the import. Books already saved get theirs written to the library as they arrive.
 // - Importing saves every book in one request.
 // The page stays mounted while any of this runs, so leaving it doesn't stop the work.
-import { Check, ChevronDown, CircleAlert, Command as CommandIcon, Info, CircleCheck, FileText, Library, Paperclip, Pen, RotateCw, Search, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, CircleAlert, ClipboardPaste, Command as CommandIcon, Info, FileText, Paperclip, Pause, Pen, Play, RotateCw, Search, X } from 'lucide-react'
+import { flushSync } from 'react-dom'
 import { Fragment, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { blankReading, duplicate, localToday, statuses, type Entry, type Metadata, type Reading, type Status } from '../library'
 import { enrichMetadata, openLibrarySources } from '../google-books'
 import { importIssues, importValues, parseList, type ImportRow } from '../markdown'
 import { csvSources, readLibraryCsv, type CsvSource } from '../library-csv'
-import { batchSize, bestMatch, bookDetails, findMatch, searchMany, type Result } from '../open-library'
+import { batchSize, bookDetails, findPastedMatch, pastedBatchMatch, searchMany, searchText, type Result } from '../open-library'
+import { goodreadsLogo, storyGraphLogo } from './app-logos'
 import { Completion, errorMessage, SearchResults } from './book-forms'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
-import { Field, FieldDescription, FieldLabel, FieldTitle } from '@/components/ui/field'
+import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupTextarea } from '@/components/ui/input-group'
 import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { ChoicePicker, Cover, Modal, Page, SearchField, SelectionCheckbox, usePhone } from './common'
+import { Choice, ChoicePicker, Choices, Cover, Modal, Page, SearchField, SelectionCheckbox, usePhone, useVisibleArea, WithTooltip } from './common'
 import { statusIcons } from './status-icons'
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemSeparator, ItemTitle } from '@/components/ui/item'
+import { Progress as ProgressBar } from '@/components/ui/progress'
 import { Progress, type JobStatus } from './progress'
 import { useJobPause } from './use-job-pause'
 import { newId } from '../lib/id'
@@ -36,11 +40,18 @@ import { BulkActions } from './bulk-actions'
 type Review = { book?: Metadata; match?: Result; message: string; detailed?: boolean }
 type Saving = { done: number; total: number }
 type Step = 'source' | 'match' | 'review' | 'confirm' | 'import'
+// Where the books come from: another app's export, or a pasted list.
+type Origin = CsvSource | 'list'
 type Attachment = {
   id: string; name: string; status: 'reading' | 'done' | 'error'; message?: string; rows: Omit<ImportRow, 'id'>[]
 }
 const steps: { id: Step; label: string }[] = [
   { id: 'source', label: 'Add books' }, { id: 'match', label: 'Match' }, { id: 'review', label: 'Review' }, { id: 'confirm', label: 'Confirm' }, { id: 'import', label: 'Import' },
+]
+const origins: { id: Origin; label: string; icon: ReactNode }[] = [
+  { id: 'Goodreads', label: 'Goodreads', icon: goodreadsLogo },
+  { id: 'StoryGraph', label: 'StoryGraph', icon: storyGraphLogo },
+  { id: 'list', label: 'Paste a list', icon: <ClipboardPaste aria-hidden="true" /> },
 ]
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 // A matched book takes Open Library's details, title and authors included, so rough titles (say, from a
@@ -101,24 +112,15 @@ function RowStatus({ row, name, disabled, setStatus, change }: {
     })} /> }} />
 }
 
-function Stepper({ current, complete = false }: { current: Step; complete?: boolean }) {
-  // Once the import has finished every step shows as done.
-  const index = complete ? steps.length : steps.findIndex(step => step.id === current)
-  // At every size each step takes an equal share of the width, up to 32rem in all, with its label below its number,
-  // and a line runs from the previous number to this one, stopping 4px short of each.
-  return <ol className="flex max-w-lg items-start text-xs" aria-label="Import steps">
-    {steps.map((step, i) => <Fragment key={step.id}>
-      <li className={'relative flex flex-1 basis-0 flex-col items-center gap-1 text-center ' + (i === index ? 'font-medium text-foreground' : 'text-muted-foreground')}
-        aria-current={i === index ? 'step' : undefined}>
-        {i > 0 && <span aria-hidden="true" className="absolute top-3 right-[calc(50%+16px)] left-[calc(-50%+16px)] h-px bg-border" />}
-        <span className={'grid size-6 place-items-center rounded-full border text-xs tabular-nums ' +
-          (i < index ? 'border-primary bg-primary text-primary-foreground' : i === index ? 'border-primary text-foreground' : '')}>
-          {i < index ? <Check className="size-3.5" /> : i + 1}
-        </span>
-        {step.label}
-      </li>
-    </Fragment>)}
-  </ol>
+// How far along the import is. Every screen moves it on: the opening choices come first, then the five steps, and it's
+// full only once the import has finished.
+function StepProgress({ current, started, complete, className }: { current: Step; started: boolean; complete: boolean; className?: string }) {
+  const index = steps.findIndex(step => step.id === current)
+  const total = steps.length + 1
+  const screen = started ? index + 2 : 1
+  const value = (complete ? total : Math.min(screen, total - 1)) / total * 100
+  return <ProgressBar aria-label="Import progress" value={value} aria-valuenow={Math.round(value)} className={className}
+    aria-valuetext={complete ? 'Finished' : `Step ${screen} of ${total}: ${steps[index].label}`} />
 }
 
 // A checkbox that slides in from the left when selecting starts on phones, pushing the row's content across, and
@@ -145,7 +147,7 @@ function ScreenProgress({ title, label, done, total }: { title: string; label: s
 
 // Centres its content in the screen beside the sidebar. Only the content takes taps, so the bars around it still work.
 function ScreenCenter({ children }: { children: ReactNode }) {
-  return <div className="pointer-events-none fixed inset-y-0 right-0 left-(--content-offset) grid place-items-center px-10 max-md:left-0">
+  return <div className="pointer-events-none fixed inset-y-0 right-0 left-(--content-offset) grid place-items-center px-10 max-md:left-0 max-md:px-7">
     <div className="pointer-events-auto grid max-h-[70dvh] w-full justify-items-center overflow-y-auto">{children}</div>
   </div>
 }
@@ -159,10 +161,14 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
   close: () => void; report: (status: JobStatus | null) => void; done: () => void
 }) {
   const [step, setStep] = useState<Step>('source')
+  // Nothing is chosen at first, so the page opens on the choices.
+  const [origin, setOrigin] = useState<Origin | null>(null)
   const [source, setSource] = useState('')
   const [rows, setRows] = useState<ImportRow[]>([])
   const [review, setReviewState] = useState<Record<number, Review>>({})
   const [selection, setSelection] = useState<ImportRow | null>(null)
+  // Books that needed review and were given a match by hand.
+  const [resolved, setResolved] = useState<Set<number>>(new Set())
   const [query, setQuery] = useState('')
   const [saving, setSaving] = useState<Saving | null>(null)
   const { paused, togglePause, waitUntilResumed, resume } = useJobPause()
@@ -180,9 +186,13 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
   const [bulkActionsOpen, setBulkActionsOpen] = useState(false)
   // On phones the checkboxes stay hidden until Select is tapped; Done hides them again and clears the selection.
   const phone = usePhone()
+  const visibleArea = useVisibleArea(phone)
   const [selecting, setSelecting] = useState(false)
   const showChecks = !phone || selecting
   const list = useRef<HTMLDivElement>(null)
+  const sourceSection = useRef<HTMLElement>(null)
+  const errorAlert = useRef<HTMLDivElement>(null)
+  const listInput = useRef<HTMLTextAreaElement>(null)
   const disposed = useRef(false)
   // The background work reads these rather than the render's values, which may be a step behind.
   const reviewNow = useRef(review)
@@ -204,9 +214,20 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
       controller.current.abort()
     }
   }, [])
-  // Each step starts at the top. So does a new error, which shows there, since Continue can be used from further down.
-  useEffect(() => { window.scrollTo(0, 0) }, [step])
-  useEffect(() => { if (error) window.scrollTo(0, 0) }, [error])
+  // Each step starts at the top.
+  useEffect(() => { window.scrollTo(0, 0) }, [step, origin])
+  // An error shows below what caused it, so nothing moves. It's brought into view, clear of the bar of buttons.
+  useEffect(() => { if (error) errorAlert.current?.scrollIntoView({ block: 'nearest' }) }, [error])
+
+  // Choosing where the books come from, or going back to the choices. The button used is gone, so focus moves to what
+  // replaced it. A pasted list and its files are kept.
+  function chooseOrigin(next: Origin | null) {
+    setError('')
+    flushSync(() => setOrigin(next))
+    // On larger screens the box is ready to paste into. On phones that would open the keyboard over the page.
+    const target = next === 'list' && !phone ? listInput : sourceSection
+    target.current?.focus({ preventScroll: true })
+  }
 
   function setReview(update: Record<number, Review>) {
     reviewNow.current = update
@@ -240,6 +261,8 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
   async function importCsv(file: File | undefined) {
     if (csvInput.current) csvInput.current.value = ''
     if (!file) return
+    // Cleared first, so a second wrong file is announced again.
+    setError('')
     try {
       const { rows } = readLibraryCsv(await file.text())
       if (!rows.length) throw new Error('This export has no books in it.')
@@ -370,7 +393,7 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
     const results = await searchMany(batch.map(row => importValues(row).book), signal)
     if (current !== generation.current) return
     for (const row of batch) {
-      const match = bestMatch(importValues(row).book, results)
+      const match = pastedBatchMatch(importValues(row).book, results)
       if (match) setOutcome(row.id, { book: match.book, match, message: 'Matched' })
       else searchAlone.current.add(row.id)
     }
@@ -378,7 +401,7 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
 
   const matchAlone = (row: ImportRow) => run([row.id], async signal => {
     const current = generation.current
-    const { match, message } = await findMatch(importValues(row).book, signal)
+    const { match, message } = await findPastedMatch(importValues(row).book, signal)
     if (current === generation.current) setOutcome(row.id, { book: match?.book, match, message })
   })
 
@@ -455,6 +478,7 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
     // a completion year is set to this year.
     setRows(parsed.map((row, id) => withStatus({ ...row, id }, row.status || 'finished')))
     setReview({})
+    setResolved(new Set())
     setSaved([])
     setSelected(new Set())
     setResult('')
@@ -473,9 +497,9 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
   }
 
   // A match chosen by hand. Its details are fetched with the others once you leave Match.
-  function selectMatch(match: Result) {
-    if (!selection) return
-    setOutcome(selection.id, { book: match.book, match, message: 'Selected' })
+  function selectMatch(row: ImportRow, match: Result) {
+    if (needsMatch(row)) setResolved(current => new Set(current).add(row.id))
+    setOutcome(row.id, { book: match.book, match, message: 'Selected' })
     setSelection(null)
   }
 
@@ -516,7 +540,7 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
       return outcome?.match && !outcome.detailed && entry ? [{ entered: importValues(row).book, match: outcome.match, entry }] : []
     }))
     generation.current++
-    setStep('source'); setSource(''); attachments.forEach(item => removeAttachment(item.id)); setRows([]); setReview({}); setSaved([])
+    setStep('source'); setOrigin(null); setSource(''); attachments.forEach(item => removeAttachment(item.id)); setRows([]); setReview({}); setSaved([])
     savedEntries.current.clear(); setResult(''); setFailures([]); setError(''); setOpenLibraryDown(false)
   }
 
@@ -524,68 +548,77 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
   const needsMatch = (row: ImportRow) => !review[row.id]?.book && (!!review[row.id] || !row.title.trim() || openLibraryDown)
   // For the Match step's summary: books Open Library matched, and checked books it couldn't.
   const matchedRows = candidates.filter(row => review[row.id]?.book).length
-  const needsReview = candidates.filter(row => !review[row.id]?.book).length
+  const needsReview = candidates.filter(needsMatch).length
   const byStatus = (Object.keys(statuses) as Status[]).map(status => ({ status, count: candidates.filter(row => row.status === status).length }))
   const finishedImport = step === 'import' && !busy && !!result
 
-  const actions = step === 'source' ? <>
-    <Button variant="ghost" className="md:-ml-2.5" onClick={close}>Cancel</Button>
-    <Button disabled={reading || (!source.trim() && !attachments.some(item => item.status === 'done'))} onClick={startReview}>Continue</Button>
-  </> : step === 'match' ? <>
-    {/* Matches can only be changed on this step, so Continue waits until every book has been checked. */}
-    <Button variant="outline" onClick={() => setStep('source')}>Back</Button>
-    <Button disabled={matching} onClick={() => setStep('review')}>Continue</Button>
-  </> : step === 'review' ? <>
-    <Button variant="outline" disabled={busy} onClick={() => setStep('match')}>Back</Button>
-    <Button disabled={busy || !!reviewReason} onClick={() => setStep('confirm')}>Continue</Button>
-  </> : step === 'confirm' ? <>
-    <Button variant="outline" onClick={() => setStep('review')}>Back</Button>
-    <Button disabled={!!reviewReason} onClick={() => void runImport()}>Start import</Button>
-  </> : finishedImport ? null : <>
-    <Button variant="ghost" className="md:-ml-2.5" asChild><a href="#all">Keep browsing</a></Button>
+  // Buttons fixed to the bottom of a phone's screen are shadcn's large size.
+  const size = phone ? 'lg' : 'default'
+  // Details still on their way keep coming after Import more. Closing the page would stop them, so until they're in,
+  // View library leaves it open in the background.
+  const finishActions = <>
+    <Button size={size} variant="outline" onClick={restart}>Import more</Button>
+    {matching || detailing || carried.current.length > 0 ? <Button size={size} asChild><a href="#all">View library</a></Button>
+      : <Button size={size} onClick={done}>View library</Button>}
   </>
+  const chooseFile = <Button size={size} onClick={() => csvInput.current?.click()}><FileText /> Choose CSV file</Button>
 
-  // On phones the page starts right under the fixed bar (its top padding, a 32px button, 8px and its 1px border),
-  // then the same 32px above the stepper as below it.
-  // On phones the bar below carries the title, so the page's own header is for screen readers only.
-  return <Page title="Import library" description="Bring in your reading history, check it, then add it to your library."
+  const back = step === 'source' ? origin && (() => chooseOrigin(null)) : step === 'match' ? () => setStep('source')
+    : step === 'review' ? () => setStep('match') : step === 'confirm' ? () => setStep('review') : null
+  const backDisabled = step === 'review' && busy
+
+  // The main action, in a bar at the bottom. On larger screens Back (or Cancel, on the opening choices) is at its start;
+  // on phones that's in the top bar, and this one also holds the actions that larger screens show in the page: choosing
+  // the file, and what to do once finished.
+  const action = step === 'source' && !origin ? null
+    : step === 'source' && origin !== 'list' ? phone && chooseFile
+    : step === 'source' ? <Button size={size} disabled={reading || (!source.trim() && !attachments.some(item => item.status === 'done'))} onClick={startReview}>Continue</Button>
+    // Matches can only be changed on this step, so Continue waits until every book has been checked.
+    : step === 'match' ? <Button size={size} disabled={matching} onClick={() => setStep('review')}>
+      {matching && !paused ? <><Spinner role={undefined} aria-hidden="true" /> Matching <span className="tabular-nums">{checked} of {toMatch.length}</span></> : 'Continue'}
+    </Button>
+    : step === 'review' ? <Button size={size} disabled={busy || !!reviewReason} onClick={() => setStep('confirm')}>Continue</Button>
+    : step === 'confirm' ? <Button size={size} disabled={!!reviewReason} onClick={() => void runImport()}>Start import</Button>
+    : finishedImport ? phone && finishActions
+    : <Button size={size} variant={phone ? 'outline' : 'ghost'} className="md:-ml-2.5" asChild><a href="#all">Keep browsing</a></Button>
+  const leave = phone ? null : back ? <Button variant="outline" disabled={backDisabled} onClick={back}>Back</Button>
+    : step === 'source' && <Button variant="ghost" className="-ml-2.5" onClick={close}>Cancel</Button>
+  const progress = { current: step, started: step !== 'source' || !!origin, complete: finishedImport }
+
+  // On phones a fixed top bar carries the title, so the page's own header is for screen readers only. The page starts
+  // under that bar (its top padding, a 32px row, 16px, the 4px progress bar and 16px), 32px below the progress bar.
+  return <Page title="Import library"
     headerClassName="max-md:sr-only"
-    className="import-page flex flex-col max-md:-mt-(--bar-top) max-md:pt-[calc(var(--bar-top)_+_41px_+_2rem)]">
-    {/* On phones the buttons sit in a bar fixed to the top, like the add highlight page; larger screens keep them at the bottom. */}
-    {/* The back or cancel button sits on the left, the title in the middle and the next step on the right. */}
-    <div className="fixed inset-x-0 top-0 z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-b bg-background/95 px-4 pt-(--bar-top) pb-2 backdrop-blur md:hidden
-      [&>*]:row-start-1 [&>:nth-child(2)]:col-start-1 [&>:nth-child(2)]:justify-self-start [&>:nth-child(3)]:col-start-3 [&>:nth-child(3)]:justify-self-end">
-      <span aria-hidden="true" className="col-start-2 flex h-8 items-center font-serif text-lg font-normal leading-tight">Import</span>
-      {actions}
-    </div>
-    <div className="mb-8 md:-mt-2"><Stepper current={step} complete={finishedImport} /></div>
+    className="import-page flex flex-col max-md:-mt-(--bar-top) max-md:pt-[calc(var(--bar-top)_+_68px_+_1rem)]">
+    {/* The progress bar sits in the top bar, lined up with the page's content, so it stays in view. */}
+    {phone ? <div className="fixed inset-x-0 top-0 z-10 bg-background/95 px-7 pt-(--bar-top) pb-4 backdrop-blur">
+      <div className="mb-4 grid h-8 grid-cols-[1fr_auto_1fr] items-center">
+        {back ? <Button variant="ghost" size="icon" className="-ml-2" aria-label="Back" disabled={backDisabled} onClick={back}><ChevronLeft /></Button>
+          : !progress.started && <Button variant="ghost" className="-ml-2.5 justify-self-start" onClick={close}>Cancel</Button>}
+        <span aria-hidden="true" className="col-start-2 font-serif text-lg font-normal leading-tight">Import</span>
+      </div>
+      <StepProgress {...progress} />
+    </div> : <StepProgress {...progress} className="mb-8 max-w-xl" />}
 
     <div className="flex flex-1 flex-col pb-6 md:pb-20">
-      {step === 'source' && <div className="grid grid-cols-1 gap-8">
-        {error && <Alert variant="destructive"><CircleAlert /><AlertDescription>{error}</AlertDescription></Alert>}
+      {step === 'source' && <div className="grid grid-cols-1 gap-4">
+        {!origin && <ScreenCenter><section ref={sourceSection} tabIndex={-1} aria-label="Where are your books?" className="w-full max-w-xl outline-none">
+          <Choices columns={3}>
+            {origins.map(({ id, label, icon }) => <Choice key={id} onClick={() => chooseOrigin(id)}>{icon}{label}</Choice>)}
+          </Choices>
+        </section></ScreenCenter>}
         {/* Another app's library export: choosing the file starts matching straight away. */}
-        <Field>
-          <FieldTitle>From another app</FieldTitle>
+        {origin && origin !== 'list' && <section ref={sourceSection} tabIndex={-1} aria-label={'Import from ' + origin} className="grid justify-items-start gap-4 outline-none">
+          <ol className="grid list-decimal gap-2 pl-5 text-sm text-muted-foreground">
+            {csvSources[origin].steps.map(text => <li key={text}>{text}</li>)}
+          </ol>
           <input ref={csvInput} type="file" hidden aria-label="Library export"
             accept=".csv,text/csv" onChange={event => void importCsv(event.target.files?.[0])} />
-          <ItemGroup className="gap-2">
-            {(Object.entries(csvSources) as [CsvSource, typeof csvSources[CsvSource]][]).map(([name, { instructions }]) =>
-              <Item key={name} variant="outline">
-                <ItemContent>
-                  <ItemTitle>{name}</ItemTitle>
-                  {/* These are steps to follow, so they're never cut short. */}
-                  <ItemDescription className="line-clamp-none">{instructions}</ItemDescription>
-                </ItemContent>
-                {/* On phones the button goes below, so the instructions get the full width. */}
-                <ItemActions className="max-md:basis-full">
-                  <Button variant="outline" size="sm" aria-label={'Choose ' + name + ' export'} onClick={() => csvInput.current?.click()}>Choose CSV</Button>
-                </ItemActions>
-              </Item>)}
-          </ItemGroup>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor={listId}>Paste a list</FieldLabel>
-          <FieldDescription>One book per line. Or add PDF, text, or markdown files.</FieldDescription>
+          {!phone && chooseFile}
+        </section>}
+        {origin === 'list' && <section ref={sourceSection} tabIndex={-1} aria-label="Paste a list" className="max-w-xl outline-none"><Field>
+          <FieldLabel htmlFor={listId} className="sr-only">Paste a list</FieldLabel>
+          <FieldDescription id={listId + '-hint'}>One book per line.</FieldDescription>
           <input ref={attachInput} type="file" multiple hidden aria-label="Files"
             accept=".md,.markdown,.txt,.pdf,text/markdown,text/plain,application/pdf" onChange={event => void addAttachments([...(event.target.files ?? [])])} />
           <InputGroup>
@@ -602,60 +635,61 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
                       {item.status === 'error' && <ItemDescription className="text-destructive">{item.message}</ItemDescription>}
                     </ItemContent>
                     <ItemActions>
-                      <Button variant="ghost" size="icon-xs" aria-label={'Remove ' + item.name} disabled={item.status === 'reading'}
-                        onClick={() => removeAttachment(item.id)}><X /></Button>
+                      <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-xs" aria-label={'Remove ' + item.name} disabled={item.status === 'reading'}
+                        onClick={() => removeAttachment(item.id)}><X /></Button></TooltipTrigger><TooltipContent>Remove</TooltipContent></Tooltip>
                     </ItemActions>
                   </Item>
                 </li>)}
               </ul>
             </InputGroupAddon>}
-            <InputGroupTextarea id={listId} value={source} className="max-h-[50dvh]" onChange={event => { setSource(event.target.value); setError('') }}
-              placeholder={'The Left Hand of Darkness — Ursula K. Le Guin\nWalden — Henry David Thoreau'} />
-            <InputGroupAddon align="block-end">
+            {/* Tall enough to look like the place for a list. A long one scrolls inside the box, clear of its edges, and on
+              phones the box stops above the button at the bottom, or the keyboard. */}
+            <InputGroupTextarea id={listId} ref={listInput} aria-describedby={listId + '-hint'} value={source} className="mt-2 max-h-[50dvh] min-h-40 py-0"
+              style={{ maxHeight: visibleArea && `calc(${visibleArea.height}px - var(--safe-top) - env(safe-area-inset-bottom) - 18rem)` }}
+              onChange={event => { setSource(event.target.value); setError('') }}
+              placeholder={'Walden — Henry David Thoreau\nBeloved — Toni Morrison'} />
+            <InputGroupAddon align="block-end" className="pt-3">
               <InputGroupButton variant="outline" size="sm" onClick={() => attachInput.current?.click()}><Paperclip /> Add files</InputGroupButton>
             </InputGroupAddon>
           </InputGroup>
-        </Field>
+        </Field></section>}
+        {error && <div ref={errorAlert} className="max-w-xl scroll-mb-24"><Alert variant="destructive"><CircleAlert /><AlertDescription>{error}</AlertDescription></Alert></div>}
       </div>}
 
       {step === 'match' && <div className="grid gap-4">
-        {/* Stock shadcn alerts, with a title, description and action. */}
-        {matching ? <Alert role="status"><Spinner />
-          <AlertTitle>Matching books <span className="font-normal text-muted-foreground tabular-nums">{checked} of {toMatch.length}</span></AlertTitle>
-          <AlertDescription>{paused ? 'Paused. Resume it from Activity in Settings.' : 'Finding covers and details for each book.'}</AlertDescription>
-        </Alert> : !openLibraryDown && candidates.length > 0 && <Alert role="status">{needsReview ? <CircleAlert /> : <CircleCheck />}
-          <AlertTitle>{plural(matchedRows, 'book') + ' matched'}</AlertTitle>
-          {needsReview > 0 && <AlertDescription>{needsReview + (needsReview === 1 ? ' needs' : ' need') + ' review. Choose a match to get each book’s cover and details.'}</AlertDescription>}
+        {/* Alerts are only for what the page doesn't show. The headings count the books, and the button at the bottom counts
+          them as they're matched, so those are announced for screen readers alone. */}
+        <p role="status" className="sr-only">{matching ? 'Matching books' : plural(matchedRows, 'book') + ' matched' + (needsReview ? `, ${needsReview} to review` : '')}</p>
+        {matching && paused && <Alert role="status" className="has-data-[slot=alert-action]:pr-2.5"><Pause />
+          <AlertTitle className="pr-24">Matching is paused</AlertTitle>
+          <AlertAction className="top-0.5"><Button variant="ghost" onClick={togglePause}><Play /> Resume</Button></AlertAction>
         </Alert>}
         {openLibraryDown && <Alert className="has-data-[slot=alert-action]:pr-2.5"><CircleAlert />
           <AlertTitle className="pr-22">Open Library didn’t respond</AlertTitle>
-          <AlertDescription>Retry, or continue and unmatched books will be added as entered.</AlertDescription>
+          <AlertDescription>Retry, or continue and add unmatched books as you entered them.</AlertDescription>
           <AlertAction className="top-0.5"><Button variant="ghost" onClick={retry}><RotateCw /> Retry</Button></AlertAction>
         </Alert>}
         {duplicateIds.size > 0 && <Alert role="status"><Info />
           <AlertTitle>{plural(duplicateIds.size, 'book') + ' already in your library will be skipped'}</AlertTitle>
         </Alert>}
         {/* Books needing review come first, then those matched. While matching runs, the books not checked yet follow;
-          if Open Library stops answering, they need review too. */}
+          if Open Library stops answering, they need review too. A book given a match by hand stays where it is. */}
         <div ref={list} className="grid gap-6">
         {([
-          ['Needs review', candidates.filter(row => needsMatch(row))],
-          ['Matched', candidates.filter(row => review[row.id]?.book)],
+          [needsReview ? 'Needs review' : 'Reviewed', candidates.filter(row => needsMatch(row) || resolved.has(row.id)), needsReview],
+          ['Matched', candidates.filter(row => review[row.id]?.book && !resolved.has(row.id))],
           ['Matching', candidates.filter(row => !needsMatch(row) && !review[row.id])],
-        ] as const).map(([heading, group]) => group.length > 0 && <section key={heading}>
-        <div className="import-bulk border-b"><h2 className="font-sans text-sm font-medium">{heading} <span className="font-normal text-muted-foreground tabular-nums">({group.length})</span></h2></div>
+        ] as [string, ImportRow[], number?][]).map(([heading, group, count]) => group.length > 0 && <section key={heading === 'Reviewed' ? 'Needs review' : heading}>
+        <div className="import-bulk border-b"><h2 className="font-sans text-sm font-medium">{heading} <span className="font-normal text-muted-foreground tabular-nums">({count || group.length})</span></h2></div>
         <ItemGroup className="gap-0 has-data-[size=sm]:gap-0">
           {group.map((row, index) => {
             const outcome = review[row.id]
             const entered = importValues(row).book
-            const findMatch = () => { setSelection(row); setQuery([row.title, entered.authors[0]].filter(Boolean).join(' ')) }
+            const findMatch = () => { setSelection(row); setQuery(searchText(entered)) }
             const book = outcome?.book
-            // Three states: still matching, matched, and needing attention.
-            const attention = needsMatch(row)
-            const state = book ? 'Matched' : !attention ? 'Matching'
-              : !row.title.trim() ? 'Needs a match'
+            const problem = needsMatch(row) && (!row.title.trim() ? 'Needs a match'
               : !outcome || outcome.message === 'Metadata unavailable' ? "Couldn't check"
-              : outcome.message === 'No match found' ? 'No match found' : 'Needs a match'
+              : outcome.message === 'No match found' ? 'No match found' : 'Needs a match')
             const shown = book ?? entered
             return <Fragment key={row.id}>{index > 0 && <ItemSeparator className="my-0" />}<Item size="sm" className="px-0" data-row={row.id}>
               <ItemMedia className="shrink-0 self-start"><Cover book={shown} size="sm" /></ItemMedia>
@@ -663,12 +697,11 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
                 <ItemTitle className="wrap-anywhere">{shown.title || 'Untitled'}</ItemTitle>
                 <ItemDescription>{shown.authors.join(', ') || 'No author'}</ItemDescription>
               </ItemContent>
-              <ItemActions className="-mr-1.5 flex-wrap justify-end">
-                <span role="img" aria-label={state} title={state} className="flex size-8 items-center justify-center">
-                  {attention ? <CircleAlert className="size-4 text-destructive" /> : book ? <CircleCheck className="size-4 text-success" /> : <Spinner className="size-4 text-muted-foreground" />}
-                </span>
-                <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={'Edit match for ' + row.title} onClick={findMatch}><Pen /></Button></TooltipTrigger>
-                  <TooltipContent>Edit match</TooltipContent></Tooltip>
+              {/* Only a book with a problem is marked. A matched one is the normal state, so it only gets the pencil. */}
+              <ItemActions className="-mr-1.5">
+                {problem && <WithTooltip text={problem}><span role="img" aria-label={problem} className="grid size-7 place-items-center"><CircleAlert className="size-4 text-destructive" /></span></WithTooltip>}
+                {problem || book ? <WithTooltip text="Edit match"><Button variant="ghost" size="icon-sm" aria-label={'Edit match for ' + (row.title || 'untitled book')} onClick={findMatch}><Pen /></Button></WithTooltip>
+                  : <span className="grid size-7 place-items-center"><Spinner role="img" aria-label="Matching" className="text-muted-foreground" /></span>}
               </ItemActions>
             </Item></Fragment>
           })}
@@ -766,30 +799,27 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
               {failures.length > 0 && <Alert variant="destructive" className="text-left"><AlertDescription>
                 <ul className="list-disc pl-5">{failures.map(message => <li key={message}>{message}</li>)}</ul>
               </AlertDescription></Alert>}
-              <div className="flex flex-wrap justify-center gap-2">
-                {/* Details still on their way keep coming after Import more. Closing the page would stop them, so until
-                  they're in, View library leaves it open in the background. */}
-                <Button variant="outline" onClick={restart}>Import more</Button>
-                {matching || detailing || carried.current.length > 0 ? <Button asChild><a href="#all"><Library /> View library</a></Button>
-                  : <Button onClick={done}><Library /> View library</Button>}
-              </div>
+              {!phone && <div className="flex flex-wrap justify-center gap-2">{finishActions}</div>}
             </EmptyContent>
           </Empty>
         </ScreenCenter>}
       </div>}
     </div>
 
-    {/* On larger screens the buttons sit in a bar fixed to the bottom of the main area, beside the sidebar, lined up
-      with the page's content. */}
-    {actions && <div className="fixed right-0 bottom-0 left-(--content-offset) z-10 hidden border-t bg-background/95 px-[clamp(1.65rem,4vw,4.4rem)] backdrop-blur md:block">
-      <div className="mx-auto flex max-w-(--page-width) flex-wrap items-center justify-between gap-2 py-3">
-        {actions}
+    {/* The buttons sit in a bar fixed to the bottom, and the page scrolls under it. On phones they
+      share the full width, and the bar rises above the keyboard. On larger screens the bar is beside the sidebar, lined
+      up with the page's content. */}
+    {(leave || action) && <div style={{ bottom: visibleArea?.below }}
+      className="fixed right-0 bottom-0 left-(--content-offset) z-10 border-t bg-background/95 backdrop-blur max-md:left-0 max-md:px-7 md:px-[clamp(1.65rem,4vw,4.4rem)]">
+      <div className={'mx-auto flex max-w-(--page-width) items-center justify-between gap-2 py-3 max-md:*:flex-1'
+        + (visibleArea?.below ? '' : ' max-md:pb-[max(.75rem,env(safe-area-inset-bottom))]')}>
+        {leave}{action}
       </div>
     </div>}
 
     {selection && <Modal title="Edit match" description={selection.title} close={() => setSelection(null)} className="h-[min(600px,90dvh)]">
       <SearchField aria-label="Search for a matching book" value={query} onChange={e => setQuery(e.target.value)} />
-      <SearchResults query={query} select={selectMatch} fill />
+      <SearchResults query={query} select={match => selectMatch(selection, match)} fill />
     </Modal>}
   </Page>
 }

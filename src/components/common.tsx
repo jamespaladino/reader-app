@@ -28,6 +28,17 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 // Holster's serif headings for dialog and sheet titles.
 export const headingTitle = 'font-serif text-2xl font-normal leading-tight tracking-tight'
 
+// Large choices: picking one of a few options when that's the main thing on the screen, or a short set of named apps.
+// They stack at full width on phones and share rows on larger screens. The rules for them are in AGENTS.md.
+export function Choices({ columns, className, ...props }: ComponentProps<'div'> & { columns?: 2 | 3 }) {
+  return <div className={cn('grid w-full max-w-xl gap-2', columns === 3 ? 'md:grid-cols-3' : 'md:grid-cols-2', className)} {...props} />
+}
+
+// One of them: an icon beside a short label. `asChild` makes it a link.
+export function Choice({ className, ...props }: Omit<ComponentProps<typeof Button>, 'variant' | 'size'>) {
+  return <Button variant="outline" className={cn('h-14 gap-2 bg-transparent dark:bg-transparent dark:hover:bg-muted', className)} {...props} />
+}
+
 // Whether the screen is phone-sized. Read synchronously on first render so a drawer doesn't start as a dialog.
 const phoneQuery = '(max-width: 767px)'
 export function usePhone() {

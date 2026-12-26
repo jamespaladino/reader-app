@@ -3,6 +3,23 @@
 One line per decision, newest first: the date, what was decided and why. Include
 reverts and anything that was rejected, since git records what changed but not why.
 
+- 2026-12-26: Import's Match step shows an alert only for something the page doesn't already show, at James's request:
+  matching is paused, Open Library is down, or books will be skipped. The headings give the counts, and Continue
+  counts books as they're matched. Matched books lost their green tick, since matched is the normal state.
+  A Find match button on unmatched books was tried and rejected: James prefers the pencil on every book, and a red
+  icon only on books with problems. Showing the best guess on the row, with a Use button and what the list said, was
+  also tried and rejected: he prefers just the title and author, with the pencil to pick the book.
+  A book given a match by hand stays in its section, so it doesn't jump down the list.
+- 2026-12-26: Import shows its progress as a plain bar instead of five numbered steps, and on phones its main actions moved
+  from the top bar to a bar fixed at the bottom, at James's request, because they're easier to reach there.
+  Back is a chevron at the top left there, as on other phone pages, and the bar lines up with the page's content.
+  The opening choices show it too, and sit in the middle of the screen.
+- 2026-12-26: Large choices share one component and one size, 56px, and stack at full width on phones, at James's request.
+  He chose the smallest of three sizes. Import, Recommendations and Settings → MCP had each styled their own.
+  Fiction and Nonfiction became pills like the other answers in Guide me, to keep it simpler.
+- 2026-12-26: Import opens on three choices, Goodreads, StoryGraph and Paste a list, at James's request, because it's one of
+  the first things a new reader sees. The export steps, paste box and files show once one is chosen. The
+  intro line and obvious headings went too, and errors show below what caused them, so nothing moves.
 - 2026-12-25: The published site updates only after every check passes, including the acceptance tests. Before, the
   deploy ran only the unit tests, and didn't wait for the rest. The Supabase functions are still deployed by hand.
 - 2026-12-23: AI on the published site runs in a Supabase function rather than on Cloudflare, because sign-in and the
