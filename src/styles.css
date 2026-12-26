@@ -342,6 +342,8 @@ body[data-entry-page] .mobile-bar { display: none !important; }
 /* In the home screen app iOS blurs a strip below the status bar, so phone pages start lower, clear of it. */
 @media (max-width: 767px) and (display-mode: standalone) { :root { --bar-top: calc(var(--safe-top) + 1.65rem); } }
 
+@keyframes detail-status-fade { from { opacity: 0; } }
+
 @media (max-width: 1050px) {
   .books.grid { grid-template-columns: repeat(auto-fill,minmax(min(100%, 180px),1fr)); gap: 1rem; }
 }
@@ -381,6 +383,18 @@ body[data-entry-page] .mobile-bar { display: none !important; }
   /* Only iOS has this property. Elsewhere there's no status bar to colour, and the strip would show as a line. */
   @supports (-webkit-touch-callout: none) {
     .detail-status-bar { display: block; position: fixed; z-index: 1; inset: 0 0 auto; height: .5rem; pointer-events: none; background: var(--cover-top); }
+    /* Once the page scrolls, the colour thins out below the strip and blurs what passes under it, so the strip has no
+       hard edge. At the top of the page the backdrop does this already, so it fades in with the first few lines. */
+    .detail-status-bar::after {
+      content: ""; position: absolute; inset: 100% 0 auto; height: 3.25rem;
+      background: linear-gradient(to bottom, var(--cover-top), color-mix(in srgb, var(--cover-top) 78%, transparent) 25%,
+        color-mix(in srgb, var(--cover-top) 38%, transparent) 55%, color-mix(in srgb, var(--cover-top) 10%, transparent) 80%, transparent);
+      -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+      -webkit-mask-image: linear-gradient(to bottom, #000 50%, transparent); mask-image: linear-gradient(to bottom, #000 50%, transparent);
+    }
+    @supports (animation-timeline: scroll()) {
+      .detail-status-bar::after { animation: detail-status-fade linear both; animation-timeline: scroll(root); animation-range: 0 4rem; }
+    }
   }
   .detail-backdrop {
     /* Centred on the screen at its full width (the page is centred too), so it reaches both edges without widening
