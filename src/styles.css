@@ -370,44 +370,32 @@ body[data-entry-page] .mobile-bar { display: none !important; }
   .main-content { margin: 0; padding: var(--bar-top) 1rem calc(5rem + env(safe-area-inset-bottom)); }
   .page-heading p { font-size: .91rem; }
   .page { --page-inset: .75rem; }
-  /* The book's cover, blurred, behind the top of the page from the screen's edges and top; it fades out below the
-     buttons. Its height is set from the page. */
-  .detail-page { position: relative; isolation: isolate; }
+  /* The book's cover, blurred, stays still behind the page while the content scrolls over it, and fades into the page's
+     background below the buttons. Its height is set from the page. It starts a little below the top: iOS paints the
+     status bar solid, hiding what scrolls behind it, when anything fixed is within about 8px of the top.
+     --cover-strength is how much of the cover shows. These suit any cover; BookDetail sets the most each one allows. */
+  .detail-page { position: relative; isolation: isolate; --muted-foreground: color-mix(in oklab, var(--foreground) 90%, var(--background)); }
+  html { --cover-strength: var(--cover-light, .42); }
+  html[data-theme="dark"] { --cover-strength: var(--cover-dark, .24); }
   .detail-backdrop {
-    /* Centred on the screen at its full width (the page is centred too), so it reaches both edges without widening
-       the page. */
-    position: absolute; z-index: -1; pointer-events: none; overflow: hidden;
-    top: calc(-1 * var(--bar-top)); left: 50%; width: 100vw; transform: translateX(-50%);
-    /* An eased fade, so the colour thins out gradually rather than in a straight ramp. The top
-       stays solid. */
-    mask-image: linear-gradient(to bottom, #000 30%, rgb(0 0 0 / .9) 42%, rgb(0 0 0 / .72) 54%, rgb(0 0 0 / .5) 66%,
-      rgb(0 0 0 / .3) 77%, rgb(0 0 0 / .14) 87%, rgb(0 0 0 / .04) 95%, transparent);
+    position: fixed; z-index: -1; pointer-events: none; overflow: hidden; top: .75rem; left: 0; right: 0;
+    /* An eased fade, so the colour thins out gradually rather than in a straight ramp. */
+    --fade: #000 45%, rgb(0 0 0 / .9) 54%, rgb(0 0 0 / .72) 63%, rgb(0 0 0 / .5) 72%, rgb(0 0 0 / .3) 81%, rgb(0 0 0 / .14) 89%, rgb(0 0 0 / .04) 96%, transparent;
+    /* Without the cover's colour the status bar keeps the page's background, so the top fades too. */
+    mask-image: linear-gradient(to bottom, transparent, #000 4rem, var(--fade));
   }
-  /* Already blurred when it's drawn (see CoverBlur): a CSS blur this large held up the page for most of a second on iPhone. */
-  .detail-backdrop canvas { width: 100%; height: 100%; filter: saturate(1.4); transform: scale(1.6); opacity: .6; }
-  /* Fully opaque in dark mode, and a little darker so white text stays readable on pale covers. */
-  [data-theme="dark"] .detail-backdrop canvas { opacity: 1; filter: saturate(1.4) brightness(.7); }
-  /* Once the cover's colour is known, BookDetail puts it on <html>, and it becomes the page's own background: it reaches
-     behind the status bar and stays still while the content scrolls over it. Ask and Note cover the page, so they keep
-     their own. Its lightness is limited, so text stays readable on any cover. */
-  html[data-cover] { --cover-mix: color-mix(in srgb, var(--cover-color) 60%, var(--background)); --cover-top: var(--cover-mix); }
-  html[data-cover][data-theme="dark"] { --cover-mix: color-mix(in srgb, var(--cover-color) 70%, black); }
-  @supports (color: oklch(from red l c h)) {
-    html[data-cover] { --cover-top: oklch(from var(--cover-mix) max(l, .74) c h); }
-    html[data-cover][data-theme="dark"] { --cover-top: oklch(from var(--cover-mix) min(l, .43) c h); }
-  }
+  /* Already blurred when it's drawn (see CoverBlur): a CSS blur this large held up the page for most of a second on iPhone.
+     Enlarged a little, because the blur thins out at its edges. */
+  .detail-backdrop canvas { width: 100%; height: 100%; filter: saturate(1.4); transform: scale(1.25); opacity: var(--cover-strength); }
+  /* Once the cover's colour is known, BookDetail puts it on <html>, and it becomes the page's own background, so it reaches
+     behind the status bar. Ask and Note cover the page, so they keep their own. */
+  html[data-cover] { --cover-top: color-mix(in srgb, var(--cover-color) calc(var(--cover-strength) * 100%), var(--background)); }
   html[data-cover]:not(:has(body[data-entry-page])) { background: var(--cover-top); }
   html[data-cover]:not(:has(body[data-entry-page])) :is(body, main) { background: transparent; }
-  html[data-cover] .detail-page { --muted-foreground: color-mix(in oklab, var(--foreground) 85%, var(--background)); }
-  /* The rest of the page's background, just as still. It and the backdrop start a little below the top: iOS paints the
-     status bar solid, hiding what scrolls behind it, when anything fixed is within about 8px of the top. */
   html[data-cover] .detail-page::before { content: ""; position: fixed; z-index: -1; inset: .75rem 0 0; background: var(--background); }
-  html[data-cover] .detail-backdrop { position: fixed; top: .75rem; background: var(--cover-top); }
-  /* The blurred cover only lightens that colour, or darkens it in dark mode, so it stays within the same limit. */
-  html[data-cover] .detail-backdrop canvas { mix-blend-mode: lighten; }
-  html[data-cover][data-theme="dark"] .detail-backdrop canvas { mix-blend-mode: darken; }
-  /* The backdrop starts in the page's colour, so there's no line between them. */
-  html[data-cover] .detail-backdrop::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 40%; background: linear-gradient(to bottom, var(--cover-top) .5rem, transparent); }
+  html[data-cover] .detail-backdrop { background: var(--background); mask-image: linear-gradient(to bottom, var(--fade)); }
+  /* It starts in the page's colour, so there's no line between them. */
+  html[data-cover] .detail-backdrop::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 6rem; background: linear-gradient(to bottom, var(--cover-top), transparent); }
   /* A fine film grain over the colour, faded out with it by the mask. */
   .detail-backdrop::after {
     content: ""; position: absolute; inset: 0; opacity: .22; mix-blend-mode: overlay;

@@ -519,25 +519,47 @@ export function backdropCover(url: string) {
   return loadedCovers.has(url) ? url : mediumCover(url)
 }
 
-// Each loaded cover's colour, by its medium image, so it's known whichever size loaded first.
-const coverColors = new Map<string, string>()
+// Each loaded cover's colour, by its medium image, so it's known whichever size loaded first. With it, how strongly the
+// book page can show the cover in light and dark mode, from 0 to 1, and keep the text over it readable.
+type CoverTint = { color: string; light: number; dark: number }
+const coverTints = new Map<string, CoverTint>()
 const colorListeners = new Set<() => void>()
+
+const luminance = (color: number[]) => color.reduce((sum, value, i) => {
+  const c = value / 255
+  return sum + (c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4) * [.2126, .7152, .0722][i]
+}, 0)
+
+// The most of the cover, up to .8, that leaves every part of it readable once mixed with the page's background.
+function coverStrength(parts: number[][], background: number, readable: (value: number) => boolean) {
+  let strength = .8
+  while (strength > .2 && !parts.every(part => readable(luminance(part.map(value => value * strength + background * (1 - strength)))))) strength -= .02
+  return Math.round(strength * 100) / 100
+}
 
 // The average colour of the top of a cover, as saturated as the book page's backdrop shows it. Read from the image as it
 // loads, so it's ready with the picture, and usually from the library before the book is opened.
 function readCoverColor(url: string, image: HTMLImageElement) {
   const key = mediumCover(url)
-  if (coverColors.has(key) || !image.crossOrigin) return
+  if (coverTints.has(key) || !image.crossOrigin) return
   const canvas = document.createElement('canvas')
-  canvas.width = 8
-  canvas.height = 12
+  canvas.width = 6
+  canvas.height = 9
   const context = canvas.getContext('2d', { willReadFrequently: true })
   if (!context) return
-  context.drawImage(image, 0, 0, 8, 12)
-  const { data } = context.getImageData(0, 0, 8, 6)
-  const [r, g, b] = [0, 1, 2].map(channel => data.reduce((sum, value, i) => i % 4 === channel ? sum + value : sum, 0) / (data.length / 4))
-  const grey = 0.213 * r + 0.715 * g + 0.072 * b
-  coverColors.set(key, `rgb(${[r, g, b].map(value => Math.round(Math.min(255, Math.max(0, grey + (value - grey) * 1.4)))).join(' ')})`)
+  context.drawImage(image, 0, 0, 6, 9)
+  const { data } = context.getImageData(0, 0, 6, 9)
+  const saturated = ([r, g, b]: number[]) => {
+    const grey = 0.213 * r + 0.715 * g + 0.072 * b
+    return [r, g, b].map(value => Math.min(255, Math.max(0, grey + (value - grey) * 1.4)))
+  }
+  const parts = Array.from({ length: 54 }, (_, i) => saturated([...data.slice(i * 4, i * 4 + 3)]))
+  const top = [0, 1, 2].map(channel => Math.round(parts.slice(0, 18).reduce((sum, part) => sum + part[channel], 0) / 18))
+  coverTints.set(key, {
+    color: `rgb(${top.join(' ')})`,
+    light: coverStrength(parts, 245, value => value >= .28),
+    dark: coverStrength(parts, 25, value => value <= .1),
+  })
   colorListeners.forEach(listener => listener())
 }
 
@@ -546,10 +568,10 @@ function listenForColors(listener: () => void) {
   return () => { colorListeners.delete(listener) }
 }
 
-// A cover's colour, or '' until it has loaded. It stays '' for covers from sites that don't let the page read their
-// pixels, such as Google Books.
-export function useCoverColor(url: string) {
-  return useSyncExternalStore(listenForColors, () => coverColors.get(mediumCover(url)) ?? '')
+// A cover's colour and strengths, once it has loaded. There are none for covers from sites that don't let the page read
+// their pixels, such as Google Books.
+export function useCoverTint(url: string) {
+  return useSyncExternalStore(listenForColors, () => coverTints.get(mediumCover(url)))
 }
 
 // A cover's <img>. Open Library's are asked for with CORS so their colour can be read, and without it if that fails.
@@ -560,15 +582,16 @@ export function CoverPicture({ url, onError, ...props }: Omit<ComponentProps<'im
     onError={() => { if (readable) setReadable(false); else onError?.() }} />
 }
 
-// A cover heavily blurred, for the colour behind the book page. It's blurred once on a tiny canvas that the browser then
-// stretches, by adding up shifted, weighted copies: across, then down. That works for covers whose pixels can't be read.
+// A cover blurred for behind the book page, softly enough that its shapes and colours still show. It's blurred once on a
+// tiny canvas that the browser then stretches, by adding up shifted, weighted copies: across, then down. That works for
+// covers whose pixels can't be read.
 export function CoverBlur({ url, height }: { url: string; height?: number }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const picture = useRef<HTMLDivElement>(null)
   const draw = () => {
     const target = canvas.current, image = picture.current?.querySelector('img')
     if (!target?.clientWidth || !image?.complete || !image.naturalWidth) return
-    const width = 20, scale = width / target.clientWidth, sigma = 72 * scale, reach = Math.ceil(sigma * 2.5)
+    const width = 48, scale = width / target.clientWidth, sigma = 22 * scale, reach = Math.ceil(sigma * 2.5)
     const size = { width, height: Math.max(1, Math.round(target.clientHeight * scale)) }
     const steps = Array.from({ length: reach * 2 + 1 }, (_, i) => i - reach)
     const weights = steps.map(step => Math.exp(-step * step / (2 * sigma * sigma)))

@@ -15,7 +15,7 @@ import { NotebookView } from './notebook'
 import { ConversationView } from './conversation-loader'
 import { EntryDialog } from './capture'
 import { statusIcons } from './status-icons'
-import { BookInfo, ChoicePicker, Cover, CoverBlur, backdropCover, FormField, Menu, MenuSub, useCoverColor } from './common'
+import { BookInfo, ChoicePicker, Cover, CoverBlur, backdropCover, FormField, Menu, MenuSub, useCoverTint } from './common'
 
 const ratings = [1, 2, 3, 4, 5] as const
 
@@ -97,15 +97,16 @@ export function BookDetail({ entry, back, backLabel = 'Library', remove, updateR
   const aboutId = useId()
   // Chosen once per cover, so the backdrop doesn't change when the large cover loads.
   const backdropUrl = useMemo(() => info.cover_url && /^https?:\/\//i.test(info.cover_url) ? backdropCover(info.cover_url) : '', [info.cover_url])
-  const coverColor = useCoverColor(backdropUrl)
+  const tint = useCoverTint(backdropUrl)
   // On phones it becomes the whole page's background (see styles.css), so it goes on <html>.
   useLayoutEffect(() => {
-    if (!coverColor) return
+    if (!tint) return
     const root = document.documentElement
+    const properties = { '--cover-color': tint.color, '--cover-light': String(tint.light), '--cover-dark': String(tint.dark) }
     root.dataset.cover = ''
-    root.style.setProperty('--cover-color', coverColor)
-    return () => { delete root.dataset.cover; root.style.removeProperty('--cover-color') }
-  }, [coverColor])
+    Object.entries(properties).forEach(([name, value]) => root.style.setProperty(name, value))
+    return () => { delete root.dataset.cover; Object.keys(properties).forEach(name => root.style.removeProperty(name)) }
+  }, [tint])
   const hasInfo = Boolean(info.description || info.publication_year || info.isbn || info.page_count || genres.length || subjects.length)
   const StatusIcon = statusIcons[reading.status]
   function selectStatus(status: Status) {
