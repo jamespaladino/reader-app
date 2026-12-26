@@ -260,7 +260,7 @@ function Questions({ model, close, search }: Pane) {
   if (model.unavailable) return <Unavailable title="Guide me" page={page} close={close} reason={model.unavailable} />
 
   return <FormSheet page={page} title="Guide me" close={close}
-    action={<Button onClick={search}>Search for books</Button>}>
+    actionAtBottom action={<Button size={page.root ? 'lg' : 'default'} onClick={search}>Search for books</Button>}>
     <section aria-label="Questions" className="grid grid-cols-1 gap-9 pt-2">{questions.map(question => {
       // A toggle rises when focused, so each group is isolated to keep it under the phone's top bar.
       return <div key={question.id} className="grid gap-3">

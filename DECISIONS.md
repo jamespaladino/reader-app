@@ -3,6 +3,7 @@
 One line per decision, newest first: the date, what was decided and why. Include
 reverts and anything that was rejected, since git records what changed but not why.
 
+- 2026-12-26: On phones, Guide me's Search for books is in a bar fixed to the bottom, as in Import, at James's request.
 - 2026-12-26: The new Search page (`SPEC-search.md`) opens on Recent, then Guide me and Ask, then the library's covers.
   Tried in mockups and rejected: recommendations waiting on opening, topics, and a row of more books by an author you've
   read. Guide me and Ask are rows with a chevron, chosen over large buttons, tiles and a question box, because they start a flow.
