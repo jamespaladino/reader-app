@@ -14,7 +14,7 @@ import { promptLimit } from '@/suggestions/requests'
 import { setNames, type Candidate, type SetId, type SetView, type SuggestionsModel, type Way, type Why } from '@/suggestions/types'
 import { MessageResponse } from './ai-elements/message'
 import { PromptInput, PromptInputBody, PromptInputFooter, PromptInputSubmit, PromptInputTextarea } from './ai-elements/prompt-input'
-import { AskSheet, BlankState, FormSheet, Page, PageLoader, usePhonePage } from './common'
+import { AskSheet, BlankState, Choice, Choices, choicesLayout, choiceStyle, FormSheet, Page, PageLoader, usePhonePage } from './common'
 import { count, LeftOut, ModelError } from './suggestions-shared'
 import { greyscale, ReadDialog, runAction, SuggestedBook, type ButtonAction } from './suggested-book'
 
@@ -140,9 +140,6 @@ function Classify({ model }: { model: SuggestionsModel }) {
   </div>
 }
 
-// A large choice, two to a row: the ways of asking, and Fiction and Nonfiction.
-const tile = 'min-h-24 text-base'
-
 // The first step: the two ways of asking, being compared.
 // Ask has the same icon as on a book's page.
 const ways: { way: Way; icon: LucideIcon; label: string }[] = [
@@ -151,10 +148,10 @@ const ways: { way: Way; icon: LucideIcon; label: string }[] = [
 ]
 
 function Ways({ choose }: { choose: (way: Way) => void }) {
-  return <section {...section('Ways to ask')} className={cn(sectionStyle, 'grid max-w-xl grid-cols-2 gap-2')}>
-    {ways.map(({ way, icon: Icon, label }) => <Button key={way} variant="outline" className={cn(tile, 'gap-2 bg-transparent dark:bg-transparent dark:hover:bg-muted')} onClick={() => choose(way)}>
-      <Icon aria-hidden="true" />{label}
-    </Button>)}
+  return <section {...section('Ways to ask')} className={cn(sectionStyle, 'max-w-xl')}>
+    <Choices>
+      {ways.map(({ way, icon: Icon, label }) => <Choice key={way} onClick={() => choose(way)}><Icon aria-hidden="true" />{label}</Choice>)}
+    </Choices>
   </section>
 }
 
@@ -201,16 +198,16 @@ function Questions({ model, close, search }: Pane) {
   return <FormSheet page={page} title="Guide me" close={close}
     action={<Button onClick={search}>Search for books</Button>}>
     <section aria-label="Questions" className="grid grid-cols-1 gap-9 pt-2">{questions.map(question => {
-      // Type is two large tiles side by side; the others are pills that wrap. A toggle rises when focused, so each
+      // Type is two large choices; the others are pills that wrap. A toggle rises when focused, so each
       // group is isolated to keep it under the phone's top bar.
-      const tiles = question.id === 'type'
+      const large = question.id === 'type'
       return <div key={question.id} className="grid gap-3">
         <h2 id={id + question.id} className="font-sans text-sm leading-snug font-medium">{question.text}</h2>
         <ToggleGroup type="multiple" variant="outline" role="group" aria-labelledby={id + question.id}
-          className={cn('isolate w-full', tiles ? 'grid grid-cols-2' : 'flex-wrap')}
+          className={cn('isolate w-full', large ? choicesLayout() : 'flex-wrap')}
           value={model.answers[question.id] ?? []} onValueChange={chosen => model.answer(question.id, chosen)}>
           {question.options.map(({ label }) => <ToggleGroupItem key={label} value={label}
-            className={cn(option, tiles ? tile : 'rounded-full px-3')}>{label}</ToggleGroupItem>)}
+            className={cn(option, large ? choiceStyle : 'rounded-full px-3')}>{label}</ToggleGroupItem>)}
         </ToggleGroup>
       </div>
     })}</section>

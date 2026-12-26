@@ -26,7 +26,7 @@ import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupTextarea } from '@/components/ui/input-group'
 import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { ChoicePicker, Cover, Modal, Page, SearchField, SelectionCheckbox, usePhone } from './common'
+import { Choice, ChoicePicker, Choices, Cover, Modal, Page, SearchField, SelectionCheckbox, usePhone } from './common'
 import { statusIcons } from './status-icons'
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemSeparator, ItemTitle } from '@/components/ui/item'
 import { Progress, type JobStatus } from './progress'
@@ -591,14 +591,10 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
 
     <div className="flex flex-1 flex-col pb-6 md:pb-20">
       {step === 'source' && <div className="grid grid-cols-1 gap-4">
-        {!origin && <section ref={sourceSection} tabIndex={-1} aria-label="Where are your books?" className="max-w-xl outline-none">
-          {/* Large choices, like the ways to ask in Recommendations: stacked on phones, side by side on larger screens. */}
-          <div className="grid gap-2 md:grid-cols-3">
-            {origins.map(({ id, label, icon }) => <Button key={id} variant="outline"
-              className="min-h-24 gap-2 bg-transparent text-base dark:bg-transparent dark:hover:bg-muted" onClick={() => chooseOrigin(id)}>
-              {icon}{label}
-            </Button>)}
-          </div>
+        {!origin && <section ref={sourceSection} tabIndex={-1} aria-label="Where are your books?" className="outline-none">
+          <Choices columns={3}>
+            {origins.map(({ id, label, icon }) => <Choice key={id} onClick={() => chooseOrigin(id)}>{icon}{label}</Choice>)}
+          </Choices>
         </section>}
         {/* Another app's library export: choosing the file starts matching straight away. */}
         {origin && origin !== 'list' && <section ref={sourceSection} tabIndex={-1} aria-label={'Import from ' + origin} className="grid justify-items-start gap-4 outline-none">
