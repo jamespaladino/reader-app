@@ -24,13 +24,14 @@ const about = 'Books nourish the way we feel, act and think. Tell Holster what y
 const section = (label: string) => ({ 'data-section': true, tabIndex: -1, 'aria-label': label })
 const sectionStyle = 'scroll-mt-4 rounded-lg outline-none focus-visible:ring-1 focus-visible:ring-ring'
 
-export function SuggestionsPage({ model }: { model: SuggestionsModel }) {
+// `first` is the page to ask from, in place of this page's own first step: Search.
+export function SuggestionsPage({ model, first }: { model: SuggestionsModel; first?: (ask: (way: Way) => void) => ReactNode }) {
   // The book whose Read dialog is open, and the place it was opened from.
   const [asking, setAsking] = useState<{ set: SetId; index: number; candidate: Candidate; moved: boolean }>()
   const askedAt = useRef<number>(undefined)
   // A step has been left, so focus follows the section that arrives.
   const swapped = useRef(false)
-  const { step } = model
+  const { step, seeking } = model
 
   // The pressed button leaves with its section, as does a set whose first request fails.
   useEffect(() => {
@@ -38,7 +39,7 @@ export function SuggestionsPage({ model }: { model: SuggestionsModel }) {
     document.querySelector<HTMLElement>('[data-section]')?.focus({ preventScroll: true })
     // Each step starts at its top.
     document.querySelector('.page')?.scrollIntoView({ block: 'start' })
-  }, [step])
+  }, [step, seeking])
 
   // Closing the dialog puts focus back in the place it was opened from.
   useEffect(() => {
@@ -52,6 +53,32 @@ export function SuggestionsPage({ model }: { model: SuggestionsModel }) {
     return () => clearTimeout(timer)
   }, [asking])
 
+  const go = (move: () => void) => () => { swapped.current = true; move() }
+  const readDialog = asking && <ReadDialog title={asking.candidate.book.title} moved={asking.moved} close={() => setAsking(undefined)}
+    save={reading => void runAction(model.act, asking.set, asking.candidate, 'read', { reading, moved: asking.moved })} />
+  const showSet = (set: SetView) => <SuggestionSet key={set.id} set={set} more={model.more}
+    because={(candidate, why) => model.because(set.id, candidate.workId, why)} undo={candidate => model.undo(set.id, candidate.workId)}
+    press={(candidate, action, moved) => void runAction(model.act, set.id, candidate, action, { moved })}
+    read={(index, candidate, moved) => { askedAt.current = index; setAsking({ set: set.id, index, candidate, moved }) }} />
+
+  if (first) {
+    const pane = { model, close: model.leave, search: go(model.seek) }
+    if (!model.seeking) return <>
+      {first(model.choose)}
+      {model.way && (model.unavailable ? <Unavailable model={model} close={model.leave} />
+        : model.way === 'prompt' ? <Ask {...pane} /> : <Questions {...pane} />)}
+    </>
+    return <Page title="Recommendations" back={go(model.leave)} className={greyscale}>
+      <div className="grid grid-cols-1 gap-6">
+        <ModelError model={model} />
+        {model.set ? showSet(model.set) : !model.error && <section {...section('Finding books')} className={sectionStyle}>
+          {model.classifying?.total ? <Classifying {...model.classifying} /> : <Finding label="Finding books…" />}
+        </section>}
+      </div>
+      {readDialog}
+    </Page>
+  }
+
   if (model.loading) return <Page title="Recommendations" description={about}><PageLoader label="Loading your reading…" /></Page>
   if (model.empty) return <Page title="Recommendations" description={about}>
     <BlankState title="No books read yet" description="Mark some books as Read to see what your reading nourishes.">
@@ -60,7 +87,6 @@ export function SuggestionsPage({ model }: { model: SuggestionsModel }) {
   </Page>
 
   const { set } = model
-  const go = (move: () => void) => () => { swapped.current = true; move() }
   const pane = { model, close: go(() => model.back?.()), search: go(model.search) }
 
   // A way of asking opens in a pane over the first step.
@@ -75,10 +101,7 @@ export function SuggestionsPage({ model }: { model: SuggestionsModel }) {
           {model.rows.length > 0 && !model.unavailable && <Ways choose={model.choose} />}
           <Classify model={model} />
         </>}
-        {set && <SuggestionSet key={set.id} set={set} more={model.more}
-          because={(candidate, why) => model.because(set.id, candidate.workId, why)} undo={candidate => model.undo(set.id, candidate.workId)}
-          press={(candidate, action, moved) => void runAction(model.act, set.id, candidate, action, { moved })}
-          read={(index, candidate, moved) => { askedAt.current = index; setAsking({ set: set.id, index, candidate, moved }) }} />}
+        {set && showSet(set)}
         {/* With nothing else to show, say why rather than leave the page blank. */}
         {!set && !model.classifying && !model.unclassified && (model.rows.length
           ? model.unavailable && <p className="text-sm text-muted-foreground">No saved recommendations yet.</p>
@@ -86,8 +109,7 @@ export function SuggestionsPage({ model }: { model: SuggestionsModel }) {
       </div>
     </div>
     {step === 'ask' && (model.way === 'prompt' ? <Ask {...pane} /> : <Questions {...pane} />)}
-    {asking && <ReadDialog title={asking.candidate.book.title} moved={asking.moved} close={() => setAsking(undefined)}
-      save={reading => void runAction(model.act, asking.set, asking.candidate, 'read', { reading, moved: asking.moved })} />}
+    {readDialog}
   </Page>
 }
 
@@ -118,6 +140,13 @@ function Place({ index, content, children }: { index: number; content: string; c
   </div>
 }
 
+function Classifying({ done, total }: { done: number; total: number }) {
+  return <div className="grid gap-2">
+    <p className="text-sm">Classifying your books: {done} of {total}</p>
+    <Progress aria-label="Classifying books" value={total ? done / total * 100 : 0} />
+  </div>
+}
+
 // Starts classifying the Read books that haven't been, and shows how far it has got.
 function Classify({ model }: { model: SuggestionsModel }) {
   const { classifying, rows, unclassified, unavailable } = model
@@ -126,10 +155,7 @@ function Classify({ model }: { model: SuggestionsModel }) {
     model.classify()
   }
 
-  if (classifying) return <div className="grid gap-2">
-    <p className="text-sm">Classifying your books: {classifying.done} of {classifying.total}</p>
-    <Progress aria-label="Classifying books" value={classifying.total ? classifying.done / classifying.total * 100 : 0} />
-  </div>
+  if (classifying) return <Classifying {...classifying} />
   if (!unclassified) return null
   if (unavailable) return <p className="text-sm text-muted-foreground">{count(unclassified)} not classified yet.</p>
   // Once some are classified, the rest matter less than the two ways of asking.
@@ -142,7 +168,7 @@ function Classify({ model }: { model: SuggestionsModel }) {
 
 // The first step: the two ways of asking, being compared.
 // Ask has the same icon as on a book's page.
-const ways: { way: Way; icon: LucideIcon; label: string }[] = [
+export const ways: { way: Way; icon: LucideIcon; label: string }[] = [
   { way: 'questions', icon: Signpost, label: 'Guide me' },
   { way: 'prompt', icon: MessageCircle, label: 'Ask' },
 ]
@@ -181,6 +207,14 @@ function Ask({ model, close, search }: Pane) {
         </PromptInputFooter>
       </PromptInput>
     </div>
+  </AskSheet>
+}
+
+// In place of either pane's contents when the AI can't be used here.
+function Unavailable({ model, close }: Omit<Pane, 'search'>) {
+  const title = ways.find(({ way }) => way === model.way)!.label
+  return <AskSheet page={usePhonePage(close)} title={title} close={close}>
+    <BlankState className="flex-1" title={title + ' isn’t available'} description={model.unavailable} />
   </AskSheet>
 }
 

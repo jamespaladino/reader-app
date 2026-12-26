@@ -92,6 +92,10 @@ function ListField({ label, values, change, placeholder }: { label: string; valu
   }} />}</FormField>
 }
 
+// A network failure surfaces as the browser's bare TypeError ("Failed to fetch"); explain it instead.
+export const searchError = (error: unknown) => error instanceof TypeError
+  ? "Open Library couldn't be reached. Check your connection, then try again." : errorMessage(error)
+
 export function SearchResults({ query, select, entries = [], fill = false }: { query: string; select: (result: Result) => void; entries?: Entry[]; fill?: boolean }) {
   const [results, setResults] = useState<Result[]>([])
   const [state, setState] = useState('idle')
@@ -107,8 +111,7 @@ export function SearchResults({ query, select, entries = [], fill = false }: { q
         setState('ready')
       }).catch(error => {
         if (controller.signal.aborted) return
-        // A network failure surfaces as the browser's bare TypeError ("Failed to fetch"); explain it instead.
-        setState(error instanceof TypeError ? "Open Library couldn't be reached. Check your connection, then try again." : errorMessage(error))
+        setState(searchError(error))
       })
     }, 350)
     return () => { clearTimeout(timer); controller.abort() }
@@ -148,14 +151,16 @@ export function SearchResults({ query, select, entries = [], fill = false }: { q
 }
 
 // `status` starts the book in the Library view it's added from; elsewhere it starts as To read.
-export function AddBook({ close, add, entries, status }: {
+// `chosen` is a book already picked from Open Library, on Search, so it opens at the last step.
+export function AddBook({ close, add, entries, status, chosen }: {
+  chosen?: Result
   close: () => void; add: (book: Metadata, reading: Reading) => Promise<unknown>; entries: Entry[]; status?: Status
 }) {
   const [query, setQuery] = useState('')
-  const [book, setBook] = useState<Metadata | null>(null)
+  const [book, setBook] = useState<Metadata | null>(chosen?.book ?? null)
   const [reading, setReading] = useState(() => status ? changeStatus(blankReading, status) : blankReading)
   const [busy, setBusy] = useState(false)
-  const [metadataLoading, setMetadataLoading] = useState(false)
+  const [metadataLoading, setMetadataLoading] = useState(Boolean(chosen))
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const request = useRef<AbortController | null>(null)
@@ -177,6 +182,8 @@ export function AddBook({ close, add, entries, status }: {
     })
   }
 
+  useEffect(() => { if (chosen) choose(chosen) }, [])
+
   async function save(event: FormEvent) {
     event.preventDefault()
     if (!book?.title.trim()) return setError('Enter a book title.')
@@ -195,7 +202,7 @@ export function AddBook({ close, add, entries, status }: {
   </Button>
 
   // Once a book is chosen it names the sheet, so the title is for screen readers only.
-  return <FormSheet page={page} title="Add a book" hideTitle={Boolean(book)} close={close} back={book ? back : undefined} busy={busy} action={action}
+  return <FormSheet page={page} title="Add a book" hideTitle={Boolean(book)} close={close} back={book && !chosen ? back : undefined} busy={busy} action={action}
     search={!book && <SearchField aria-label="Search Open Library" placeholder="Search title, author, or ISBN" value={query} onChange={e => setQuery(e.target.value)} />}>
     {!book ? <SearchResults query={query} select={choose} entries={entries} fill /> : <form id={formId} onSubmit={save} className="grid gap-6 pt-2">
       {/* The book and where it goes, centred; then its completion dates when it's Read; then what it's about, as on

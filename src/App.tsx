@@ -28,14 +28,12 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Command, CommandInput } from '@/components/ui/command'
-import { CommandMessage, CommandPalette, CommandResults, CommandRow, CommandSection } from '@/components/command'
+import { CommandRow, CommandSection } from '@/components/command'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
-import { Spinner } from '@/components/ui/spinner'
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarInset, SidebarMenu,
   SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarSeparator,
@@ -49,9 +47,9 @@ import { PhoneSettings, SettingsHeader } from './components/settings-page'
 import { DeleteAccountRow } from './components/delete-account'
 import { authorizationIdFrom, ConnectedAppsSettings, consentRoute, OAuthConsent } from './components/oauth'
 
-const BookSearch = lazy(() => import('./components/book-search'))
 const Insights = lazy(() => import('./components/insights').then(module => ({ default: module.Insights })))
 const Recommendations = lazy(() => import('./suggestions/suggestions').then(module => ({ default: module.Recommendations })))
+const SearchPage = lazy(() => import('./suggestions/suggestions').then(module => ({ default: module.Search })))
 const Admin = lazy(() => import('./suggestions/suggestions').then(module => ({ default: module.Admin })))
 const StylesPage = lazy(() => import('./components/styles-page').then(module => ({ default: module.StylesPage })))
 
@@ -354,9 +352,9 @@ function Workspace({ session }: { session: Session | null }) {
   const [error, setError] = useState('')
   const [dialog, setDialog] = useState<'add' | 'highlight' | null>(null)
   const [notebookRevision, setNotebookRevision] = useState(0)
-  // Search is a page of its own on phones (#search) and a palette over the current page on larger screens.
   const phone = usePhone()
-  const [bookSearchOpen, setBookSearchOpen] = useState(false)
+  // ⌘K was pressed, so Search takes the cursor once it's there.
+  const [searchFocus, setSearchFocus] = useState(false)
   const pageQuery = useRef('')
   const [notebookSearch, setNotebookSearch] = useState<{ entryId: string; match: NotebookMatch }>()
   useEffect(() => {
@@ -372,12 +370,12 @@ function Workspace({ session }: { session: Session | null }) {
       if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return
       if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return
       event.preventDefault()
-      if (phone) window.location.hash = 'search'
-      else setBookSearchOpen(true)
+      window.location.hash = 'search'
+      setSearchFocus(true)
     }
     window.addEventListener('keydown', shortcut)
     return () => window.removeEventListener('keydown', shortcut)
-  }, [phone])
+  }, [])
   const [importing, setImporting] = useState(false)
   const [importStatus, setImportStatus] = useState<JobStatus | null>(null)
   // The bulk Actions menu's completion year or date while it's being typed, saved shortly after the last change.
@@ -425,7 +423,7 @@ function Workspace({ session }: { session: Session | null }) {
   const originLabels: Record<string, string> = { home: 'Home', all: 'Library', notebook: 'Notebook', insights: 'Insights', search: 'Search', recommendations: 'Recommendations',
     ...Object.fromEntries(libraryStatusViews.map(item => [item.page, item.label])) }
   const entry = route.startsWith('book/') ? entries.find(item => item.id === route.slice(5)) : undefined
-  // Opening a book's page makes it the most recent, for Search library.
+  // Opening a book's page makes it the most recent, for Search.
   useEffect(() => { if (entry) recentBooks.add(entry.id) }, [entry?.id, recentBooks])
   const bookHref = (id: string) => '#book/' + id
   const scope = view?.page ?? ''
@@ -543,6 +541,11 @@ function Workspace({ session }: { session: Session | null }) {
     reloadVersion.current++
     currentEntries.current = [item, ...currentEntries.current.filter(entry => entry.id !== item.id)]
     setEntries(current => [item, ...current.filter(entry => entry.id !== item.id)])
+  }
+
+  async function addBook(book: Metadata, reading: Reading) {
+    await add(book, reading)
+    toast.success(book.title, { description: 'Added to your library' })
   }
 
   // The import saves its books in one request, then fills in their details one by one in the background.
@@ -893,10 +896,11 @@ function Workspace({ session }: { session: Session | null }) {
   // Until the account's preferences arrive, keep the theme index.html painted from this device's last visit.
   if (loading) return <StartupLoader />
   const searchProps = {
-    entries, recent: recentBooks.load(), classifications: classes, store: highlightStore, loading,
+    recent: recentBooks.load(), classifications: classes, store: highlightStore, addBook,
+    focus: searchFocus, focused: () => setSearchFocus(false),
+    initialQuery: pageQuery.current, onQueryChange: (query: string) => { pageQuery.current = query },
     openBook: (id: string, match?: NotebookMatch) => {
       setNotebookSearch(match ? { entryId: id, match } : undefined)
-      setBookSearchOpen(false)
       window.location.hash = 'book/' + id
     },
   }
@@ -906,9 +910,6 @@ function Workspace({ session }: { session: Session | null }) {
       <SidebarHeader className="flex-row items-center justify-between gap-2 pt-5 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:pt-3">
         <Brand />
         <div className="flex items-center gap-y-1 gap-x-[2px] group-data-[collapsible=icon]:flex-col">
-          <Button variant="ghost" size="icon" aria-label="Search library" title="Search library"
-            className="hover:bg-sidebar-accent hover:text-sidebar-accent-foreground dark:hover:bg-sidebar-accent"
-            onClick={() => setBookSearchOpen(true)}><Search /></Button>
           <Menu label="Add" tooltip="Add" trigger={<Plus />} align="start"
             triggerClassName="hover:bg-sidebar-accent hover:text-sidebar-accent-foreground dark:hover:bg-sidebar-accent">{addMenuItems}</Menu>
         </div>
@@ -918,6 +919,9 @@ function Workspace({ session }: { session: Session | null }) {
           <nav aria-label="Primary navigation" className="flex flex-col gap-4"><SidebarMenu className="gap-px">
             <SidebarMenuItem><SidebarMenuButton asChild tooltip="Home" isActive={isHome}>
               <a href="#home" aria-current={isHome ? 'page' : undefined}><House /><span>Home</span></a>
+            </SidebarMenuButton></SidebarMenuItem>
+            <SidebarMenuItem><SidebarMenuButton asChild tooltip="Search" isActive={isSearch}>
+              <a href="#search" aria-current={isSearch ? 'page' : undefined}><Search /><span>Search</span></a>
             </SidebarMenuButton></SidebarMenuItem>
             <SidebarMenuItem><SidebarMenuButton asChild tooltip="Notebook" isActive={isNotebook}>
               <a href="#notebook" aria-current={isNotebook ? 'page' : undefined}><Notebook /><span>Notebook</span></a>
@@ -1010,7 +1014,7 @@ function Workspace({ session }: { session: Session | null }) {
           <NotebookView revision={notebookRevision} library={entries} notebook={notebook} />
         </Page> :
         isSearch ? <Suspense fallback={<Page title="Search" width="narrow"><PageLoader label="Loading search…" /></Page>}>
-          <BookSearch page {...searchProps} initialQuery={pageQuery.current} onQueryChange={query => { pageQuery.current = query }} />
+          <SearchPage key={account} account={account} userId={session?.user.id} entries={entries} add={add} update={updateReading} search={searchProps} />
         </Suspense> :
         isInsights ? <Page title="Insights">
           <Suspense fallback={<PageLoader label="Loading insights…" />}><Insights entries={entries} profile={profile} drill={openInsightBooks} /></Suspense>
@@ -1152,14 +1156,6 @@ function Workspace({ session }: { session: Session | null }) {
           done={() => { setImportStatus(null); setImporting(false); window.location.hash = 'all' }} />
       </div>}
     </div>
-    {/* While search loads, the same palette at its full height, so it doesn't change size when search is ready. */}
-    {bookSearchOpen && <Suspense fallback={<CommandPalette open onOpenChange={open => { if (!open) setBookSearchOpen(false) }} title="Search library"
-      description="Search book details and highlights in your library.">
-      <Command label="Search library">
-        <CommandInput placeholder="Search books and notes…" disabled />
-        <CommandResults fixed><CommandMessage role="status"><Spinner />Loading search…</CommandMessage></CommandResults>
-      </Command>
-    </CommandPalette>}><BookSearch {...searchProps} close={() => setBookSearchOpen(false)} /></Suspense>}
     <Toaster theme={theme} position="bottom-right" duration={3500}
       mobileOffset={{ bottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }} />
     {dialog === 'highlight' && <EntryDialog entries={entries} chooseBook initialBookId={entry?.id}
@@ -1168,7 +1164,7 @@ function Workspace({ session }: { session: Session | null }) {
         setNotebookRevision(value => value + 1)
         toast.success('Note saved')
       }} />}
-    {dialog === 'add' && <AddBook entries={entries} status={view?.page} add={async (book, reading) => { await add(book, reading); toast.success(book.title, { description: 'Added to your library' }) }} close={() => setDialog(null)} />}
+    {dialog === 'add' && <AddBook entries={entries} status={view?.page} add={addBook} close={() => setDialog(null)} />}
     {bulkEdit && <Modal title={readingEdits[bulkEdit.field].label}
       description={'Applies to ' + bulkEdit.items.length + ' selected ' + (bulkEdit.items.length === 1 ? 'book' : 'books') + '.'}
       close={() => { if (!busy) setBulkEdit(null) }}

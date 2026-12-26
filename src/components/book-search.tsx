@@ -1,14 +1,20 @@
-import { BookOpen, PenLine } from 'lucide-react'
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { PenLine, Plus } from 'lucide-react'
+import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { words } from '../insights/classification'
-import type { Entry, Metadata } from '../library'
+import { duplicate, statuses, type Entry, type Metadata, type Reading } from '../library'
 import { type Highlight, type HighlightStore, type NotebookMatch } from '../highlights'
-import { Command, CommandEmpty, CommandInput } from '@/components/ui/command'
-import { CommandMessage, CommandPage, CommandPalette, CommandResults, CommandRow, CommandSection } from '@/components/command'
-import { Page } from '@/components/common'
+import { searchBooks, type Result } from '../open-library'
+import type { Way } from '../suggestions/types'
+import { CommandInput } from '@/components/ui/command'
+import { CommandPage, CommandResults, CommandRow, CommandSection } from '@/components/command'
+import { BlankState, Cover, ListRow, Page, usePhone } from '@/components/common'
 import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { ItemMedia } from '@/components/ui/item'
 import { Spinner } from '@/components/ui/spinner'
+import { cn } from '@/lib/utils'
+import { AddBook, searchError } from './book-forms'
+import { statusIcons } from './status-icons'
+import { ways } from './suggestions-page'
 
 function excerpt(text: string, term: string) {
   const start = Math.max(0, text.toLowerCase().indexOf(term.toLowerCase()) - 24)
@@ -16,17 +22,24 @@ function excerpt(text: string, term: string) {
   return (start ? '…' : '') + text.slice(start, end).trim() + (end < text.length ? '…' : '')
 }
 
-// A palette over the current page, or with `page`, the phone's Search page. The page starts from
-// `initialQuery` and reports changes, so going back to it from a book keeps the search.
-// Focusing the page's field slides it to the top in place of the title, with Cancel beside it, until Cancel is pressed.
-// Before anything is typed, the books opened most recently (`recent`, newest first) come first, then the rest.
-export default function BookSearch({ entries, recent, classifications, store, loading, openBook, close, page = false, initialQuery = '', onQueryChange }: {
-  entries: Entry[]; recent: string[]; classifications: ReadonlyMap<string, Pick<Metadata, 'genres' | 'subjects'>>; store: HighlightStore; loading: boolean
-  openBook: (id: string, match?: NotebookMatch) => void; close?: () => void
-  page?: boolean; initialQuery?: string; onQueryChange?: (query: string) => void
+// The Search page (see SPEC-search.md). Before anything is typed: the books opened most recently (`recent`, newest first),
+// the ways to ask for the next one, then the rest of the library. Typing shows matches in the library, then books
+// from Open Library that aren't in it. It starts from `initialQuery` and reports changes, so going back to it from a
+// book keeps the search.
+// On phones, focusing the field slides it to the top in place of the title, with Cancel beside it, until Cancel is pressed.
+export default function BookSearch({ entries, recent, classifications, store, openBook, addBook, ask, focus, focused, initialQuery = '', onQueryChange }: {
+  entries: Entry[]; recent: string[]; classifications: ReadonlyMap<string, Pick<Metadata, 'genres' | 'subjects'>>; store: HighlightStore
+  openBook: (id: string, match?: NotebookMatch) => void; addBook: (book: Metadata, reading: Reading) => Promise<unknown>
+  ask: (way: Way) => void
+  // Asks for the cursor, and says once the field has it.
+  focus: boolean; focused: () => void
+  initialQuery?: string; onQueryChange?: (query: string) => void
 }) {
   const [query, setQuery] = useState(initialQuery)
-  const [active, setActive] = useState(Boolean(initialQuery))
+  const phone = usePhone()
+  const [focusedOnce, setActive] = useState(Boolean(initialQuery))
+  const active = phone && focusedOnce
+  const [adding, setAdding] = useState<Result>()
   const input = useRef<HTMLInputElement>(null)
   const [reply, setReply] = useState<{ term: string; items: Highlight[]; failed?: boolean }>()
   const index = useMemo(() => [...entries]
@@ -53,8 +66,13 @@ export default function BookSearch({ entries, recent, classifications, store, lo
   const booksById = useMemo(() => new Map(entries.map(entry => [entry.id, entry])), [entries])
   const deferredQuery = useDeferredValue(query)
   const term = deferredQuery.trim()
-  const pending = loading || deferredQuery !== query
   const notebookPending = Boolean(term && reply?.term !== term)
+  const more = useMoreBooks(term, entries)
+  useEffect(() => {
+    if (!focus) return
+    input.current?.focus()
+    focused()
+  }, [focus])
 
   useEffect(() => {
     if (!term) {
@@ -89,77 +107,140 @@ export default function BookSearch({ entries, recent, classifications, store, lo
         }
       }).sort((a, b) => a.rank - b.rank)
   }, [deferredQuery, index])
-  const recentEntries = term ? [] : recent.flatMap(id => booksById.get(id) ?? [])
+  const recentEntries = recent.flatMap(id => booksById.get(id) ?? [])
   const recentIds = new Set(recentEntries.map(item => item.id))
-  const books = results.filter(({ entry }) => !recentIds.has(entry.id))
+  const rest = entries.filter(entry => !recentIds.has(entry.id)).sort((a, b) => b.created_at.localeCompare(a.created_at))
+  // A book added from More books keeps its place there until the search changes.
+  const books = results.filter(({ entry }) => !more.books.some(({ book }) => duplicate(entry.book, book)))
   const notebook = term && reply?.term === term ? reply.items : []
   const highlights = notebook.filter(item => booksById.has(item.entry_id))
+  const nothing = !books.length && !highlights.length && !notebookPending && !reply?.failed && more.state === 'ready' && !more.books.length
 
-  const command = { label: 'Search library', shouldFilter: false, loop: true, vimBindings: false }
   function changeQuery(value: string) {
     setQuery(value)
     onQueryChange?.(value)
-    if (page) window.scrollTo(0, 0)
+    window.scrollTo(0, 0)
   }
   function cancel() {
     changeQuery('')
     setActive(false)
     input.current?.blur()
   }
-  const field = <CommandInput ref={input} placeholder="Search books and notes…" value={query} onValueChange={changeQuery}
-    autoFocus={!page} onFocus={() => setActive(true)} />
-  const content = <CommandResults label="Library search results" fixed={!page} page={page}>
-        {pending ? <CommandMessage role="status"><Spinner />Searching…</CommandMessage> : <>
-          {!notebookPending && !reply?.failed && <CommandEmpty className="flex flex-1 items-center justify-center">{entries.length ? 'No matches found.' : 'Your library is empty.'}</CommandEmpty>}
-          {recentEntries.length > 0 && <CommandSection heading="Recent">
-            {recentEntries.map(item => <CommandRow key={item.id} value={'recent:' + item.id} onSelect={() => openBook(item.id)}>
-              <BookOpen aria-hidden="true" />
-              <span className="grid min-w-0"><span className="truncate font-medium">{item.book.title}</span>
-                <small className="truncate text-xs text-muted-foreground">{item.book.authors.join(', ')}</small></span>
-            </CommandRow>)}
-          </CommandSection>}
-          {books.length > 0 && <CommandSection heading="Books">
-            {books.slice(0, 50).map(({ entry, context }) => <CommandRow key={entry.id} value={'book:' + entry.id} onSelect={() => openBook(entry.id)}>
-              <BookOpen aria-hidden="true" />
-              <span className="grid min-w-0"><span className="truncate font-medium">{entry.book.title}</span>
-                {context && <small className="truncate text-xs text-muted-foreground">{context}</small>}</span>
-            </CommandRow>)}
-          </CommandSection>}
-          {highlights.length > 0 && <CommandSection heading="Notes">
-            {highlights.map(item => {
-              const book = booksById.get(item.entry_id)!
-              return <CommandRow key={item.id} value={'annotation:' + item.id} onSelect={() => openBook(book.id, { id: item.id, term })}>
-                <PenLine aria-hidden="true" />
-                <span className="grid min-w-0">
-                  <span className="truncate font-medium">{book.book.title}</span>
-                  <small className="truncate text-xs text-muted-foreground">
-                    {item.page ? 'Page ' + item.page + ' · ' : ''}{excerpt(item.text, term)}
-                  </small>
-                </span>
-              </CommandRow>
-            })}
-          </CommandSection>}
-          {notebookPending && <p role="status" className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground"><Spinner /> Searching notes…</p>}
-          {term && reply?.term === term && reply.failed && <p role="alert" className="px-3 py-2 text-xs text-destructive">Couldn’t search saved notes.</p>}
-        </>}
-      </CommandResults>
   const slide = 'duration-250 ease-out motion-reduce:transition-none'
-  // While searching, the title gives up its space and the field moves to where Add book's search sits (FormSheet).
-  if (page) return <Page title="Search" width="narrow" className="flex flex-1 flex-col"
+  // While searching on a phone, the title gives up its space and the field moves to where Add book's search sits (FormSheet).
+  return <Page title="Search" width="narrow" className="flex flex-1 flex-col"
     headerClassName={cn('max-h-9 transition-[max-height,margin,opacity]', slide, active && 'mb-0! max-h-0 opacity-0')}>
-    <CommandPage {...command} searching={Boolean(query.trim())}>
+    <CommandPage label="Search" shouldFilter={false} loop vimBindings={false} searching={Boolean(term)} className={cn(!term && 'flex-none')}>
       <div className={cn('flex items-center transition-[margin,padding]', slide,
         active && 'sticky top-0 z-10 -mt-(--bar-top) bg-background pt-[calc(var(--bar-top)_-_.25rem)] pb-2')}>
-        <div className="min-w-0 flex-1">{field}</div>
+        <div className="min-w-0 flex-1">
+          <CommandInput ref={input} aria-label="Search" placeholder="Search books and notes…" value={query} onValueChange={changeQuery}
+            onFocus={() => setActive(true)} onKeyDown={event => { if (event.key === 'Escape' && !phone) changeQuery('') }} />
+        </div>
         <div inert={!active} className={cn('flex w-0 justify-end overflow-hidden pt-1 opacity-0 transition-[width,opacity]', slide, active && 'w-19 opacity-100')}>
           <Button variant="ghost" className="mr-1" onClick={cancel}>Cancel</Button>
         </div>
       </div>
-      {content}
+      {term && <CommandResults label="Search results" page>
+        {books.length > 0 && <CommandSection heading="Your library">
+          {books.slice(0, 50).map(({ entry, context }) => <BookRow key={entry.id} value={'book:' + entry.id} book={entry.book} context={context}
+            onSelect={() => openBook(entry.id)} />)}
+        </CommandSection>}
+        {highlights.length > 0 && <CommandSection heading="Notes">
+          {highlights.map(item => {
+            const { id, book } = booksById.get(item.entry_id)!
+            return <CommandRow key={item.id} value={'annotation:' + item.id} onSelect={() => openBook(id, { id: item.id, term })}>
+              <span className="grid w-[37px] shrink-0 place-items-center"><PenLine aria-hidden="true" /></span>
+              <RowText title={book.title} detail={(item.page ? 'Page ' + item.page + ' · ' : '') + excerpt(item.text, term)} />
+            </CommandRow>
+          })}
+        </CommandSection>}
+        {reply?.term === term && reply.failed && <p role="alert" className="px-2 py-3 text-sm">Couldn’t search your notes.</p>}
+        {(more.books.length > 0 || more.state === 'loading' || more.error) && <CommandSection heading="More books">
+          {more.state === 'loading' && <p role="status" className="flex items-center gap-2 px-2 py-3 text-sm text-muted-foreground"><Spinner role={undefined} aria-hidden="true" />Searching Open Library…</p>}
+          {more.error && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 px-2 py-3 text-sm">
+            {more.error}
+            {/* Enter would otherwise open the first match. */}
+            <Button variant="outline" onKeyDown={event => event.stopPropagation()} onClick={more.retry}>Try again</Button>
+          </div>}
+          {more.books.map(result => {
+            const { book } = result
+            const added = entries.find(entry => duplicate(entry.book, book))
+            const Icon = added ? statusIcons[added.status] : Plus
+            return <BookRow key={book.external_id} value={'more:' + book.external_id} book={book} context={book.authors.join(', ')}
+              onSelect={() => added ? openBook(added.id) : setAdding(result)}
+              end={<><Icon aria-hidden="true" /><span className="sr-only">{added ? statuses[added.status] : 'Add to library'}</span></>} />
+          })}
+        </CommandSection>}
+        {nothing && <BlankState role="status" className="flex-1" title="No matches" description="Try another title, author or ISBN." />}
+      </CommandResults>}
     </CommandPage>
+    {!term && entries.length > 0 && <div className="mt-8 grid grid-cols-1 gap-8">
+      {recentEntries.length > 0 && <Section title="Recent">
+        {/* It scrolls to the screen's edges on phones, with room for the covers' shadows. */}
+        <ul className="-mx-7 -mt-2 -mb-8 flex gap-4 overflow-x-auto px-7 pt-2 pb-8 [scrollbar-width:none] md:mx-0 md:gap-5 md:px-0">
+          {recentEntries.map(entry => <li key={entry.id} className="w-[calc((100%-2rem)/3)] shrink-0 md:w-[calc((100%-6.25rem)/6)]"><CoverLink entry={entry} /></li>)}
+        </ul>
+      </Section>}
+      {entries.some(entry => entry.status === 'finished') && <Section title="Find your next book" data-section tabIndex={-1} className="gap-1 outline-none">
+        {/* The rows' hover fill reaches past the page's edges, so their contents line up with the covers. */}
+        <div className="-mx-3 grid">
+          {ways.map(({ way, icon: Icon, label }) => <ListRow key={way} button title={label} media={<ItemMedia variant="icon"><Icon /></ItemMedia>}
+            className="min-h-12 rounded-lg px-3" onClick={() => ask(way)} />)}
+        </div>
+      </Section>}
+      {rest.length > 0 && <Section title="Your library">
+        <ul className="grid grid-cols-3 gap-4 md:grid-cols-6 md:gap-5">{rest.map(entry => <li key={entry.id}><CoverLink entry={entry} /></li>)}</ul>
+      </Section>}
+    </div>}
+    {adding && <AddBook chosen={adding} entries={entries} add={addBook} close={() => setAdding(undefined)} />}
   </Page>
-  return <CommandPalette open onOpenChange={open => { if (!open) close?.() }} title="Search library"
-    description="Search book details and highlights in your library.">
-    <Command {...command}>{field}{content}</Command>
-  </CommandPalette>
+}
+
+function Section({ title, className, children, ...props }: ComponentProps<'section'> & { title: string }) {
+  const id = useId()
+  return <section aria-labelledby={id} className={cn('grid min-w-0 grid-cols-1 gap-3', className)} {...props}>
+    <h2 id={id} className="font-sans text-base leading-6 font-medium tracking-normal">{title}</h2>
+    {children}
+  </section>
+}
+
+function CoverLink({ entry }: { entry: Entry }) {
+  return <a className="book-cover-link" href={'#book/' + entry.id} aria-label={entry.book.title}><Cover book={entry.book} /></a>
+}
+
+function RowText({ title, detail }: { title: string; detail?: string }) {
+  return <span className="grid min-w-0 flex-1"><span className="truncate font-medium">{title}</span>
+    {detail && <small className="truncate text-xs text-muted-foreground">{detail}</small>}</span>
+}
+
+// Without the registry item's hidden tick, `end` lines up with the row's edge.
+function BookRow({ book, context, end, ...props }: { book: Metadata; context?: string; end?: ReactNode } & Pick<ComponentProps<typeof CommandRow>, 'value' | 'onSelect'>) {
+  return <CommandRow {...props} className="[&>svg:last-of-type]:hidden"><Cover book={book} size="sm" className="shrink-0" /><RowText title={book.title} detail={context} />{end}</CommandRow>
+}
+
+// Open Library's matches that weren't in the library when they arrived, looked up once typing pauses.
+function useMoreBooks(term: string, entries: Entry[]) {
+  const [found, setFound] = useState<{ term: string; books: Result[]; error?: string }>()
+  const [attempt, setAttempt] = useState(0)
+  const owned = useRef(entries)
+  owned.current = entries
+  const wanted = term.length >= 2
+  useEffect(() => {
+    setFound(undefined)
+    if (!wanted) return
+    const controller = new AbortController()
+    const timer = setTimeout(() => {
+      searchBooks(term, controller.signal).then(results => {
+        if (controller.signal.aborted) return
+        const books = results.filter(({ book }, index) => !owned.current.some(entry => duplicate(entry.book, book))
+          && !results.slice(0, index).some(other => duplicate(other.book, book)))
+        setFound({ term, books })
+      }).catch(error => { if (!controller.signal.aborted) setFound({ term, books: [], error: searchError(error) }) })
+    }, 350)
+    return () => { clearTimeout(timer); controller.abort() }
+  }, [term, wanted, attempt])
+  const current = found?.term === term ? found : undefined
+  return { books: current?.books ?? [], error: current?.error, state: !wanted || current ? 'ready' as const : 'loading' as const,
+    retry: () => setAttempt(value => value + 1) }
 }

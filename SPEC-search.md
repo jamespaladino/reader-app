@@ -1,6 +1,6 @@
 # Holster Search: spec
 
-Draft of 2026-12-26, waiting for approval. Nothing here is built yet. It's separate from `SPEC.md`, which
+Approved by James on 2026-12-26. It's separate from `SPEC.md`, which
 covers the Recommendations experiment and stays as approved.
 
 ## Goal
@@ -97,7 +97,7 @@ use on `/recommendations`.
 
 ## Acceptance tests
 
-To be written in `tests/acceptance/search.spec.ts` once this is approved. They use the demo library, mock AI answers and
+In `tests/acceptance/search.spec.ts`. They use the demo library, mock AI answers and
 stand-in Open Library results.
 
 Opening it
@@ -138,7 +138,7 @@ On phones
 
 ## Open questions
 
-None. Three choices to check when approving:
+None. Three choices James approved with the spec:
 
 - Classifying happens inside the first search, rather than from a button or in the background.
 - Guide me and Ask are left out until there's a Read book, rather than shown with an explanation.
