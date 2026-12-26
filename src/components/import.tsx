@@ -688,6 +688,9 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
             const entered = importValues(row).book
             const findMatch = () => { setSelection(row); setQuery([row.title, entered.authors[0]].filter(Boolean).join(' ')) }
             const book = outcome?.book
+            const problem = needsMatch(row) && (!row.title.trim() ? 'Needs a match'
+              : !outcome || outcome.message === 'Metadata unavailable' ? "Couldn't check"
+              : outcome.message === 'No match found' ? 'No match found' : 'Needs a match')
             const shown = book ?? entered
             return <Fragment key={row.id}>{index > 0 && <ItemSeparator className="my-0" />}<Item size="sm" className="px-0" data-row={row.id}>
               <ItemMedia className="shrink-0 self-start"><Cover book={shown} size="sm" /></ItemMedia>
@@ -695,11 +698,11 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
                 <ItemTitle className="wrap-anywhere">{shown.title || 'Untitled'}</ItemTitle>
                 <ItemDescription>{shown.authors.join(', ') || 'No author'}</ItemDescription>
               </ItemContent>
-              {/* A book without a match gets a labelled button. A matched one is the normal state, so it only gets the pencil. */}
-              <ItemActions>
-                {needsMatch(row) ? <Button variant="outline" size="sm" aria-label={'Find match for ' + (row.title || 'untitled book')} onClick={findMatch}>Find match</Button>
-                  : book ? <WithTooltip text="Edit match"><Button variant="ghost" size="icon-sm" className="-mr-1.5" aria-label={'Edit match for ' + row.title} onClick={findMatch}><Pen /></Button></WithTooltip>
-                  : <span className="-mr-1.5 grid size-7 place-items-center"><Spinner role="img" aria-label="Matching" className="text-muted-foreground" /></span>}
+              {/* Only a book with a problem is marked. A matched one is the normal state, so it only gets the pencil. */}
+              <ItemActions className="-mr-1.5">
+                {problem && <WithTooltip text={problem}><span role="img" aria-label={problem} className="grid size-7 place-items-center"><CircleAlert className="size-4 text-destructive" /></span></WithTooltip>}
+                {problem || book ? <WithTooltip text="Edit match"><Button variant="ghost" size="icon-sm" aria-label={'Edit match for ' + (row.title || 'untitled book')} onClick={findMatch}><Pen /></Button></WithTooltip>
+                  : <span className="grid size-7 place-items-center"><Spinner role="img" aria-label="Matching" className="text-muted-foreground" /></span>}
               </ItemActions>
             </Item></Fragment>
           })}
@@ -815,7 +818,7 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
       </div>
     </div>}
 
-    {selection && <Modal title={review[selection.id]?.book ? 'Edit match' : 'Find match'} description={selection.title} close={() => setSelection(null)} className="h-[min(600px,90dvh)]">
+    {selection && <Modal title="Edit match" description={selection.title} close={() => setSelection(null)} className="h-[min(600px,90dvh)]">
       <SearchField aria-label="Search for a matching book" value={query} onChange={e => setQuery(e.target.value)} />
       <SearchResults query={query} select={selectMatch} fill />
     </Modal>}
