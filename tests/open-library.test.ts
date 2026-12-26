@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { blankBook } from '../src/library'
-import { bestMatch, fillBookMetadata, matchBookMetadata, searchBooks, searchMany } from '../src/open-library'
+import { importValues, parseList } from '../src/markdown'
+import { bestMatch, fillBookMetadata, findPastedMatch, matchBookMetadata, pastedBatchMatch, pastedMatch, searchBooks, searchMany } from '../src/open-library'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -72,4 +73,74 @@ it('matches several books with one search, each to its own result', async () => 
   expect(bestMatch(books[1], results)?.book.external_id).toBe('OL1W')
   // Dune Messiah isn't Dune: that book is left for a search of its own.
   expect(bestMatch(books[2], results)).toBeUndefined()
+})
+
+const pasted = (line: string) => importValues({ ...parseList(line)[0], id: 0 }).book
+const found = (title: string, author: string, editions = 1) =>
+  ({ book: { ...blankBook, title, authors: [author], external_id: title + author }, editions })
+
+it.each([
+  ['Dune - Herbert', 'Dune', 'Frank Herbert'],
+  ['Frank Herbert - Dune', 'Dune', 'Frank Herbert'],
+  ['Dune, Frank Herbert', 'Dune', 'Frank Herbert'],
+  ['Dune Frank Herbert', 'Dune', 'Frank Herbert'],
+  ['Dune - Herbert, Frank', 'Dune', 'Frank Herbert'],
+  ['Dune - Frank Herbert (1965)', 'Dune', 'Frank Herbert'],
+  ['The Hobbit - Tolkien', 'The Hobbit', 'J.R.R. Tolkien'],
+  ['The Great Gatsbey', 'The Great Gatsby', 'F. Scott Fitzgerald'],
+  ['Zen and the Art of Motorcycle Maintenence - Pirsig', 'Zen and the Art of Motorcycle Maintenance', 'Robert M. Pirsig'],
+  ['On Killing - Lt. Col. Dave Grossman', 'On Killing', 'Dave Grossman'],
+  ['Stand by Me', 'Stand by Me', 'Raynold Gideon'],
+  ['A Practical Handbook for the Actor - Bruder, Cohn, Olnek', 'A Practical Handbook for the Actor', 'Melissa Bruder'],
+])('matches the pasted line "%s"', (line, title, author) => {
+  expect(pastedMatch(pasted(line), [found(title, author)])?.book.title).toBe(title)
+})
+
+it.each([
+  ['Persuasion - Robert Cialdini', 'Persuasion', 'Jane Austen'],
+  ['Dune - Brian Herbert', 'Dune', 'Frank Herbert'],
+  ['Dune - Frank Herbert', 'Dune Messiah', 'Frank Herbert'],
+  ['Dune', 'Summary of Dune', 'Quick Reads'],
+  ['The Odyssey - Homer', 'Homer', 'Homer Odyssey English'],
+  ['Henry IV - Shakespeare', 'Henry V', 'William Shakespeare'],
+  ['The Dark Tower II - Stephen King', 'The Dark Tower', 'Stephen King'],
+  ['The Art of Learning - Josh Waitzkin', 'The Art of Learning', 'Josh Kaufman'],
+  ['Harry Potter and the Chamber of Secrets - Rowling', 'Harry Potter and the Goblet of Fire', 'J. K. Rowling'],
+])('leaves "%s" for the reader when the result is another book', (line, title, author) => {
+  expect(pastedMatch(pasted(line), [found(title, author)])).toBeUndefined()
+})
+
+it('offers the first result as a guess when none is a match', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({
+    docs: [{ key: '/works/OL981W', title: 'Guessed Book', author_name: ['Another Author'] }],
+  })))
+  expect(await findPastedMatch({ ...blankBook, title: 'Guessed Book', authors: ['Alex Test'] })).toMatchObject({
+    guess: { book: { external_id: 'OL981W' } }, message: 'Review suggested',
+  })
+})
+
+it('finds a translated book by its edition and shows it under the pasted names', () => {
+  const original = { book: { ...blankBook, title: 'Преступление и наказание', authors: ['Фёдор Достоевский'], external_id: 'OL1W' }, editions: 1181,
+    also: { title: 'Crime and punishment', authors: ['F Dostoevsky', 'Fyodor Dostoevsky'] } }
+  const duplicate = found('Crime and Punishment', 'Fyodor Dostoevsky', 2)
+  expect(pastedMatch(pasted('Crime & Punishment - Dostoevsky'), [duplicate, original])?.book)
+    .toMatchObject({ external_id: 'OL1W', title: 'Crime and punishment', authors: ['Fyodor Dostoevsky'] })
+})
+
+it('prefers the widely published work to a namesake', () => {
+  const novel = { ...found("Harry Potter and the Philosopher's Stone", 'J. K. Rowling', 405), also: { title: "Harry Potter and the Sorcerer's Stone", authors: [] } }
+  const score = found("Harry Potter and the Sorcerer's Stone", 'John Williams')
+  expect(pastedMatch(pasted("Harry Potter and the Sorcerer's Stone"), [score, novel])?.book.authors).toEqual(['J. K. Rowling'])
+  // The shared search can't see edition titles, so the rare namesake isn't taken from it.
+  expect(pastedBatchMatch(pasted("Harry Potter and the Sorcerer's Stone"), [score])).toBeUndefined()
+})
+
+it('leaves a rare namesake for the reader when the first result is far better known', () => {
+  const novel = found("Harry Potter and the Philosopher's Stone", 'J. K. Rowling', 405)
+  expect(pastedMatch(pasted("Harry Potter and the Sorcerer's Stone"), [novel, found("Harry Potter and the Sorcerer's Stone", 'Drew Struzan')])).toBeUndefined()
+})
+
+it('uses the commonest spelling of an author filed under another alphabet', () => {
+  const book = { ...found('ノルウェイの森', '村上春樹', 57), also: { title: 'Norwegian Wood', authors: ['Kharuki Murakami', 'HARUKI MURAKAMI', 'Haruki Murakami'] } }
+  expect(pastedMatch(pasted('Norwegian Wood - Murakami'), [book])?.book).toMatchObject({ title: 'Norwegian Wood', authors: ['Haruki Murakami'] })
 })
