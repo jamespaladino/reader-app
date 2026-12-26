@@ -394,6 +394,12 @@ body[data-entry-page] .mobile-bar { display: none !important; }
      bar at the top, and when the page is pulled down. The page has its own background, so the colour goes as it scrolls. */
   html[data-cover] { --cover-top: color-mix(in srgb, var(--cover-color) calc(var(--cover-strength) * 100%), var(--background)); }
   html[data-cover]:not(:has(body[data-entry-page])) { background: var(--cover-top); }
+  html[data-cover]:not(:has(body[data-entry-page])) body { background: transparent; }
+  /* iOS tints the status bar with it even once the page has scrolled, so it fades out on the way. */
+  @supports (animation-timeline: scroll()) {
+    html[data-cover]:not(:has(body[data-entry-page])) { animation: cover-top linear both; animation-timeline: scroll(root); animation-range: 0 20rem; }
+  }
+  @keyframes cover-top { to { background-color: var(--background); } }
   html[data-cover] .detail-backdrop { mask-image: linear-gradient(to bottom, var(--fade)); }
   /* It starts in that colour, so there's no line between them. */
   html[data-cover] .detail-backdrop::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 6rem; background: linear-gradient(to bottom, var(--cover-top), transparent); }
