@@ -23,7 +23,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
-import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupTextarea } from '@/components/ui/input-group'
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupTextarea } from '@/components/ui/input-group'
 import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Choice, Choices, Cover, Modal, Page, SearchField, SelectionCheckbox, usePhone, useVisibleArea, WithTooltip } from './common'
@@ -104,16 +104,15 @@ const rowChange = (update: Partial<Reading>): Partial<RowDetails> => ({
   ...('rating' in update && { rating: update.rating ?? null }),
 })
 
-// A Review row's status picker, as an outline button with the status's icon: large on phones, small beside the row's text elsewhere.
+// A Review row's status picker, as a small outline button with the status's icon.
 function RowStatus({ row, name, disabled, setStatus, change }: {
   row: ImportRow; name: string; disabled: boolean; setStatus: (status: Status) => void; change: (update: Partial<ImportRow>) => void
 }) {
-  const phone = usePhone()
   const status = row.status
   const Icon = status ? statusIcons[status] : undefined
   return <StatusPicker label={'Status for ' + name} status={status} reading={rowReading(row)} align="end"
     setStatus={setStatus} change={update => change(rowChange(update))}
-    trigger={<Button variant="outline" size={phone ? 'lg' : 'sm'} disabled={disabled} aria-label={'Status for ' + name + ': ' + (status ? statuses[status] : 'mixed')}>
+    trigger={<Button variant="outline" size="sm" disabled={disabled} aria-label={'Status for ' + name + ': ' + (status ? statuses[status] : 'mixed')}>
       {Icon && <Icon aria-hidden="true" />}{status ? statuses[status] : 'Status'}<ChevronDown className="text-muted-foreground" aria-hidden="true" />
     </Button>} />
 }
@@ -558,7 +557,7 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
   const byStatus = (Object.keys(statuses) as Status[]).map(status => ({ status, count: candidates.filter(row => row.status === status).length }))
   const finishedImport = step === 'import' && !busy && !!result
 
-  // Every button in the page is shadcn's large size on phones.
+  // Buttons fixed to the bottom of a phone's screen are shadcn's large size.
   const size = phone ? 'lg' : 'default'
   // Details still on their way keep coming after Import more. Closing the page would stop them, so until they're in,
   // View library leaves it open in the background.
@@ -655,7 +654,7 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
               onChange={event => { setSource(event.target.value); setError('') }}
               placeholder={'Walden — Henry David Thoreau\nBeloved — Toni Morrison'} />
             <InputGroupAddon align="block-end" className="pt-3">
-              <Button variant="outline" size={size} onClick={() => attachInput.current?.click()}><Paperclip /> Add files</Button>
+              <InputGroupButton variant="outline" size="sm" onClick={() => attachInput.current?.click()}><Paperclip /> Add files</InputGroupButton>
             </InputGroupAddon>
           </InputGroup>
         </Field></section>}
@@ -668,12 +667,12 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
         <p role="status" className="sr-only">{matching ? 'Matching books' : plural(matchedRows, 'book') + ' matched' + (needsReview ? `, ${needsReview} to review` : '')}</p>
         {matching && paused && <Alert role="status" className="has-data-[slot=alert-action]:pr-2.5"><Pause />
           <AlertTitle className="pr-24">Matching is paused</AlertTitle>
-          <AlertAction className="top-0.5 max-md:-top-1"><Button variant="ghost" size={size} onClick={togglePause}><Play /> Resume</Button></AlertAction>
+          <AlertAction className="top-0.5"><Button variant="ghost" onClick={togglePause}><Play /> Resume</Button></AlertAction>
         </Alert>}
         {openLibraryDown && <Alert className="has-data-[slot=alert-action]:pr-2.5"><CircleAlert />
           <AlertTitle className="pr-22">Open Library didn’t respond</AlertTitle>
           <AlertDescription>Retry, or continue and add unmatched books as you entered them.</AlertDescription>
-          <AlertAction className="top-0.5 max-md:-top-1"><Button variant="ghost" size={size} onClick={retry}><RotateCw /> Retry</Button></AlertAction>
+          <AlertAction className="top-0.5"><Button variant="ghost" onClick={retry}><RotateCw /> Retry</Button></AlertAction>
         </Alert>}
         {duplicateIds.size > 0 && <Alert role="status"><Info />
           <AlertTitle>{plural(duplicateIds.size, 'book') + ' already in your library will be skipped'}</AlertTitle>
@@ -704,10 +703,10 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
                 <ItemDescription>{shown.authors.join(', ') || 'No author'}</ItemDescription>
               </ItemContent>
               {/* Only a book with a problem is marked. A matched one is the normal state, so it only gets the pencil. */}
-              <ItemActions className="-mr-1.5 max-md:-mr-3.5 max-md:gap-0">
+              <ItemActions className="-mr-1.5">
                 {problem && <WithTooltip text={problem}><span role="img" aria-label={problem} className="grid size-7 place-items-center"><CircleAlert className="size-4 text-destructive" /></span></WithTooltip>}
-                {problem || book ? <WithTooltip text="Edit match"><Button variant="ghost" size={phone ? 'icon-lg' : 'icon-sm'} aria-label={'Edit match for ' + (row.title || 'untitled book')} onClick={findMatch}><Pen /></Button></WithTooltip>
-                  : <span className="grid size-7 place-items-center max-md:size-11"><Spinner role="img" aria-label="Matching" className="text-muted-foreground" /></span>}
+                {problem || book ? <WithTooltip text="Edit match"><Button variant="ghost" size="icon-sm" aria-label={'Edit match for ' + (row.title || 'untitled book')} onClick={findMatch}><Pen /></Button></WithTooltip>
+                  : <span className="grid size-7 place-items-center"><Spinner role="img" aria-label="Matching" className="text-muted-foreground" /></span>}
               </ItemActions>
             </Item></Fragment>
           })}
@@ -727,13 +726,13 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
             status={shared(selectedRows, 'status')} setStatus={setSelectedStatus}
             completion={rowReading({ year: shared(selectedRead, 'year'), date: shared(selectedRead, 'date'), rating: shared(selectedRead, 'rating') || null })}
             changeCompletion={update => setSelectedCompletion(rowChange(update))} />}
-          <Button size={phone ? 'icon-lg' : 'icon'} variant="ghost" aria-label="Clear selection" title="Clear selection" disabled={busy} onClick={() => setSelected(new Set())}><X size={19} /></Button>
+          <Button size="icon" variant="ghost" aria-label="Clear selection" title="Clear selection" disabled={busy} onClick={() => setSelected(new Set())}><X size={19} /></Button>
         </div>}
         <div>
         <div className="import-bulk border-b">
           <SlideIn show={showChecks} gap="heading"><SelectionCheckbox label="Select all rows" ids={candidates.map(row => row.id)} selected={selected} disabled={busy} toggle={toggleSelection} /></SlideIn>
           <h2 className="font-sans text-sm font-medium">Books <span className="font-normal text-muted-foreground tabular-nums">({candidates.length})</span></h2>
-          {phone && <Button variant="ghost" size={size} className="-my-3 -mr-2.5 ml-auto" disabled={busy} aria-pressed={selecting}
+          {phone && <Button variant="ghost" className="-my-1.5 -mr-2.5 ml-auto" disabled={busy} aria-pressed={selecting}
             onClick={() => { if (selecting) setSelected(new Set()); setSelecting(!selecting) }}>{selecting ? 'Done' : 'Select books'}</Button>}
         </div>
         <div className="import-list" ref={list}>
