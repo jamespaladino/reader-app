@@ -220,7 +220,7 @@ function BookLine({ book, context, status, note = false }: { book: Metadata; con
   const Icon = status && (status === 'new' ? Plus : statusIcons[status])
   return <>
     {note ? <PenLine className="size-4 justify-self-center text-muted-foreground" aria-hidden="true" /> : <Cover book={book} size="sm" />}
-    <span className="book-text"><span className="block text-sm font-medium wrap-anywhere">{book.title}</span>{context && <span className="mt-0.5 block truncate text-xs text-muted-foreground">{context}</span>}</span>
+    <span className="book-text"><span className="block text-sm font-medium wrap-anywhere">{book.title}</span>{context && <span className="book-author block truncate">{context}</span>}</span>
     {Icon && <span className={cn('book-status', status !== 'new' && 'text-muted-foreground/50')}>
       <Icon className="size-4" aria-hidden="true" /><span className="sr-only">{status === 'new' ? 'Add to library' : statuses[status]}</span>
     </span>}
