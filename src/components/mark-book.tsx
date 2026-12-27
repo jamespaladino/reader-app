@@ -1,6 +1,6 @@
 // Marking a book, the same way everywhere: a sheet on phones and a popover on larger screens, from a button showing the
 // book's status. To Read and Reading apply and close it. Read applies, then asks for the date and rating in the same
-// place, at the same height. Each change applies as it's made. The bulk Actions menus show the same Read step.
+// place. Each change applies as it's made. The bulk Actions menus show the same Read step.
 import { format, parse } from 'date-fns'
 import { Check, ChevronDown, ChevronLeft } from 'lucide-react'
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
@@ -10,14 +10,11 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { localToday, ratingText, statuses, type Reading, type Status } from '@/library'
 import { cn } from '@/lib/utils'
-import { Choice, Choices, Modal, PartStar, usePhone } from './common'
+import { Modal, PartStar, usePhone } from './common'
 import { statusIcons } from './status-icons'
 
 const ratings = [1, 2, 3, 4, 5] as const
 const inRange = (rating: number) => Math.max(0, Math.min(ratings.length, rating))
-
-// The same height for both steps, so the sheet doesn't resize between them: a title over three Choices.
-const step = 'h-80'
 
 // The sheet's content. Its title is part of each step, so it moves up into the space a sheet without a header leaves.
 export const markSheet = 'shrink-0 pb-[env(safe-area-inset-bottom)] max-md:-mt-5'
@@ -106,7 +103,7 @@ export function ReadStep({ reading, change, back, close }: {
   // A year outside the list, such as one typed on a computer, still shows.
   if (year != null && !years.includes(year)) years.push(year)
 
-  return <div className={cn(step, 'flex flex-col justify-between')}>
+  return <div className="flex h-80 flex-col justify-between">
     <StepTitle title={statuses.finished} back={back} />
     <div role="group" aria-label="Finished" className="grid grid-cols-[1fr_1.25fr_1fr] gap-2">
       <Button {...pill(day === today)} aria-pressed={day === today}
@@ -136,7 +133,6 @@ export function ReadStep({ reading, change, back, close }: {
   </div>
 }
 
-// Both steps have one, so the title changes where it is.
 function StepTitle({ title, back }: { title: string; back?: () => void }) {
   return <div className="relative flex h-9 items-center justify-center">
     {back && <Button variant="ghost" size="icon" className="absolute left-0 -ml-2" aria-label="Back to status" onClick={back}><ChevronLeft /></Button>}
@@ -145,17 +141,17 @@ function StepTitle({ title, back }: { title: string; back?: () => void }) {
 }
 
 function StatusStep({ label, status, choose }: { label: string; status: Status | ''; choose: (status: Status) => void }) {
-  return <div className={cn(step, 'flex flex-col gap-3')}>
+  return <div className="grid gap-3">
     <StepTitle title="Status" />
-    <Choices className="flex-1 md:grid-cols-1" role="group" aria-label={label}>
-    {(Object.entries(statuses) as [Status, string][]).map(([value, text]) => {
-      const Icon = statusIcons[value]
-      return <Choice key={value} className="relative h-full text-base [&_svg:not([class*='size-'])]:size-5" aria-pressed={value === status} onClick={() => choose(value)}>
-        <Icon aria-hidden="true" />{text}
-        {value === status && <Check className="absolute right-4" aria-hidden="true" />}
-      </Choice>
-    })}
-    </Choices>
+    <div className="grid gap-2" role="group" aria-label={label}>
+      {(Object.entries(statuses) as [Status, string][]).map(([value, text]) => {
+        const Icon = statusIcons[value]
+        return <Button key={value} variant="outline" size="lg" className="relative w-full bg-transparent dark:bg-transparent dark:hover:bg-muted" aria-pressed={value === status} onClick={() => choose(value)}>
+          <Icon aria-hidden="true" />{text}
+          {value === status && <Check className="absolute right-4" aria-hidden="true" />}
+        </Button>
+      })}
+    </div>
   </div>
 }
 
