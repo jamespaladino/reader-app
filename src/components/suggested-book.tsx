@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils'
 import { blankReading, markStatus, statuses, type Reading, type Status } from '@/library'
 import { whys, type Action, type Candidate, type SetId, type SuggestionsModel, type Weights, type Why } from '@/suggestions/types'
 import { errorMessage } from './book-forms'
-import { Cover, Menu, Modal } from './common'
+import { drawerSlide, usePhone, Cover, Menu, Modal } from './common'
 import { markSheet, ReadStep } from './mark-book'
 import { statusIcons } from './status-icons'
 
@@ -111,15 +111,25 @@ export function ReadDialog({ status, close, save }: {
 }) {
   const [reading, setReading] = useState<Reading>(() => ({ ...blankReading, ...markStatus({ ...blankReading, status: status ?? 'want' }, 'finished') }))
 
-  function finish() {
-    const { rating, finished_at, finished_year } = reading
-    save({ rating, finished_at, finished_year })
-    close()
+  // On phones the sheet slides away before it's unmounted.
+  const phone = usePhone()
+  const [open, setOpen] = useState(true)
+  function leave() {
+    if (!phone) return close()
+    setOpen(false)
+    setTimeout(close, drawerSlide)
   }
 
-  return <Modal drawer="mobile" draggable hideHeader showCloseButton={false} title={statuses.finished} className="sm:max-w-96" close={finish}>
+  function finish() {
+    if (!open) return
+    const { rating, finished_at, finished_year } = reading
+    save({ rating, finished_at, finished_year })
+    leave()
+  }
+
+  return <Modal open={open} drawer="mobile" draggable hideHeader showCloseButton={false} title={statuses.finished} className="sm:max-w-96" close={finish}>
     <div className={markSheet}>
-      <ReadStep reading={reading} change={patch => setReading(current => ({ ...current, ...patch }))} back={close} close={finish} />
+      <ReadStep reading={reading} change={patch => setReading(current => ({ ...current, ...patch }))} back={leave} close={finish} />
     </div>
   </Modal>
 }

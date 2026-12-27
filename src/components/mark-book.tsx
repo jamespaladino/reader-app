@@ -5,7 +5,7 @@ import { format, parse } from 'date-fns'
 import { Check, ChevronDown, ChevronLeft } from 'lucide-react'
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
-import { Calendar } from '@/components/ui/calendar'
+import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { localToday, ratingText, statuses, type Reading, type Status } from '@/library'
@@ -25,38 +25,26 @@ const pill = (chosen: boolean) => ({
   className: cn('w-full rounded-full px-1', !chosen && 'bg-transparent font-normal dark:bg-transparent'),
 } as const)
 
-// Opens the phone's own list of years: the select lies over the pill, unseen, and takes the tap and focus. It keeps
-// focus after its list closes, so the focus border shows only for the keyboard.
-function YearPill({ year, years, change }: { year: number | null; years: number[]; change: (year: number | null) => void }) {
+// A pill that opens the device's own picker: the picker's control lies over it, unseen, and takes the tap and focus. The
+// control keeps focus after its picker closes, so the focus border shows only for the keyboard. The press stops here so
+// that the sheet doesn't take it as the start of a drag.
+function PickerPill({ chosen, label, children }: { chosen: boolean; label: string; children: ReactNode }) {
   const [tapped, setTapped] = useState(false)
-  const look = pill(year != null)
-  return <div className="group/pill relative" onPointerDown={() => setTapped(true)} onKeyDown={() => setTapped(false)} onBlur={() => setTapped(false)}>
+  const look = pill(chosen)
+  return <div className="group/pill relative" onPointerDown={event => { event.stopPropagation(); setTapped(true) }}
+    onKeyDown={() => setTapped(false)} onBlur={() => setTapped(false)}>
     <Button asChild {...look} className={cn(look.className, !tapped && 'group-has-focus-visible/pill:border-ring')}>
-      <span aria-hidden="true">{year ?? 'Year'}</span>
+      <span aria-hidden="true">{label}</span>
     </Button>
-    <NativeSelect aria-label="Year" className="absolute inset-0 size-full cursor-pointer opacity-0 [&_select]:size-full" value={year ?? ''}
-      onChange={event => change(Number(event.target.value) || null)}>
-      {/* Chosen while there's a day, so that picking the day's own year still counts as a change. */}
-      <NativeSelectOption value="" disabled hidden>Year</NativeSelectOption>
-      <NativeSelectOption value="unknown">Don’t know</NativeSelectOption>
-      {years.map(value => <NativeSelectOption key={value} value={value}>{value}</NativeSelectOption>)}
-    </NativeSelect>
+    {children}
   </div>
 }
+const picker = 'absolute inset-0 size-full cursor-pointer opacity-0'
 
-// In place of the Read step. Choosing a day returns to it. The month and year above the days are menus, for a book
-// finished long ago.
-function DateStep({ day, choose, back }: { day: string | null; choose: (day: string) => void; back: () => void }) {
-  const today = new Date()
-  const selected = day ? parse(day, 'yyyy-MM-dd', new Date()) : undefined
-  return <div className="flex h-80 flex-col gap-1">
-    <StepTitle title="Date" label="Back to date and rating" back={back} />
-    <Calendar mode="single" required selected={selected} defaultMonth={selected ?? today} onSelect={date => choose(format(date, 'yyyy-MM-dd'))}
-      captionLayout="dropdown" startMonth={new Date(today.getFullYear() - 99, 0)} endMonth={today} disabled={{ after: today }}
-      // Full width, with days wider than they're tall, so six weeks fit the step's height.
-      className="w-full bg-transparent p-0 [--cell-size:--spacing(8)] [&_button[data-day]]:aspect-auto [&_button[data-day]]:h-8"
-      classNames={{ month: 'flex w-full flex-col gap-2', week: 'mt-1 flex w-full', day: 'group/day relative w-full rounded-(--cell-radius) p-0 text-center select-none' }} />
-  </div>
+// Asks for the date picker outright, as some browsers only focus the field when it's tapped. It's refused where the
+// app is shown inside another site's page, and there the tap itself has to open it.
+function openPicker(input: HTMLInputElement) {
+  try { input.showPicker() } catch { /* The tap opens it. */ }
 }
 
 const stars = (count: number) => count === 1 ? '1 star' : count + ' stars'
@@ -99,7 +87,10 @@ function RatingStars({ rating, change }: { rating: number | null; change: (ratin
   }
 
   return <div className="grid justify-items-center gap-3">
-    <p className={cn('text-5xl leading-none tabular-nums', !shown && 'text-muted-foreground')} aria-live="polite">{ratingText(shown)}</p>
+    <p className="grid justify-items-center gap-0.5" aria-live="polite">
+      <span className={cn('text-2xl leading-none tabular-nums', !shown && 'text-muted-foreground')}>{ratingText(shown)}</span>
+      <span className="text-xs text-muted-foreground">out of 5.0</span>
+    </p>
     {/* touch-none keeps the page from scrolling under a drag, and data-vaul-no-drag keeps the sheet still. */}
     <div ref={row} data-vaul-no-drag role="group" aria-label="Rating" className="flex touch-none select-none" onKeyDown={nudge}
       onPointerDown={event => { if (event.button === 0) press.current = { x: event.clientX, dragging: false } }}
@@ -121,32 +112,45 @@ export function ReadStep({ reading, change, back, close }: {
   const today = localToday()
   const thisYear = Number(today.slice(0, 4))
   const { finished_at: day, finished_year: year, rating } = reading
-  const [picking, setPicking] = useState(false)
   const onDay = Boolean(day) && day !== today
-  const dayText = day && format(parse(day, 'yyyy-MM-dd', new Date()), 'MMM d, yyyy')
+  const yearOnly = !day && year != null
   const years = Array.from({ length: 100 }, (_, index) => thisYear - index)
   // A year outside the list, such as one typed on a computer, still shows.
   if (year != null && !years.includes(year)) years.push(year)
-
-  if (picking) return <DateStep day={day} back={() => setPicking(false)}
-    choose={next => { change({ finished_at: next, finished_year: Number(next.slice(0, 4)) }); setPicking(false) }} />
 
   return <div className="flex h-80 flex-col justify-between">
     <StepTitle title={statuses.finished} back={back} />
     <div role="group" aria-label="Finished" className="grid grid-cols-[1fr_1.25fr_1fr] gap-2">
       <Button {...pill(day === today)} aria-pressed={day === today}
         onClick={() => change({ finished_at: today, finished_year: thisYear })}>Today</Button>
-      <Button {...pill(onDay)} aria-pressed={onDay} aria-label={onDay ? 'Date: ' + dayText : 'Date'} onClick={() => setPicking(true)}>{onDay ? dayText : 'Date'}</Button>
-      <YearPill year={day ? null : year} years={years} change={value => change({ finished_at: null, finished_year: value })} />
+      <PickerPill chosen={onDay} label={onDay ? format(parse(day!, 'yyyy-MM-dd', new Date()), 'MMM d, yyyy') : 'Date'}>
+        {/* The picker's own clear button leaves the year. iOS lets a later day through, so it's checked here too. */}
+        <Input type="date" aria-label="Date" max={today} value={day ?? ''} className={cn(picker, '[&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:size-full')}
+          onClick={event => openPicker(event.currentTarget)}
+          onChange={event => {
+            const next = event.target.value
+            if (!next) change({ finished_at: null })
+            else if (next <= today) change({ finished_at: next, finished_year: Number(next.slice(0, 4)) })
+          }} />
+      </PickerPill>
+      <PickerPill chosen={yearOnly} label={yearOnly ? String(year) : 'Year'}>
+        <NativeSelect aria-label="Year" className={cn(picker, '[&_select]:size-full')} value={yearOnly ? year : ''}
+          onChange={event => change({ finished_at: null, finished_year: Number(event.target.value) || null })}>
+          {/* Chosen while there's a day, so that picking the day's own year still counts as a change. */}
+          <NativeSelectOption value="" disabled hidden>Year</NativeSelectOption>
+          <NativeSelectOption value="unknown">Don’t know</NativeSelectOption>
+          {years.map(value => <NativeSelectOption key={value} value={value}>{value}</NativeSelectOption>)}
+        </NativeSelect>
+      </PickerPill>
     </div>
     <RatingStars rating={rating} change={value => change({ rating: value })} />
     <Button size="lg" className="w-full" onClick={close}>Done</Button>
   </div>
 }
 
-function StepTitle({ title, back, label = 'Back to status' }: { title: string; back?: () => void; label?: string }) {
+function StepTitle({ title, back }: { title: string; back?: () => void }) {
   return <div className="relative flex h-9 items-center justify-center">
-    {back && <Button variant="ghost" size="icon" className="absolute left-0 -ml-2" aria-label={label} onClick={back}><ChevronLeft /></Button>}
+    {back && <Button variant="ghost" size="icon" className="absolute left-0 -ml-2" aria-label="Back to status" onClick={back}><ChevronLeft /></Button>}
     <p className="text-base font-medium" aria-hidden="true">{title}</p>
   </div>
 }
@@ -176,12 +180,15 @@ export function StatusPicker({ label = 'Status', status, reading, setStatus, cha
 }) {
   const phone = usePhone()
   const [open, setOpen] = useState(false)
+  // The sheet stays mounted once it has been opened, so that it slides away. Before that it isn't there, as a long import
+  // has one for each book.
+  const [used, setUsed] = useState(false)
   const [finishing, setFinishing] = useState(false)
   const Icon = status ? statusIcons[status] : undefined
 
   // A Read book opens at its date and rating; Back there changes its status.
   function toggle(next: boolean) {
-    if (next) setFinishing(status === 'finished')
+    if (next) { setFinishing(status === 'finished'); setUsed(true) }
     setOpen(next)
   }
   const close = () => setOpen(false)
@@ -203,7 +210,7 @@ export function StatusPicker({ label = 'Status', status, reading, setStatus, cha
       </Button>}
     </PopoverTrigger>
     {phone
-      ? open && <Modal drawer="mobile" draggable hideHeader showCloseButton={false} title={finishing ? statuses.finished : label} close={close}>
+      ? used && <Modal open={open} drawer="mobile" draggable hideHeader showCloseButton={false} title={finishing ? statuses.finished : label} close={close}>
         <div className={markSheet}>{content}</div>
       </Modal>
       : <PopoverContent align={align} aria-label={finishing ? statuses.finished : label} className={cn('p-4', trigger ? 'w-84' : 'w-(--radix-popover-trigger-width)')}>{content}</PopoverContent>}

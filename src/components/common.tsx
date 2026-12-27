@@ -127,6 +127,9 @@ export function useHeight(fallback: number) {
   return [ref, height] as const
 }
 
+// A drawer slides away when `open` turns false, and vanishes if it's unmounted instead. Wait this long to unmount it.
+export const drawerSlide = 500
+
 // With `footer`, the header and footer stay fixed and only the content between them scrolls. Pass `footer={null}`
 // for a step without buttons that should keep the same layout, so switching steps doesn't shift the content.
 export function Modal({ title, description, children, close, wide = false, compact = false, open = true, className, footer, showCloseButton, drawer, draggable = false, hideHeader = false }: {
@@ -146,13 +149,10 @@ export function Modal({ title, description, children, close, wide = false, compa
   const asDrawer = drawer === 'always' || (drawer === 'mobile' && phone)
   const visible = useVisibleArea(asDrawer && phone && open)
   const drags = draggable && phone
-  // A draggable drawer finishes sliding away before `close`, which usually unmounts it.
-  const [leaving, setLeaving] = useState(false)
   // Other drawers close with the ×, Cancel, Esc or a tap outside, not by dragging: `handleOnly` with no handle turns dragging off.
   // Vaul's own keyboard handling is off too; on phones the drawer is kept within the area above the keyboard instead.
-  if (asDrawer) return <Drawer open={open && !leaving} direction={phone ? 'bottom' : 'right'} handleOnly={!drags} repositionInputs={false}
-    onOpenChange={next => { if (!next) { if (drags) setLeaving(true); else close() } }}
-    onAnimationEnd={shown => { if (drags && !shown) close() }}>
+  if (asDrawer) return <Drawer open={open} direction={phone ? 'bottom' : 'right'} handleOnly={!drags} repositionInputs={false}
+    onOpenChange={next => { if (!next) close() }}>
     <DrawerContent {...(!description && { 'aria-describedby': undefined })}
       style={phone && visible ? { bottom: visible.below, maxHeight: `min(${visible.height * 0.92}px, ${visible.height}px - max(12px, var(--safe-top)))` } : undefined}
       className={cn(drags ? '[&>div:first-child]:mt-0 [&>div:first-child]:w-9 [&>div:first-child]:bg-border' : '[&>div:first-child]:hidden', phone ? 'max-h-[92dvh] pt-2' : 'w-full data-[vaul-drawer-direction=right]:sm:max-w-lg')}>
