@@ -19,12 +19,16 @@ const inRange = (rating: number) => Math.max(0, Math.min(ratings.length, rating)
 // The same height for both steps, so the sheet doesn't resize between them: a title over three Choices.
 const step = 'h-58'
 
-const pill = 'w-full rounded-full px-1 font-normal'
+// The chosen date is quieter than Done. The others have no fill, so it still stands out from them.
+const pill = (chosen: boolean) => ({
+  size: 'lg', variant: chosen ? 'secondary' : 'outline',
+  className: cn('w-full rounded-full px-1', !chosen && 'bg-transparent font-normal dark:bg-transparent'),
+} as const)
 
 // A pill that opens the phone's own picker: the picker's control lies over it, unseen, and takes the tap and focus.
 function PickerPill({ chosen, label, children }: { chosen: boolean; label: string; children: ReactNode }) {
   return <div className="group/pill relative">
-    <Button asChild size="lg" variant={chosen ? 'default' : 'outline'} className={cn(pill, 'group-has-focus-visible/pill:border-ring')}>
+    <Button asChild {...pill(chosen)} className={cn(pill(chosen).className, 'group-has-focus-visible/pill:border-ring')}>
       <span aria-hidden="true">{label}</span>
     </Button>
     {children}
@@ -102,7 +106,7 @@ export function ReadStep({ reading, change, back, close }: {
   return <div className={cn(step, 'flex flex-col justify-between')}>
     <StepTitle title={statuses.finished} back={back} />
     <div role="group" aria-label="Finished" className="grid grid-cols-[1fr_1.25fr_1fr] gap-2">
-      <Button size="lg" variant={day === today ? 'default' : 'outline'} className={pill} aria-pressed={day === today}
+      <Button {...pill(day === today)} aria-pressed={day === today}
         onClick={() => change({ finished_at: today, finished_year: thisYear })}>Today</Button>
       <PickerPill chosen={Boolean(day) && day !== today}
         label={day && day !== today ? format(parse(day, 'yyyy-MM-dd', new Date()), 'MMM d, yyyy') : 'Date'}>
