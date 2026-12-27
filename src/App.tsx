@@ -142,7 +142,7 @@ function Auth() {
       <FormField label="Email">{id => <Input id={id} type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} />}</FormField>
       <FormField label="Password">{id => <Input id={id} type="password" minLength={create ? 6 : undefined} autoComplete={create ? 'new-password' : 'current-password'} required value={password} onChange={e => setPassword(e.target.value)} />}</FormField>
       {error && <p className="error" role="alert">{error}</p>}{message && <p role="status">{message}</p>}
-      <Button type="submit" disabled={busy}>{busy ? 'Working…' : create ? 'Create account' : 'Sign in'}</Button>
+      <Button type="submit" size="lg" disabled={busy}>{busy ? 'Working…' : create ? 'Create account' : 'Sign in'}</Button>
     </form>
     <Button variant="ghost" className="mt-2 w-full" onClick={() => { setCreate(!create); setError(''); setMessage('') }}>{create ? 'Already have an account? Sign in' : 'Create an account'}</Button>
     </CardContent>

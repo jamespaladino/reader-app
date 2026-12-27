@@ -319,7 +319,7 @@ function SuggestionSet({ set, more, press, read, because, undo }: {
         : <p className="border-t py-6 text-sm text-muted-foreground">Not found yet.</p>}
     </Place>)}
     {more && !starting && <div className="border-t pt-6">
-      <Button className="w-full md:w-auto" disabled={set.finding} onClick={() => {
+      <Button size="lg" className="w-full md:w-auto" disabled={set.finding} onClick={() => {
         if (firstMissing >= 0) focusAt(firstMissing)
         else asked.current = places
         more()
