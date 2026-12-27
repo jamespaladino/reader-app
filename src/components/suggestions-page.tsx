@@ -17,6 +17,7 @@ import { PromptInput, PromptInputBody, PromptInputFooter, PromptInputSubmit, Pro
 import { AskSheet, BlankState, Choice, Choices, FormSheet, Page, PageLoader, usePhonePage } from './common'
 import { count, LeftOut, ModelError } from './suggestions-shared'
 import { greyscale, ReadDialog, runAction, SuggestedBook, type ButtonAction } from './suggested-book'
+import type { Status } from '@/library'
 
 const foundRoute = '#search/recommendations'
 
@@ -30,7 +31,7 @@ const sectionStyle = 'scroll-mt-4 rounded-lg outline-none focus-visible:ring-1 f
 // `found` is whether the address is that of the books found from there.
 export function SuggestionsPage({ model, first, found = false }: { model: SuggestionsModel; first?: (ask: (way: Way) => void) => ReactNode; found?: boolean }) {
   // The book whose Read dialog is open, and the place it was opened from.
-  const [asking, setAsking] = useState<{ set: SetId; index: number; candidate: Candidate; moved: boolean }>()
+  const [asking, setAsking] = useState<{ set: SetId; index: number; candidate: Candidate; status?: Status }>()
   const askedAt = useRef<number>(undefined)
   // A step has been left, so focus follows the section that arrives.
   const swapped = useRef(false)
@@ -68,12 +69,12 @@ export function SuggestionsPage({ model, first, found = false }: { model: Sugges
   }, [asking])
 
   const go = (move: () => void) => () => { swapped.current = true; move() }
-  const readDialog = asking && <ReadDialog title={asking.candidate.book.title} moved={asking.moved} close={() => setAsking(undefined)}
-    save={reading => void runAction(model.act, asking.set, asking.candidate, 'read', { reading, moved: asking.moved })} />
+  const readDialog = asking && <ReadDialog status={asking.status} close={() => setAsking(undefined)}
+    save={reading => void runAction(model.act, asking.set, asking.candidate, 'read', { reading, moved: !!asking.status })} />
   const showSet = (set: SetView) => <SuggestionSet key={set.id} set={set} more={model.more}
     because={(candidate, why) => model.because(set.id, candidate.workId, why)} undo={candidate => model.undo(set.id, candidate.workId)}
     press={(candidate, action, moved) => void runAction(model.act, set.id, candidate, action, { moved })}
-    read={(index, candidate, moved) => { askedAt.current = index; setAsking({ set: set.id, index, candidate, moved }) }} />
+    read={(index, candidate, status) => { askedAt.current = index; setAsking({ set: set.id, index, candidate, status }) }} />
 
   if (first) {
     const { way } = model
@@ -285,7 +286,7 @@ function Finding({ label, className }: { label: string; className?: string }) {
 function SuggestionSet({ set, more, press, read, because, undo }: {
   set: SetView; more?: () => void; because: (candidate: Candidate, why: Why) => void; undo: (candidate: Candidate) => void
   // `moved`: it's already in the library, so its status changes.
-  press: (candidate: Candidate, action: ButtonAction, moved: boolean) => void; read: (index: number, candidate: Candidate, moved: boolean) => void
+  press: (candidate: Candidate, action: ButtonAction, moved: boolean) => void; read: (index: number, candidate: Candidate, status?: Status) => void
 }) {
   const starting = set.finding && set.books.every(book => !book)
   const firstMissing = set.books.indexOf(null)
@@ -311,7 +312,7 @@ function SuggestionSet({ set, more, press, read, because, undo }: {
     {set.books.map((item, index) => <Place key={index} index={index} content={[item?.candidate.workId, item?.status, !!item?.declined].join()}>
       {item ? <SuggestedBook candidate={item.candidate} status={item.status} canDecline={item.canDecline} declined={item.declined}
           because={why => because(item.candidate, why)} undo={() => undo(item.candidate)}
-          press={action => press(item.candidate, action, !!item.status)} read={() => read(index, item.candidate, !!item.status)} />
+          press={action => press(item.candidate, action, !!item.status)} read={() => read(index, item.candidate, item.status)} />
         : index !== firstMissing ? null
         : starting ? <Finding label="Finding books…" className="border-t py-6" />
         : set.finding ? <Finding label={firstMissing >= setSize ? 'Finding more books…' : 'Finding another book…'} className="border-t py-6" />
