@@ -76,7 +76,7 @@ function useNotes({ notebook, library, bookId, revision }: { notebook: NotebookR
       action="Delete note" busy={busy} error={deleteError} close={() => setDeleting(null)} confirm={() => void remove()} />}
   </>
   const failed = loadError && <BlankState role="alert" title="Couldn't load the Notebook" description={loadError}>
-    <Button variant="outline" onClick={() => void load()}>Retry</Button>
+    <Button size="lg" variant="outline" onClick={() => void load()}>Retry</Button>
   </BlankState>
   return { items, failed, dialogs, list: { passages, edit: setEditing, remove: (item: NotebookEntry) => { setDeleteError(''); setDeleting(item) } } }
 }
@@ -100,7 +100,7 @@ export function BookNotes({ notebook, entry, match, revision }: { notebook: Note
     <h3>Notes</h3>
     {failed || <div className="grid gap-8">
       <NoteList {...list} items={showAll ? items! : items!.slice(0, newestShown)} book={entry} match={match} cut />
-      {!showAll && items!.length > newestShown && <Button variant="outline" className="justify-self-start" onClick={() => setAll(true)}>
+      {!showAll && items!.length > newestShown && <Button size="lg" variant="outline" className="justify-self-start" onClick={() => setAll(true)}>
         Show all {items!.length}</Button>}
     </div>}
     {dialogs}

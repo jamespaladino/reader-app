@@ -291,7 +291,7 @@ export function EntryDialog({ notebook, entries, chooseBook = false, initialBook
       {pageRoot && <div ref={barRef} className="fixed inset-x-0 z-10 flex justify-between bg-background px-3.5 py-1"
         style={{ bottom: visible?.below ?? 0, paddingBottom: visible?.below ? undefined : 'max(.25rem, env(safe-area-inset-bottom))' }}>
         {editor && <NoteStyleButtons editor={editor} />}
-        <Button variant="ghost" size="icon" className="h-11 w-auto max-w-11 flex-1" aria-label="Scan text" disabled={scanning} onClick={scan}><ScanText /></Button>
+        <Button variant="ghost" size="icon-lg" className="min-w-0 shrink" aria-label="Scan text" disabled={scanning} onClick={scan}><ScanText /></Button>
       </div>}
     </div>
     {deleting && <ConfirmDelete title="Delete note?" description="This note will be deleted from the Notebook." action="Delete note"

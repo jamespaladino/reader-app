@@ -35,7 +35,7 @@ export function Choices({ columns, className, ...props }: ComponentProps<'div'> 
 
 // One of them: an icon beside a short label. `asChild` makes it a link.
 export function Choice({ className, ...props }: Omit<ComponentProps<typeof Button>, 'variant' | 'size'>) {
-  return <Button variant="outline" className={cn('h-14 gap-2 bg-transparent dark:bg-transparent dark:hover:bg-muted', className)} {...props} />
+  return <Button variant="outline" size="lg" className={cn('bg-transparent dark:bg-transparent dark:hover:bg-muted', className)} {...props} />
 }
 
 // Whether the screen is phone-sized. Read synchronously on first render so a drawer doesn't start as a dialog.
@@ -373,6 +373,7 @@ export function BlankState({ title, description, icon, children, className, role
 export function ConfirmDelete({ title, description, action, busy, error, close, confirm, busyLabel = 'Deleting…' }: {
   title: string; description: string; action: string; busy: boolean; error: string; close: () => void; confirm: () => void; busyLabel?: string
 }) {
+  const size = usePhone() ? 'lg' : 'default'
   return <AlertDialog open onOpenChange={next => { if (!next && !busy) close() }}>
     <AlertDialogContent>
       <AlertDialogHeader>
@@ -381,9 +382,9 @@ export function ConfirmDelete({ title, description, action, busy, error, close, 
       </AlertDialogHeader>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <AlertDialogFooter className="bg-transparent">
-        <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
+        <AlertDialogCancel size={size} disabled={busy}>Cancel</AlertDialogCancel>
         {/* A plain Button, not AlertDialogAction, so the dialog stays open while deleting. */}
-        <Button variant="destructive" disabled={busy} onClick={confirm}>{busy ? busyLabel : action}</Button>
+        <Button variant="destructive" size={size} disabled={busy} onClick={confirm}>{busy ? busyLabel : action}</Button>
       </AlertDialogFooter>
     </AlertDialogContent>
   </AlertDialog>

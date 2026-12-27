@@ -112,7 +112,7 @@ export function SuggestionsPage({ model, first, found = false }: { model: Sugges
   if (model.loading) return <Page title="Recommendations" description={about}><PageLoader label="Loading your reading…" /></Page>
   if (model.empty) return <Page title="Recommendations" description={about}>
     <BlankState title="No books read yet" description="Mark some books as Read to see what your reading nourishes.">
-      <Button asChild><a href="#all">Go to Library</a></Button>
+      <Button size="lg" asChild><a href="#all">Go to Library</a></Button>
     </BlankState>
   </Page>
 
@@ -189,10 +189,10 @@ function Classify({ model }: { model: SuggestionsModel }) {
   if (!unclassified) return null
   if (unavailable) return <p className="text-sm text-muted-foreground">{count(unclassified)} not classified yet.</p>
   // Once some are classified, the rest matter less than the two ways of asking.
-  if (rows.length) return <div><Button variant="outline" onClick={start}>Classify {count(unclassified)}</Button></div>
+  if (rows.length) return <div><Button size="lg" variant="outline" onClick={start}>Classify {count(unclassified)}</Button></div>
   return <div className="grid justify-items-start gap-3">
     <p className="text-sm text-muted-foreground">Classify your books to get recommendations.</p>
-    <Button onClick={start}>Classify {count(unclassified)}</Button>
+    <Button size="lg" onClick={start}>Classify {count(unclassified)}</Button>
   </div>
 }
 
@@ -250,7 +250,7 @@ function Unavailable({ title, reason, page, close }: { title: string; reason: st
 
 // A chosen option is filled solid, also under the pointer. Its border still changes when focused. The scroll
 // margin keeps a focused option clear of the phone's top bar.
-const option = 'h-auto min-h-8 max-w-full shrink scroll-mt-20 py-1.5 whitespace-normal '
+const option = 'h-auto min-h-8 max-w-full shrink scroll-mt-20 py-1 whitespace-normal '
   + 'data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground '
   + 'data-[state=on]:hover:bg-primary data-[state=on]:hover:text-primary-foreground data-[state=on]:focus-visible:border-ring'
 

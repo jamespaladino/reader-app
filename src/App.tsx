@@ -145,7 +145,7 @@ function Auth() {
       {error && <p className="error" role="alert">{error}</p>}{message && <p role="status">{message}</p>}
       <Button type="submit" size="lg" disabled={busy}>{busy ? 'Working…' : create ? 'Create account' : 'Sign in'}</Button>
     </form>
-    <Button variant="ghost" className="mt-2 w-full" onClick={() => { setCreate(!create); setError(''); setMessage('') }}>{create ? 'Already have an account? Sign in' : 'Create an account'}</Button>
+    <Button variant="ghost" size="lg" className="mt-2 w-full" onClick={() => { setCreate(!create); setError(''); setMessage('') }}>{create ? 'Already have an account? Sign in' : 'Create an account'}</Button>
     </CardContent>
   </Card></div>
 }
@@ -245,11 +245,12 @@ function ChangeEmail({ currentEmail, close }: { currentEmail?: string; close: ()
     }
   }
 
+  const size = usePhone() ? 'lg' : 'default'
   return <Modal title="Change email"
     close={() => { if (!busy) close() }}
-    footer={message ? <Button onClick={close}>Done</Button> : <>
-      <Button variant="outline" disabled={busy} onClick={close}>Cancel</Button>
-      <Button type="submit" form={formId} disabled={busy || !nextEmail || unchanged}>
+    footer={message ? <Button size={size} onClick={close}>Done</Button> : <>
+      <Button variant="outline" size={size} disabled={busy} onClick={close}>Cancel</Button>
+      <Button type="submit" size={size} form={formId} disabled={busy || !nextEmail || unchanged}>
         {busy ? 'Sending…' : 'Send confirmation'}
       </Button>
     </>}>
@@ -997,7 +998,7 @@ function Workspace({ session }: { session: Session | null }) {
       {error && <Alert variant="destructive" className="mb-4"><AlertDescription>{error}</AlertDescription>
         <AlertAction><Button variant="ghost" size="sm" onClick={() => setError('')}>Dismiss</Button></AlertAction></Alert>}
       {loadFailed ? <BlankState role="alert" title="Couldn't load your library" description="Check your connection, then try again.">
-          <Button variant="outline" onClick={() => void initialize()}>Retry</Button>
+          <Button size="lg" variant="outline" onClick={() => void initialize()}>Retry</Button>
         </BlankState> :
         isImport ? null :
         isHome ? <Home entries={entries} matching={Boolean(importStatus?.running)} addBook={() => setDialog('add')} importLibrary={startImport}
@@ -1038,7 +1039,7 @@ function Workspace({ session }: { session: Session | null }) {
           backLabel={originLabel ?? 'Library'} classifiedMetadata={classes.get(entry.id)}
           remove={() => askDelete([entry])} updateReading={reading => updateReading(entry, reading)} /> :
         route.startsWith('book/') ? <BlankState icon={<BookOpen />} title="Book not found">
-          <Button variant="outline" asChild><a href="#all">Back to library</a></Button>
+          <Button size="lg" variant="outline" asChild><a href="#all">Back to library</a></Button>
         </BlankState> :
         // The header, toolbar, filters and group headings line up with the list rows' covers and status icons.
         // With no books to show, the page becomes a column so the empty state centres in the space below the toolbar.
@@ -1110,7 +1111,7 @@ function Workspace({ session }: { session: Session | null }) {
           </div>
           {selectedBooks.length > 0 && <div className="library-selection" role="group" aria-label="Bulk actions for selected books">
               <span role="status" className="muted mr-2">{selectedBooks.length} selected</span>
-              <Button variant="outline" disabled={busy} aria-haspopup="dialog" onClick={() => setBulkIds(new Set(selectedBooks.map(item => item.id)))}>
+              <Button variant="outline" size={phone ? 'lg' : 'default'} disabled={busy} aria-haspopup="dialog" onClick={() => setBulkIds(new Set(selectedBooks.map(item => item.id)))}>
                 <CommandIcon /> Actions
               </Button>
               {bulkActionsOpen && <BulkActions title="Library actions" count={selectedBooks.length} status={bulkStatus} completion={bulkReading}
@@ -1127,9 +1128,9 @@ function Workspace({ session }: { session: Session | null }) {
           {!filtered.length ? <BlankState icon={<BookOpen />}
             title={hasFilters ? 'No matching books' : entries.length ? 'No books here yet' : 'Your library is empty'}
             description={hasFilters ? 'Try a different search or clear your filters.' : 'Add a book or bring in your reading list.'}>
-            {hasFilters && <Button variant="outline" onClick={clearLibraryFilters}>Clear filters</Button>}
-            {!hasFilters && <><Button onClick={() => setDialog('add')}><Plus /> Add book</Button>
-              <Button variant="outline" onClick={startImport}><ArrowDownToLine /> Import books</Button></>}
+            {hasFilters && <Button size="lg" variant="outline" onClick={clearLibraryFilters}>Clear filters</Button>}
+            {!hasFilters && <><Button size="lg" onClick={() => setDialog('add')}><Plus /> Add book</Button>
+              <Button size="lg" variant="outline" onClick={startImport}><ArrowDownToLine /> Import books</Button></>}
           </BlankState> : visibleGroups.length ? <div className="year-groups">{visibleGroups.map(({ key, label, items }) => (
             <section key={key}><h2>{label} <span className="text-base text-muted-foreground tabular-nums">{items.length}</span></h2>{grid(items)}</section>
           ))}</div> : grid(filtered)}

@@ -719,7 +719,7 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
         {reviewReason && !busy && <Alert><CircleAlert /><AlertDescription>{reviewReason}</AlertDescription></Alert>}
         {selectedRows.length > 0 && <div className="library-selection import-selection" role="group" aria-label="Bulk actions for selected books">
           <span role="status" className="muted mr-2">{selectedRows.length} selected</span>
-          <Button variant="outline" disabled={busy} aria-haspopup="dialog" onClick={() => setBulkActionsOpen(true)}>
+          <Button variant="outline" size={size} disabled={busy} aria-haspopup="dialog" onClick={() => setBulkActionsOpen(true)}>
             <CommandIcon /> Actions
           </Button>
           {bulkActionsOpen && <BulkActions title="Import actions" count={selectedRows.length} close={() => setBulkActionsOpen(false)}
