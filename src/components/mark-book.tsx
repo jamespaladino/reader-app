@@ -86,8 +86,8 @@ function RatingStars({ rating, change }: { rating: number | null; change: (ratin
     change(inRange((rating ?? 0) + by) || null)
   }
 
-  return <div className="grid justify-items-center gap-3">
-    <p className="grid justify-items-center gap-0.5" aria-live="polite">
+  return <div className="mt-6 grid justify-items-center gap-1.5">
+    <p className="grid justify-items-center" aria-live="polite">
       <span className={cn('text-2xl leading-none tabular-nums', !shown && 'text-muted-foreground')}>{ratingText(shown)}</span>
       <span className="text-xs text-muted-foreground">out of 5.0</span>
     </p>
@@ -118,9 +118,10 @@ export function ReadStep({ reading, change, back, close }: {
   // A year outside the list, such as one typed on a computer, still shows.
   if (year != null && !years.includes(year)) years.push(year)
 
-  return <div className="flex h-80 flex-col justify-between">
+  // The margins differ because the title, number and stars carry their own space. Each gap looks 40px.
+  return <div className="flex flex-col">
     <StepTitle title={statuses.finished} back={back} />
-    <div role="group" aria-label="Finished" className="grid grid-cols-[1fr_1.25fr_1fr] gap-2">
+    <div role="group" aria-label="Finished" className="mt-3 grid grid-cols-[1fr_1.25fr_1fr] gap-2">
       <Button {...pill(day === today)} aria-pressed={day === today}
         onClick={() => change({ finished_at: today, finished_year: thisYear })}>Today</Button>
       <PickerPill chosen={onDay} label={onDay ? format(parse(day!, 'yyyy-MM-dd', new Date()), 'MMM d, yyyy') : 'Date'}>
@@ -144,7 +145,7 @@ export function ReadStep({ reading, change, back, close }: {
       </PickerPill>
     </div>
     <RatingStars rating={rating} change={value => change({ rating: value })} />
-    <Button size="lg" className="w-full" onClick={close}>Done</Button>
+    <Button size="lg" className="mt-8 w-full" onClick={close}>Done</Button>
   </div>
 }
 
@@ -157,7 +158,7 @@ function StepTitle({ title, back }: { title: string; back?: () => void }) {
 
 function StatusStep({ label, status, choose }: { label: string; status: Status | ''; choose: (status: Status) => void }) {
   // As tall as the Read step on phones, so the sheet doesn't resize between them.
-  return <div className="flex flex-col gap-3 max-md:h-80">
+  return <div className="flex flex-col gap-3 max-md:h-71.5">
     <StepTitle title="Status" />
     <div className="my-auto grid gap-2" role="group" aria-label={label}>
       {(Object.entries(statuses) as [Status, string][]).map(([value, text]) => {
