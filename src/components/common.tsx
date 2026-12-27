@@ -595,6 +595,21 @@ export function CoverBlur({ url, height }: { url: string; height?: number }) {
 // A book's cover. A book with no image, or one that fails to load, shows its title and author. The small size is the
 // thumbnail used in lists, such as the Library's list view, Import's rows and Add book's results: 6px corners and no
 // title or author.
+// What a book shows in a list, the same in the Library's list view and the Notebook: its cover, title and author, then
+// `children` at the end, such as its status. It goes in a `book-item` inside `books list`; the title's link covers the row.
+export function BookListRow({ book, href, open, current = false, children }: {
+  book: Metadata; href: string; open?: (event: React.MouseEvent) => void; current?: boolean; children?: ReactNode
+}) {
+  return <>
+    <a className="book-cover-link" href={href} onClick={open} aria-label={'Open ' + book.title}><Cover book={book} size="sm" /></a>
+    <div className="book-text">
+      <a className="book-title" href={href} onClick={open} aria-current={current ? 'page' : undefined}>{book.title}</a>
+      {book.authors.length > 0 && <div className="book-author">{book.authors.join(', ')}</div>}
+    </div>
+    {children}
+  </>
+}
+
 export function Cover({ book, size = 'default', className = '' }: { book: Metadata; size?: 'default' | 'sm'; className?: string }) {
   const [failed, setFailed] = useState('')
   const stored = book.cover_url && /^https?:\/\//i.test(book.cover_url) ? book.cover_url : ''

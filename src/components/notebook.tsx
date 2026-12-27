@@ -12,7 +12,7 @@ import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdow
 import { plainText } from '@/notebook/markdown'
 import { isDerivedTitle } from '@/notebook/repository'
 import { EntryDialog } from './note-dialog'
-import { BlankState, ConfirmDelete, Cover, Menu, Page, PageLoader, useMediaQuery } from './common'
+import { BlankState, BookListRow, ConfirmDelete, Menu, Page, PageLoader, useMediaQuery } from './common'
 import { noteText } from './note-styles'
 import { NoteText, loadNoteText } from './note-text-loader'
 
@@ -141,8 +141,13 @@ export function NotebookPage({ notebook, library, bookId, revision, actions }: {
     {dialogs}
   </div>
 
-  const bookList = <ul aria-label="Books" className="grid content-start gap-1">
-    {[...groups].map(([id, notes]) => <BookRow key={id} entry={books.get(id)!} count={notes.length} current={id === openId} />)}
+  const bookList = <ul aria-label="Books" className="books list book-rows">
+    {[...groups].map(([id, notes]) => <li key={id} className={cn('book-item', id === openId && 'bg-accent')}>
+      <BookListRow book={books.get(id)!.book} href={'#notebook/' + id} current={id === openId}>
+        {/* As wide as the Add button on phones, so the count centres under its +. */}
+        <span className="text-sm text-muted-foreground tabular-nums max-md:w-8 max-md:text-center">{notes.length}<span className="sr-only">{notes.length === 1 ? ' note' : ' notes'}</span></span>
+      </BookListRow>
+    </li>)}
   </ul>
   // On wide screens the page is exactly the height of the window, less .main-content's top padding, and covers its bottom one.
   return <Page title="Notebook" width={wide ? 'wide' : 'narrow'} actions={actions}
@@ -161,18 +166,6 @@ export function NotebookPage({ notebook, library, bookId, revision, actions }: {
     </div>)}
     {dialogs}
   </Page>
-}
-
-function BookRow({ entry, count, current }: { entry: Entry; count: number; current: boolean }) {
-  return <li><a href={'#notebook/' + entry.id} aria-current={current ? 'page' : undefined}
-    className={cn('flex min-w-0 items-center gap-3 rounded-lg px-3 py-2 outline-none hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset', current && 'bg-muted')}>
-    <Cover book={entry.book} size="sm" className="shrink-0" />
-    <span className="grid min-w-0 flex-1 text-sm">
-      <span className="line-clamp-2 font-medium">{entry.book.title}</span>
-      {entry.book.authors.length > 0 && <span className="truncate text-muted-foreground">{entry.book.authors.join(', ')}</span>}
-    </span>
-    <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{count}<span className="sr-only">{count === 1 ? ' note' : ' notes'}</span></span>
-  </a></li>
 }
 
 // The title of the book whose notes are open, which opens the book's page.

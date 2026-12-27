@@ -42,7 +42,7 @@ import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { toast } from 'sonner'
 import { Textarea } from '@/components/ui/textarea'
-import { BlankState, ConfirmDelete, Cover, FormField, Menu, MenuSub, Modal, Page, PageLoader, Popover, SelectionCheckbox, Stars, usePhone, WithTooltip } from './components/common'
+import { BookListRow, BlankState, ConfirmDelete, Cover, FormField, Menu, MenuSub, Modal, Page, PageLoader, Popover, SelectionCheckbox, Stars, usePhone, WithTooltip } from './components/common'
 import { PhoneSettings, SettingsHeader } from './components/settings-page'
 import { DeleteAccountRow } from './components/delete-account'
 import { authorizationIdFrom, ConnectedAppsSettings, consentRoute, OAuthConsent } from './components/oauth'
@@ -789,7 +789,6 @@ function Workspace({ session }: { session: Session | null }) {
     // While selecting on a phone, tapping a book selects it rather than opening it.
     const open = selectMode ? (event: React.MouseEvent) => { event.preventDefault(); selectBook(item.id, false) } : undefined
     const StatusIcon = statusIcons[item.status]
-    const cover = <Cover book={item.book} size={isGridView ? 'default' : 'sm'} />
     const authors = item.book.authors.join(', ')
     const selection = <div className="book-selection" data-selected={selected.has(item.id)}>
       <SelectionCheckbox label={'Select ' + item.book.title} ids={[item.id]} selected={selected} disabled={busy} toggle={([id], extend) => selectBook(id, extend)} />
@@ -801,7 +800,7 @@ function Workspace({ session }: { session: Session | null }) {
         className="h-full min-h-[115cqw] bg-transparent pt-[clamp(1rem,15cqw,2.5rem)] pb-[clamp(1rem,11cqw,2rem)] text-center transition-colors hover:bg-card active:bg-card">
         <CardContent>
           <a href={href} onClick={open} className="grid justify-items-center gap-[clamp(0.75rem,9cqw,1.75rem)] after:absolute after:inset-0 after:rounded-xl focus-visible:outline-hidden focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring">
-            <div className="w-[min(40cqw,9rem,calc(100cqw-4.5rem))]">{cover}</div>
+            <div className="w-[min(40cqw,9rem,calc(100cqw-4.5rem))]"><Cover book={item.book} /></div>
             <div className="min-w-0">
               <CardTitle className="book-title">{item.book.title}</CardTitle>
               {authors && <div className="mt-2 text-[0.81rem] break-words text-muted-foreground">{authors}</div>}
@@ -809,13 +808,11 @@ function Workspace({ session }: { session: Session | null }) {
           </a>
         </CardContent>
         {item.rating != null && <CardContent className="mt-auto"><Stars rating={item.rating} /></CardContent>}
-      </Card> : <>
-        <a className="book-cover-link" href={href} onClick={open} aria-label={'Open ' + item.book.title}>{cover}</a>
-        <div className="book-text"><a className="book-title" href={href} onClick={open}>{item.book.title}</a>{authors && <div className="book-author">{authors}</div>}</div>
+      </Card> : <BookListRow book={item.book} href={href} open={open}>
         <span className="book-status text-muted-foreground/50" title={statuses[item.status]}>
           <StatusIcon className="size-4" aria-hidden="true" /><span className="sr-only">{statuses[item.status]}</span>
         </span>
-      </>}
+      </BookListRow>}
     </article>
   })}</div>
 

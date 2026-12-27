@@ -201,9 +201,10 @@ body[data-entry-page] .mobile-bar { display: none !important; }
 .list .book-cover-link { --cover-radius: 6px; }
 .book-cover-link:hover .cover { filter: brightness(.94); }
 .book-text { min-width: 0; }
-.book-title { display: block; font: 1.13rem/1.21 var(--serif); font-weight: 400; overflow-wrap: anywhere; }
+/* Sans-serif, like every title in a list: serif is for the headings at the top of a page. */
+.book-title { display: block; font-family: inherit; font-size: .875rem; font-weight: 500; line-height: 1.25rem; letter-spacing: normal; overflow-wrap: anywhere; }
 .list .book-title::after { content: ""; position: absolute; inset: 0; border-radius: 7px; }
-.book-author { color: var(--muted-foreground); font-size: .81rem; margin-top: .3rem; overflow-wrap: anywhere; }
+.book-author { color: var(--muted-foreground); font-size: .75rem; line-height: 1rem; margin-top: .125rem; overflow-wrap: anywhere; }
 
 .stars { color: var(--gold); display: inline-flex; gap: .12rem; }
 .books.list .book-item { display: grid; grid-template-columns: 42px minmax(0,1fr) auto; align-items: center; gap: .85rem; border-radius: 7px; min-height: 78px; padding: .45rem .75rem .45rem 2.65rem; }
