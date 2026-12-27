@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import type { Entry } from '@/library'
 import type { NotebookRepository } from '@/notebook'
-import { deriveTitle } from '@/notebook/repository'
+import { deriveTitle, shorten } from '@/notebook/repository'
 import { notebookLimits, type CaptureMethod, type NotebookEntry, type Passage } from '@/notebook/types'
 import { decode, firstImage, fullCrop, renderForOcr } from '@/capture/image'
 import { combine, likelyNoise, OcrCancelledError, recognize, type OcrProgress, type OcrResult } from '@/capture/ocr'
@@ -19,12 +19,10 @@ import { Textarea } from '@/components/ui/textarea'
 import { CommandResults, CommandRow, CommandSection } from './command'
 import { Cover, FormSheet, Modal, useHeight, usePhone, usePhonePage } from './common'
 import { cn } from '@/lib/utils'
+import { noteText } from './note-text'
 import { BookOpen, ChevronDown, File, ScanText, XIcon } from 'lucide-react'
 
 export type PhotoSource = { file: File; method: Extract<CaptureMethod, 'camera' | 'upload' | 'drop' | 'paste-image'> }
-
-// A note's text, the same while writing it and in the Notebook. Its 24px line is the Notebook's rhythm (see EntryCard).
-export const noteText = 'text-base leading-6'
 
 const errorText = (cause: unknown, fallback: string) => cause instanceof Error ? cause.message : fallback
 
@@ -46,7 +44,8 @@ const digitsOnly = (value: string) => value.replace(/\D/g, '')
 
 // Whether a highlight's title was generated from its passage rather than set by the reader; a generated one isn't shown on its card.
 export function isDerivedTitle(item: NotebookEntry, passage?: Passage) {
-  return Boolean(passage) && item.title === deriveTitle(passage!.correctedText)
+  // Titles made before notes had styles kept their Markdown.
+  return Boolean(passage) && [deriveTitle(passage!.correctedText), shorten(passage!.correctedText)].includes(item.title)
 }
 
 // Adds a highlight to `entries[0]`, or to a book the reader chooses with `chooseBook`. With `editing`, changes that
