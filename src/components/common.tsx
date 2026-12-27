@@ -249,7 +249,9 @@ export function FormSheet({ page, title, description, hideTitle = false, search,
     : <div className={cn(bar, 'grid grid-cols-[minmax(5rem,1fr)_minmax(0,auto)_minmax(5rem,1fr)] items-center gap-2')}>
       {back
         ? <Button variant="ghost" size="icon" className="-ml-2" aria-label="Back" disabled={busy} onClick={back}><ChevronLeft /></Button>
-        : <Button variant="ghost" size="icon" className="-ml-2" aria-label="Close" disabled={busy} onClick={close}><XIcon /></Button>}
+        // A form that saves as it goes has nothing to discard, so leaving it is going back.
+        : <Button variant="ghost" size="icon" className="-ml-2" aria-label={menu === undefined ? 'Close' : 'Back'} disabled={busy} onClick={close}>
+          {menu === undefined ? <XIcon /> : <ChevronLeft />}</Button>}
       <h1 id={titleId} className={cn('truncate text-center font-serif text-lg font-normal leading-tight', hideTitle && 'sr-only')}>{title}</h1>
       <span className="col-start-3 justify-self-end">{menu ?? (!actionAtBottom && action)}</span>
     </div>}

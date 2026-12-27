@@ -184,7 +184,7 @@ export function EntryDialog({ notebook, entries, chooseBook = false, initialBook
     try { await save() } catch {
       if (!warned.current) {
         warned.current = true
-        setError(bookId ? "This note isn't saved. Close again to leave without it." : 'Choose a book, or close again to leave without saving.')
+        setError(bookId ? "This note isn't saved. Leave again to discard it." : 'Choose a book, or leave again to discard the note.')
         return
       }
     }
