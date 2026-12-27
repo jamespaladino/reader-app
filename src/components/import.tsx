@@ -670,10 +670,10 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
           <AlertTitle className="pr-24">Matching is paused</AlertTitle>
           <AlertAction className="top-0.5"><Button variant="ghost" onClick={togglePause}><Play /> Resume</Button></AlertAction>
         </Alert>}
-        {openLibraryDown && <Alert className="has-data-[slot=alert-action]:pr-2.5"><CircleAlert />
-          <AlertTitle className="pr-22">Open Library didn’t respond</AlertTitle>
+        {openLibraryDown && <Alert className="has-data-[slot=alert-action]:pr-24"><CircleAlert />
+          <AlertTitle>Open Library didn’t respond</AlertTitle>
           <AlertDescription>Retry, or continue and add unmatched books as you entered them.</AlertDescription>
-          <AlertAction className="top-0.5"><Button variant="ghost" onClick={retry}><RotateCw /> Retry</Button></AlertAction>
+          <AlertAction className="top-1/2 -translate-y-1/2"><Button variant="ghost" onClick={retry}><RotateCw /> Retry</Button></AlertAction>
         </Alert>}
         {duplicateIds.size > 0 && <Alert role="status"><Info />
           <AlertTitle>{plural(duplicateIds.size, 'book') + ' already in your library will be skipped'}</AlertTitle>
