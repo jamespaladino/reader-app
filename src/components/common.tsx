@@ -613,8 +613,16 @@ function CoverImage({ url, failed }: { url: string; failed: () => void }) {
   </>
 }
 
+// A star filled from the left by `part`, from 0 to 1. `className` sets its size.
+export function PartStar({ part, className, strokeWidth = 2 }: { part: number; className: string; strokeWidth?: number }) {
+  return <span className={cn('relative inline-block shrink-0', className)} aria-hidden="true">
+    <Star className="size-full" strokeWidth={strokeWidth} />
+    {part > 0 && <Star className="absolute inset-0 size-full" strokeWidth={strokeWidth} fill="currentColor" style={{ clipPath: `inset(0 ${100 - Math.min(part, 1) * 100}% 0 0)` }} />}
+  </span>
+}
+
 export function Stars({ rating }: { rating: number | null }) {
-  return rating ? <span className="stars" aria-label={rating + ' out of 5 stars'}>{Array.from({ length: 5 }, (_, i) => <Star key={i} size={13} fill={i < rating ? 'currentColor' : 'none'} />)}</span> : null
+  return rating ? <span className="stars" aria-label={rating + ' out of 5 stars'}>{Array.from({ length: 5 }, (_, i) => <PartStar key={i} className="size-[13px]" part={rating - i} />)}</span> : null
 }
 
 // The Show more / Show less link under long text, such as a book's description or subjects.

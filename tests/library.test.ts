@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blankBook, blankReading, changeStatus, duplicate, emptyFilters, localToday, markStatus, selectLibrary, type Entry, type Status } from '../src/library'
+import { ratingText, blankBook, blankReading, changeStatus, duplicate, emptyFilters, localToday, markStatus, selectLibrary, type Entry, type Status } from '../src/library'
 import { exportCsv, exportJson, exportMarkdown, importIssues, importValues, parseList, splitAuthors } from '../src/markdown'
 import { bestMatch } from '../src/open-library'
 import excerpt from './fixtures/reading-list.md?raw'
@@ -87,6 +87,13 @@ describe('matching and duplication', () => {
 })
 
 describe('library selection and completion', () => {
+  it('writes quarter ratings and filters them by their whole star', () => {
+    expect([4, 4.25, 4.5, 0.75].map(ratingText)).toEqual(['4.0', '4.25', '4.5', '0.75'])
+    const target = { ...entry('Pride and Prejudice', 'finished', 2025), rating: 4.75 }
+    expect(selectLibrary([target], { ...emptyFilters, rating: '4' })).toEqual([target])
+    expect(selectLibrary([target], { ...emptyFilters, rating: '5' })).toEqual([])
+  })
+
   it('combines text, status, author, genre, year, and rating', () => {
     const target = { ...entry('Pride and Prejudice', 'finished', 2025), rating: 5 }
     const results = selectLibrary([target, entry('Pride and Prejudice', 'want')], {

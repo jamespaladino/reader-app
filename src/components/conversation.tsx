@@ -9,7 +9,7 @@ import { decode, firstImage, fullCrop, render, renderForOcr, storedEdge } from '
 import { combine, likelyNoise, OcrCancelledError, recognize, type OcrProgress, type OcrResult } from '@/capture/ocr'
 import { companionStatus, streamChat, unlockCompanion, CompanionError } from '@/ai/client'
 import type { ChatRequest, ChatTurn, CompanionStatus, ContextItem, LibraryBook, ModelTier } from '@/ai/types'
-import type { Entry } from '@/library'
+import { roundedRating, type Entry } from '@/library'
 import { useLibrary } from '@/library-context'
 import { newId } from '@/lib/id'
 import { cn } from '@/lib/utils'
@@ -589,7 +589,7 @@ function libraryBooks(library: Entry[], bookId: string): LibraryBook[] {
     .sort((a, b) => Number(b.status === 'reading') - Number(a.status === 'reading')
       || (b.finished_at ?? b.updated_at).localeCompare(a.finished_at ?? a.updated_at))
     .map(item => ({ title: item.book.title, authors: item.book.authors, status: item.status === 'reading' ? 'reading' as const : 'read' as const,
-      ...(item.rating && { rating: item.rating }) }))
+      ...(item.rating && { rating: roundedRating(item.rating) }) }))
 }
 
 type ContextChoice = { angleText: string; libraryOn: boolean }

@@ -2,21 +2,22 @@
 // book's status. To Read and Reading apply and close it. Read applies, then asks for the date and rating in the same
 // place, at the same height. Each change applies as it's made. The bulk Actions menus show the same Read step.
 import { format, parse } from 'date-fns'
-import { Check, ChevronDown, Star } from 'lucide-react'
-import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { Check, ChevronDown, ChevronLeft } from 'lucide-react'
+import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { localToday, statuses, type Reading, type Status } from '@/library'
+import { localToday, ratingText, statuses, type Reading, type Status } from '@/library'
 import { cn } from '@/lib/utils'
-import { Choice, Choices, Modal, usePhone } from './common'
+import { Choice, Choices, Modal, PartStar, usePhone } from './common'
 import { statusIcons } from './status-icons'
 
 const ratings = [1, 2, 3, 4, 5] as const
+const inRange = (rating: number) => Math.max(0, Math.min(ratings.length, rating))
 
-// The same height for both steps, so the sheet doesn't resize between them: three Choices and their gaps.
-const step = 'h-46'
+// The same height for both steps, so the sheet doesn't resize between them: a title over three Choices.
+const step = 'h-58'
 
 const pill = 'w-full rounded-full px-1 font-normal'
 
@@ -33,47 +34,55 @@ const picker = 'absolute inset-0 size-full cursor-pointer opacity-0'
 
 const stars = (count: number) => count === 1 ? '1 star' : count + ' stars'
 
-// Tap a star, or drag across them, left past the first for none. Tapping the current rating clears it. The rating is
-// written below, in space that's always there.
+// Tap a star for a whole rating, or drag across them for quarters, left past the first for none. Tapping the current
+// rating clears it, and the left and right arrow keys move by a quarter. The rating is written below, in space that's
+// always there.
 function RatingStars({ rating, change }: { rating: number | null; change: (rating: number | null) => void }) {
   const row = useRef<HTMLDivElement>(null)
-  // The star a press began on, and whether it has since moved to another, which makes it a drag.
-  const press = useRef<{ from: number; moved: boolean }>(undefined)
+  // Where a press began, and whether it has since moved far enough to be a drag.
+  const press = useRef<{ x: number; dragging: boolean }>(undefined)
   const [dragged, setDragged] = useState<number>()
   const shown = dragged ?? rating ?? 0
 
-  function starAt(x: number) {
+  function ratingAt(x: number) {
     const { left, width } = row.current!.getBoundingClientRect()
-    return Math.max(0, Math.min(ratings.length, Math.ceil((x - left) / width * ratings.length)))
+    return inRange(Math.ceil((x - left) / width * ratings.length * 4) / 4)
   }
   function move(event: PointerEvent) {
     if (!press.current) return
-    const star = starAt(event.clientX)
-    if (!press.current.moved && star === press.current.from) return
-    if (!press.current.moved) row.current!.setPointerCapture(event.pointerId)
-    press.current.moved = true
-    setDragged(star)
+    if (!press.current.dragging) {
+      if (Math.abs(event.clientX - press.current.x) < 6) return
+      row.current!.setPointerCapture(event.pointerId)
+      press.current.dragging = true
+    }
+    setDragged(ratingAt(event.clientX))
   }
   function end(event: PointerEvent, save: boolean) {
-    if (save && press.current?.moved) change(starAt(event.clientX) || null)
+    if (save && press.current?.dragging) change(ratingAt(event.clientX) || null)
     setDragged(undefined)
     // The click that can follow a drag comes before this, and is ignored.
     const ended = press.current
     setTimeout(() => { if (press.current === ended) press.current = undefined })
   }
+  function nudge(event: KeyboardEvent) {
+    const by = event.key === 'ArrowRight' ? 0.25 : event.key === 'ArrowLeft' ? -0.25 : 0
+    if (!by) return
+    event.preventDefault()
+    change(inRange((rating ?? 0) + by) || null)
+  }
 
   return <div className="grid justify-items-center gap-1">
     {/* touch-none keeps the page from scrolling under a drag. */}
-    <div ref={row} role="group" aria-label="Rating" className="flex touch-none select-none"
-      onPointerDown={event => { if (event.button === 0) press.current = { from: starAt(event.clientX), moved: false } }}
+    <div ref={row} role="group" aria-label="Rating" className="flex touch-none select-none" onKeyDown={nudge}
+      onPointerDown={event => { if (event.button === 0) press.current = { x: event.clientX, dragging: false } }}
       onPointerMove={move} onPointerUp={event => end(event, true)} onPointerCancel={event => end(event, false)}
-      onClickCapture={event => { if (press.current?.moved) event.stopPropagation() }}>
+      onClickCapture={event => { if (press.current?.dragging) event.stopPropagation() }}>
       {ratings.map(value => <Button key={value} variant="ghost" className="h-11 w-10 px-0 text-(--gold) hover:bg-transparent hover:text-(--gold) dark:hover:bg-transparent"
         aria-label={stars(value)} aria-pressed={rating === value} onClick={() => change(rating === value ? null : value)}>
-        <Star className="size-8" strokeWidth={1.5} fill={value <= shown ? 'currentColor' : 'none'} aria-hidden="true" />
+        <PartStar className="size-8" strokeWidth={1.5} part={shown - value + 1} />
       </Button>)}
     </div>
-    <p className="h-5 text-sm text-muted-foreground" aria-hidden="true">{shown > 0 && stars(shown)}</p>
+    <p className="h-5 text-sm text-muted-foreground tabular-nums" aria-live="polite">{shown > 0 && ratingText(shown)}</p>
   </div>
 }
 
@@ -91,6 +100,7 @@ export function ReadStep({ reading, change, back, close }: {
   if (year != null && !years.includes(year)) years.push(year)
 
   return <div className={cn(step, 'flex flex-col justify-between')}>
+    <StepTitle title={statuses.finished} back={back} />
     <div role="group" aria-label="Finished" className="grid grid-cols-[1fr_1.25fr_1fr] gap-2">
       <Button size="lg" variant={day === today ? 'default' : 'outline'} className={pill} aria-pressed={day === today}
         onClick={() => change({ finished_at: today, finished_year: thisYear })}>Today</Button>
@@ -115,16 +125,22 @@ export function ReadStep({ reading, change, back, close }: {
       </PickerPill>
     </div>
     <RatingStars rating={rating} change={value => change({ rating: value })} />
-    {/* As in Import: Back, and the main action filling the rest. */}
-    <div className="flex gap-2">
-      <Button variant="outline" size="lg" aria-label="Back to status" onClick={back}>Back</Button>
-      <Button size="lg" className="flex-1" onClick={close}>Done</Button>
-    </div>
+    <Button size="lg" className="w-full" onClick={close}>Done</Button>
+  </div>
+}
+
+// Both steps have one, so the title changes where it is.
+function StepTitle({ title, back }: { title: string; back?: () => void }) {
+  return <div className="relative flex h-9 items-center justify-center">
+    {back && <Button variant="ghost" size="icon" className="absolute left-0 -ml-2" aria-label="Back to status" onClick={back}><ChevronLeft /></Button>}
+    <p className="text-base font-medium" aria-hidden="true">{title}</p>
   </div>
 }
 
 function StatusStep({ label, status, choose }: { label: string; status: Status | ''; choose: (status: Status) => void }) {
-  return <Choices className={cn(step, 'md:grid-cols-1')} role="group" aria-label={label}>
+  return <div className={cn(step, 'flex flex-col justify-between')}>
+    <StepTitle title="Status" />
+    <Choices className="md:grid-cols-1" role="group" aria-label={label}>
     {(Object.entries(statuses) as [Status, string][]).map(([value, text]) => {
       const Icon = statusIcons[value]
       return <Choice key={value} className="relative" aria-pressed={value === status} onClick={() => choose(value)}>
@@ -132,7 +148,8 @@ function StatusStep({ label, status, choose }: { label: string; status: Status |
         {value === status && <Check className="absolute right-4" aria-hidden="true" />}
       </Choice>
     })}
-  </Choices>
+    </Choices>
+  </div>
 }
 
 // The button and what it opens. `trigger` replaces the full-width button, such as the book page's tile. An empty status

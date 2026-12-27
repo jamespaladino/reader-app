@@ -4,7 +4,7 @@
 // Saving a note is the only change it can make.
 import { McpServer, type CallToolResult } from '@modelcontextprotocol/server'
 import { z } from 'zod'
-import { normalize, selectLibrary, sorts, statuses, type Entry, type Sort, type Status } from '../src/library.ts'
+import { normalize, selectLibrary, sorts, statuses, wholeStars, type Entry, type Sort, type Status } from '../src/library.ts'
 import { notebookLimits } from '../src/notebook/types.ts'
 import type { Highlight, LibraryData, LibrarySource } from './library-source.ts'
 import { briefInput, rankInput, rankRecommendations, recommendationBrief } from './recommend-mcp.ts'
@@ -76,7 +76,7 @@ export function searchLibrary({ entries }: LibraryData, options: SearchOptions) 
       (!options.author || book.authors.some(author => matchesWords(options.author!, author))) &&
       (!options.genre || [...book.genres, ...book.subjects].some(genre => matchesWords(options.genre!, genre))) &&
       (options.finished_year === undefined || entry.finished_year === options.finished_year) &&
-      (options.rating === undefined || entry.rating === options.rating))
+      (options.rating === undefined || (entry.rating != null && wholeStars(entry.rating) === options.rating)))
   const limit = options.limit ?? 50
   if (!found.length) return 'No books match.'
   const heading = found.length > limit ? `${found.length} books match; showing the first ${limit}.` : `${found.length} book${found.length === 1 ? '' : 's'} match.`
@@ -127,7 +127,7 @@ export function libraryStats({ entries }: LibraryData, year?: number) {
       : `Books read in ${year}: ${read.length}.`,
     `Pages read (where known): ${pages.toLocaleString('en-US')}.`,
     rated.length ? `Average rating: ${(rated.reduce((total, entry) => total + entry.rating!, 0) / rated.length).toFixed(2)}/5 across ${rated.length} rated books.` : 'No rated books.',
-    rated.length ? `Ratings: ${[5, 4, 3, 2, 1].map(stars => `${stars}★ ${rated.filter(entry => entry.rating === stars).length}`).join(', ')}.` : '',
+    rated.length ? `Ratings: ${[5, 4, 3, 2, 1].map(stars => `${stars}★ ${rated.filter(entry => wholeStars(entry.rating!) === stars).length}`).join(', ')}.` : '',
   ]
   if (year === undefined) {
     lines.push('\n## Books read by year', ...count(read, entry => [entry.finished_year ? String(entry.finished_year) : 'Year unknown'])

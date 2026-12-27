@@ -1,7 +1,7 @@
 import { ChevronLeft, Barcode, Calendar, FileText, Hash, MessageCircle, MoreHorizontal, PenLine, Star, Tag, Trash2 } from 'lucide-react'
 import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
-import { markStatus, readingFields, statuses, type Entry, type Reading } from '../library'
+import { markStatus, ratingText, readingFields, statuses, type Entry, type Reading } from '../library'
 import { zeroWeights, type classification } from '../insights/classification'
 import { ArchetypeWeightRows } from './archetype-weights'
 import { errorMessage } from './book-forms'
@@ -32,9 +32,9 @@ function TileContent({ icon, label, filled = false }: { icon: ReactNode; label: 
   return <>{filled ? <PopoverAnchor asChild>{card}</PopoverAnchor> : card}<span className="font-normal">{label}</span></>
 }
 
-function TileStars({ rating }: { rating: number }) {
-  return <span className="flex gap-0.5" aria-hidden="true">
-    {[1, 2, 3, 4, 5].map(star => <Star key={star} className="size-3.5" fill={star <= rating ? 'currentColor' : 'none'} />)}
+function TileRating({ rating }: { rating: number }) {
+  return <span className="flex items-center gap-1.5 text-base font-medium tabular-nums" aria-hidden="true">
+    <Star className="size-4" fill="currentColor" />{ratingText(rating)}
   </span>
 }
 
@@ -142,8 +142,8 @@ export function BookDetail({ entry, back, backLabel = 'Library', remove, updateR
             <StatusPicker status={reading.status} reading={reading} change={changeReading}
               setStatus={status => changeReading(markStatus(reading, status))}
               trigger={<Button variant="ghost" className={tile} aria-label={`Status: ${statuses[reading.status]}${rated ? `, ${rated} out of 5 stars` : ''}`}>
-                {/* A rated book shows its stars in place of the tick. */}
-                <TileContent filled icon={rated ? <TileStars rating={rated} /> : <StatusIcon className="size-5" aria-hidden="true" />} label={statuses[reading.status]} />
+                {/* A rated book shows its rating in place of the tick. */}
+                <TileContent filled icon={rated ? <TileRating rating={rated} /> : <StatusIcon className="size-5" aria-hidden="true" />} label={statuses[reading.status]} />
               </Button>} />
             <Button variant="ghost" className={tile} onClick={() => setAdding(true)}>
               <TileContent icon={<PenLine className="size-5" aria-hidden="true" />} label="Note" />
