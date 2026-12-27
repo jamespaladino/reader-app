@@ -99,7 +99,7 @@ export function BookNotes({ notebook, entry, match, revision }: { notebook: Note
   return <div ref={panel} className="flex flex-1 flex-col gap-4">
     <h3>Notes</h3>
     {failed || <div className="grid gap-8">
-      <NoteList {...list} items={showAll ? items! : items!.slice(0, newestShown)} book={entry} match={match} />
+      <NoteList {...list} items={showAll ? items! : items!.slice(0, newestShown)} book={entry} match={match} cut />
       {!showAll && items!.length > newestShown && <Button variant="outline" className="justify-self-start" onClick={() => setAll(true)}>
         Show all {items!.length}</Button>}
     </div>}
@@ -131,14 +131,13 @@ export function NotebookPage({ notebook, library, bookId, revision, actions }: {
   useLayoutEffect(() => { pane.current?.scrollTo(0, 0) }, [openId])
 
   if (open && !wide) return <div className="page" data-width="narrow">
-    <div className="mb-4 flex items-center justify-between">
+    {/* Equal side columns keep the title centred, as in the phone forms' top bar. */}
+    <header className="mb-6 grid grid-cols-[minmax(2.25rem,1fr)_minmax(0,auto)_minmax(2.25rem,1fr)] items-center gap-2 md:grid-cols-[minmax(5rem,1fr)_minmax(0,auto)_minmax(5rem,1fr)]">
       <Button variant="ghost" size="icon" className="-ml-2" aria-label="Back to Notebook" asChild><a href="#notebook"><ChevronLeft /></a></Button>
-      {actions}
-    </div>
-    <div className="grid gap-8">
-      <BookHeading entry={open} level="h1" />
-      <NoteList {...list} items={groups.get(open.id)!} book={open} />
-    </div>
+      <h1 className="truncate text-center font-serif text-lg leading-tight font-normal"><BookLink entry={open} /></h1>
+      <div className="justify-self-end">{actions}</div>
+    </header>
+    <NoteList {...list} items={groups.get(open.id)!} book={open} />
     {dialogs}
   </div>
 
@@ -153,10 +152,9 @@ export function NotebookPage({ notebook, library, bookId, revision, actions }: {
     : !wide || !open ? <div className="-mx-3">{bookList}</div>
     : <div className="-ml-3 grid min-h-0 flex-1 grid-cols-[17rem_minmax(0,1fr)] gap-10">
       <nav aria-label="Books with notes" className="overflow-y-auto pb-16">{bookList}</nav>
-      {/* The left and top insets leave room for the cover's shadow and line it up with the first book's. */}
-      <div ref={pane} className="-ml-6 overflow-y-auto pt-2 pr-4 pb-16 pl-6">
+      <div ref={pane} className="overflow-y-auto pt-2 pr-4 pb-16">
         <div className="grid max-w-2xl gap-8">
-          <BookHeading entry={open} level="h2" />
+          <h2 className="truncate text-xl leading-7"><BookLink entry={open} /></h2>
           <NoteList key={open.id} {...list} items={groups.get(open.id)!} book={open} />
         </div>
       </div>
@@ -169,30 +167,28 @@ function BookRow({ entry, count, current }: { entry: Entry; count: number; curre
   return <li><a href={'#notebook/' + entry.id} aria-current={current ? 'page' : undefined}
     className={cn('flex min-w-0 items-center gap-3 rounded-lg px-3 py-2 outline-none hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset', current && 'bg-muted')}>
     <Cover book={entry.book} size="sm" className="shrink-0" />
-    <span className="line-clamp-2 min-w-0 flex-1 text-sm font-medium">{entry.book.title}</span>
+    <span className="grid min-w-0 flex-1 text-sm">
+      <span className="line-clamp-2 font-medium">{entry.book.title}</span>
+      {entry.book.authors.length > 0 && <span className="truncate text-muted-foreground">{entry.book.authors.join(', ')}</span>}
+    </span>
     <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{count}<span className="sr-only">{count === 1 ? ' note' : ' notes'}</span></span>
   </a></li>
 }
 
-// The book whose notes are open. All of it opens the book's page.
-function BookHeading({ entry, level: Heading }: { entry: Entry; level: 'h1' | 'h2' }) {
-  return <a href={'#book/' + entry.id} className="group flex min-w-0 items-center gap-4">
-    <Cover book={entry.book} size="sm" className="shrink-0" />
-    <span className="grid min-w-0">
-      <Heading className="truncate text-xl leading-7 group-hover:underline">{entry.book.title}</Heading>
-      {entry.book.authors.length > 0 && <span className="truncate text-sm text-muted-foreground">{entry.book.authors.join(', ')}</span>}
-    </span>
-  </a>
+// The title of the book whose notes are open, which opens the book's page.
+function BookLink({ entry }: { entry: Entry }) {
+  return <a href={'#book/' + entry.id} className="hover:underline">{entry.book.title}</a>
 }
 
 const newestShown = 3
 
-function NoteList({ items, passages, book, match, edit, remove }: {
-  items: NotebookEntry[]; passages: Map<string, Passage>; book: Entry; match?: NotebookMatch
+// `cut` shortens long notes, on a book's own page. The Notebook shows them whole.
+function NoteList({ items, passages, book, match, cut = false, edit, remove }: {
+  items: NotebookEntry[]; passages: Map<string, Passage>; book: Entry; match?: NotebookMatch; cut?: boolean
   edit: (item: NotebookEntry) => void; remove: (item: NotebookEntry) => void
 }) {
   return <ul aria-label={'Notes for ' + book.book.title} className="grid min-w-0 gap-12">
-    {items.map(item => <NoteCard key={item.id} item={item}
+    {items.map(item => <NoteCard key={item.id} item={item} canCut={cut}
       passage={passages.get(item.passageIds[0])} bookTitle={book.book.title} term={match?.id === item.id ? match.term : undefined}
       edit={() => edit(item)} remove={() => remove(item)} />)}
   </ul>
@@ -201,8 +197,8 @@ function NoteList({ items, passages, book, match, edit, remove }: {
 // A long note is cut to ten lines with a fade. One only a little longer is shown whole, since Show more would save nothing.
 const cutHeight = 240, cutSlack = 96
 
-function NoteCard({ item, passage, bookTitle, term, edit, remove }: {
-  item: NotebookEntry; passage?: Passage; bookTitle: string; term?: string; edit: () => void; remove: () => void
+function NoteCard({ item, passage, bookTitle, term, canCut, edit, remove }: {
+  item: NotebookEntry; passage?: Passage; bookTitle: string; term?: string; canCut: boolean; edit: () => void; remove: () => void
 }) {
   const textId = useId()
   const body = useRef<HTMLDivElement>(null)
@@ -211,7 +207,7 @@ function NoteCard({ item, passage, bookTitle, term, edit, remove }: {
   useEffect(() => { if (term) setOpen(true) }, [term])
   useLayoutEffect(() => {
     const node = body.current?.firstElementChild
-    if (!node) return
+    if (!node || !canCut) return
     const measure = () => setLong(node.scrollHeight > cutHeight + cutSlack)
     measure()
     const observer = new ResizeObserver(measure)
