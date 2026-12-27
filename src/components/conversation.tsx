@@ -374,13 +374,13 @@ export function ConversationView({ notebook, book, close, changed }: {
   const canSend = loaded && !sending && !attachment?.progress && Boolean(input.trim())
 
   // The question box floats over the end of the thread, so text scrolls behind it and only the box covers it.
-  // One spacing is used at the sides, between the last message and the box, and below the box.
+  // One spacing is used between the last message and the box, and below the box.
   const space = pageRoot ? 16 : 24
   // The page's colour on phones, the drawer's on larger screens.
   const surface = pageRoot ? 'bg-background' : 'bg-popover'
   const thread = <Conversation className="min-h-0">
     {/* The drawer turns off text selection for dragging; Holster's drawers don't drag, and the thread's text is for keeping. */}
-    <ConversationContent data-selectable-thread="" className={cn('min-h-full gap-6 select-text', pageRoot ? 'px-[18px] pt-4' : 'px-[26px] pt-2')} style={{ paddingBottom: composerHeight + space }}>
+    <ConversationContent data-selectable-thread="" className={cn('min-h-full gap-6 select-text', pageRoot ? 'px-[30px] pt-4' : 'px-[26px] pt-2')} style={{ paddingBottom: composerHeight + space }}>
       {loadError && <p role="alert" className="text-sm text-destructive">{loadError}</p>}
       {!loaded && !loadError && <PageLoader label="Opening conversation…" className="flex-1" />}
       {loaded && !shown.length && !answering && !passages.length && <BlankState className="flex-1" icon={<MessageCircle />}
@@ -463,8 +463,8 @@ export function ConversationView({ notebook, book, close, changed }: {
     </PromptInput></div>}
   </div>
 
-  // The bottom space sits outside the scrolling area, so no text shows below the box. It matches the side padding:
-  // 16px on phones, 24px in the drawer, whose body padding the negative margins replace.
+  // The bottom space sits outside the scrolling area, so no text shows below the box. It's 16px on
+  // phones, and 24px in the drawer, whose body padding the negative margins replace.
   const contextSheet = contextOpen && <ContextSheet close={() => setContextOpen(false)} apply={applyContext}
     initial={{ angleText: angle?.text ?? '', libraryOn }} />
   return <AskSheet page={{ root: pageRoot, visible }} title={title} close={close} hidden={noting !== undefined}>
@@ -479,7 +479,7 @@ export function ConversationView({ notebook, book, close, changed }: {
           <Button variant="ghost" size="sm" onClick={addSelection}><PenLine /> Add note</Button>
         </PopoverContent>
       </Popover>
-      <div ref={composerRef} className={cn('pointer-events-none absolute inset-x-0 bottom-0 *:pointer-events-auto', pageRoot ? 'px-4' : 'px-6')}>{composer}</div>
+      <div ref={composerRef} className={cn('pointer-events-none absolute inset-x-0 bottom-0 *:pointer-events-auto', pageRoot ? 'px-7' : 'px-6')}>{composer}</div>
     </div>
     {contextSheet}
     {noting !== undefined && <EntryDialog notebook={notebook} entries={[book]} initialText={noting} close={() => setNoting(undefined)}

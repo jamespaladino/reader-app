@@ -220,7 +220,7 @@ function Ask({ model, close, search }: Pane) {
   if (model.unavailable) return <Unavailable title="Ask" page={page} close={close} reason={model.unavailable} />
   return <AskSheet page={page} title="Ask" close={close}>
     <BlankState className="flex-1" icon={<MessageCircle />} title="What do you want to read?" description="Say it in your own words, such as something funny about getting older." />
-    <div className={page.root ? 'px-4' : 'px-6'}>
+    <div className={page.root ? 'px-7' : 'px-6'}>
       <PromptInput onSubmit={() => { if (!blank) search() }}>
         <PromptInputBody>
           <PromptInputTextarea aria-label="What do you want to read?" placeholder="Ask for books" value={model.prompt} maxLength={promptLimit}

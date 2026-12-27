@@ -203,7 +203,11 @@ export function Page({ title, description, media, actions, back, width = 'wide',
     width?: 'narrow' | 'wide'; size?: 'default' | 'sm'; headerClassName?: string
   }) {
   return <div data-width={width} className={cn('page', className)} {...props}>
-    {back && <Button variant="ghost" className="back-button" onClick={back}><ChevronLeft size={17} />Back</Button>}
+    {back && <>
+      <Button variant="ghost" className="back-button max-md:hidden" onClick={back}><ChevronLeft size={17} />Back</Button>
+      {/* On phones Back is the chevron alone, as in every other phone top bar. */}
+      <Button variant="ghost" size="icon" className="mb-4 -ml-2 md:hidden" aria-label="Back" onClick={back}><ChevronLeft /></Button>
+    </>}
     <header data-size={size} className={cn('page-heading', headerClassName)}>
       <div className="flex min-w-0 items-center gap-3">
         {media}
@@ -236,17 +240,18 @@ export function FormSheet({ page, title, description, hideTitle = false, search,
   children: ReactNode
 }) {
   const titleId = useId()
-  const bar = 'sticky top-0 z-10 -mx-4 -mt-(--bar-top) bg-background px-4 pt-(--bar-top) pb-2'
-  if (page.root) return createPortal(<section className="flex min-h-[calc(100dvh-7rem)] flex-col gap-4" aria-labelledby={titleId}>
+  // The same side margins as every other page (.page in styles.css), with the bar reaching the screen's edges.
+  const bar = 'sticky top-0 z-10 -mx-7 -mt-(--bar-top) bg-background px-7 pt-(--bar-top) pb-2'
+  if (page.root) return createPortal(<section className="flex min-h-[calc(100dvh-7rem)] flex-col gap-4 px-3" aria-labelledby={titleId}>
     {/* The search field and a ghost Cancel button as they come, inside the page's edges. */}
     {search ? <div className={cn(bar, 'flex items-center gap-2')}>
       <h1 id={titleId} className="sr-only">{title}</h1>
       <div className="min-w-0 flex-1">{search}</div>
       <Button variant="ghost" disabled={busy} onClick={close}>Cancel</Button>
     </div>
-    // Equal side columns keep the title centred between the close and action buttons. They're at least 5rem and grow
+    // Equal side columns keep the title centred between the close and action buttons. They're at least 2.25rem and grow
     // together to fit a longer action; the title takes what's left and truncates.
-    : <div className={cn(bar, 'grid grid-cols-[minmax(5rem,1fr)_minmax(0,auto)_minmax(5rem,1fr)] items-center gap-2')}>
+    : <div className={cn(bar, 'grid grid-cols-[minmax(2.25rem,1fr)_minmax(0,auto)_minmax(2.25rem,1fr)] items-center gap-2')}>
       {back
         ? <Button variant="ghost" size="icon" className="-ml-2" aria-label="Back" disabled={busy} onClick={back}><ChevronLeft /></Button>
         // A form that saves as it goes has nothing to discard, so leaving it is going back.
@@ -257,7 +262,7 @@ export function FormSheet({ page, title, description, hideTitle = false, search,
     </div>}
     {description && <p className="-mt-2 text-center text-sm text-muted-foreground">{description}</p>}
     {children}
-    {actionAtBottom && <div className="fixed inset-x-0 bottom-0 z-10 border-t bg-background/95 px-4 backdrop-blur">
+    {actionAtBottom && <div className="fixed inset-x-0 bottom-0 z-10 border-t bg-background/95 px-7 backdrop-blur">
       <div className="grid py-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">{action}</div>
     </div>}
   </section>, page.root)
@@ -286,7 +291,7 @@ export function AskSheet({ page: { root, visible }, title, close, hidden = false
   if (root) return createPortal(<section aria-label={title} className={cn('fixed inset-x-0 z-20 flex flex-col bg-background', hidden && 'invisible')}
     style={{ top: visible?.top ?? 0, height: visible?.height ?? '100dvh' }}>
     {/* Sticky so iOS colours the status bar from it. It ignores a full-screen layer. */}
-    <div className="sticky top-0 z-10 grid shrink-0 grid-cols-[3rem_minmax(0,1fr)_3rem] items-center gap-2 bg-background px-4 pt-(--bar-top) pb-2">
+    <div className="sticky top-0 z-10 grid shrink-0 grid-cols-[3rem_minmax(0,1fr)_3rem] items-center gap-2 bg-background px-7 pt-(--bar-top) pb-2">
       <Button variant="ghost" size="icon" className="-ml-2" aria-label="Close" onClick={close}><XIcon /></Button>
       <h1 className="truncate text-center font-serif text-lg font-normal leading-tight">{title}</h1>
     </div>

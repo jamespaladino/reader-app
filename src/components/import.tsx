@@ -599,7 +599,7 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
     {phone ? <div className="fixed inset-x-0 top-0 z-10 bg-background/95 px-7 pt-(--bar-top) pb-4 backdrop-blur">
       <div className="mb-4 grid h-8 grid-cols-[1fr_auto_1fr] items-center">
         {back ? <Button variant="ghost" size="icon" className="-ml-2" aria-label="Back" disabled={backDisabled} onClick={back}><ChevronLeft /></Button>
-          : !progress.started && <Button variant="ghost" className="-ml-2.5 justify-self-start" onClick={close}>Cancel</Button>}
+          : !progress.started && <Button variant="ghost" size="icon" className="-ml-2" aria-label="Close" onClick={close}><X /></Button>}
         <span aria-hidden="true" className="col-start-2 font-serif text-lg font-normal leading-tight">Import</span>
       </div>
       <StepProgress {...progress} />

@@ -352,7 +352,7 @@ function Workspace({ session }: { session: Session | null }) {
   const [loading, setLoading] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
   const [error, setError] = useState('')
-  const [dialog, setDialog] = useState<'add' | 'highlight' | null>(null)
+  const [dialog, setDialog] = useState<'add' | 'highlight' | 'note' | null>(null)
   const [notebookRevision, setNotebookRevision] = useState(0)
   const phone = usePhone()
   // ⌘K was pressed, so Search takes the cursor once it's there.
@@ -430,6 +430,8 @@ function Workspace({ session }: { session: Session | null }) {
     ...Object.fromEntries(libraryStatusViews.map(item => [item.page, item.label])) }
   const originLabel = bookOrigin.startsWith('notebook/') ? originLabels.notebook : originLabels[bookOrigin]
   const entry = route.startsWith('book/') ? entries.find(item => item.id === route.slice(5)) : undefined
+  // The book whose page or notes are open, which a new note starts with.
+  const openBook = entry?.id ?? entries.find(item => item.id === notebookBook)?.id
   // Opening a book's page makes it the most recent, for Search.
   useEffect(() => { if (entry) recentBooks.add(entry.id) }, [entry?.id, recentBooks])
   const bookHref = (id: string) => '#book/' + id
@@ -1002,7 +1004,7 @@ function Workspace({ session }: { session: Session | null }) {
           opened={homeOpened} open={() => setHomeOpened(true)} /> :
         isNotebook ? <NotebookPage revision={notebookRevision} library={entries} notebook={notebook} bookId={notebookBook} actions={
           // As in the Library, Add is just its icon on phones.
-          <Button className="max-md:w-8 max-md:px-0" aria-label="Add" disabled={!entries.length} onClick={() => setDialog('highlight')}>
+          <Button className="max-md:w-8 max-md:px-0" aria-label="Add" disabled={!entries.length} onClick={() => setDialog('note')}>
             <Plus /><span className="max-md:hidden">Add</span>
           </Button>} /> :
         isSearch ? <Suspense fallback={<Page title="Search" width="narrow"><PageLoader label="Loading search…" /></Page>}>
@@ -1141,7 +1143,8 @@ function Workspace({ session }: { session: Session | null }) {
     </div>
     <Toaster theme={theme} position="bottom-right" duration={3500}
       mobileOffset={{ bottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }} />
-    {dialog === 'highlight' && <EntryDialog entries={entries} chooseBook initialBookId={entry?.id ?? notebookBook}
+    {/* From an open book's notes, the note is for that book. Anywhere else the book can be chosen. */}
+    {(dialog === 'highlight' || dialog === 'note') && <EntryDialog entries={entries} chooseBook={dialog === 'highlight' || !openBook} initialBookId={openBook}
       notebook={notebook} close={() => setDialog(null)}
       saved={item => {
         setNotebookRevision(value => value + 1)
