@@ -1123,7 +1123,7 @@ function Workspace({ session }: { session: Session | null }) {
                   </CommandRow>
                 </CommandSection>
               </BulkActions>}
-              <Button size="icon" variant="ghost" aria-label="Clear selection" title="Clear selection" disabled={busy} onClick={clearSelection}><X size={19} /></Button>
+              <Button size={phone ? 'icon-lg' : 'icon'} variant="ghost" aria-label="Clear selection" title="Clear selection" disabled={busy} onClick={clearSelection}><X size={19} /></Button>
           </div>}
           {!filtered.length ? <BlankState icon={<BookOpen />}
             title={hasFilters ? 'No matching books' : entries.length ? 'No books here yet' : 'Your library is empty'}
