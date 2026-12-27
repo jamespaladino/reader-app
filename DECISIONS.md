@@ -6,6 +6,8 @@ reverts and anything that was rejected, since git records what changed but not w
 - 2026-12-27: A book is marked the same way everywhere, at James's request: To Read and Reading apply and close; Read then shows
   the date and rating together. A book being read starts at today, any other at this year. Rating left the book's menu
   and bulk Actions, so there's one place to rate. James approved changing the locked Recommendations test to match.
+  Back and Done sit at the bottom, as in Import. On the book page a rated book shows its stars in the Status button, in
+  place of the tick.
 - 2026-12-26: On Search, the library and the results use the rows of Library's list, at James's request, but in
   regular text sizes. This replaces the cover grid. Compact result rows and Library's grid cards were rejected.
 - 2026-12-26: On phones, Guide me's Search for books and Add book's Add to library are in a bar fixed to the bottom, as in Import, at James's request.

@@ -2,8 +2,8 @@
 // book's status. To Read and Reading apply and close it. Read applies, then asks for the date and rating in the same
 // place, at the same height. Each change applies as it's made. The bulk Actions menus show the same Read step.
 import { format, parse } from 'date-fns'
-import { Check, ChevronDown, ChevronLeft, Star } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { Check, ChevronDown, Star } from 'lucide-react'
+import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
@@ -15,7 +15,7 @@ import { statusIcons } from './status-icons'
 
 const ratings = [1, 2, 3, 4, 5] as const
 
-// The same height for both steps, so nothing moves between them: three Choices and their gaps.
+// The same height for both steps, so the sheet doesn't resize between them: three Choices and their gaps.
 const step = 'h-46'
 
 const pill = 'w-full rounded-full px-1 font-normal'
@@ -31,6 +31,52 @@ function PickerPill({ chosen, label, children }: { chosen: boolean; label: strin
 }
 const picker = 'absolute inset-0 size-full cursor-pointer opacity-0'
 
+const stars = (count: number) => count === 1 ? '1 star' : count + ' stars'
+
+// Tap a star, or drag across them, left past the first for none. Tapping the current rating clears it. The rating is
+// written below, in space that's always there.
+function RatingStars({ rating, change }: { rating: number | null; change: (rating: number | null) => void }) {
+  const row = useRef<HTMLDivElement>(null)
+  // The star a press began on, and whether it has since moved to another, which makes it a drag.
+  const press = useRef<{ from: number; moved: boolean }>(undefined)
+  const [dragged, setDragged] = useState<number>()
+  const shown = dragged ?? rating ?? 0
+
+  function starAt(x: number) {
+    const { left, width } = row.current!.getBoundingClientRect()
+    return Math.max(0, Math.min(ratings.length, Math.ceil((x - left) / width * ratings.length)))
+  }
+  function move(event: PointerEvent) {
+    if (!press.current) return
+    const star = starAt(event.clientX)
+    if (!press.current.moved && star === press.current.from) return
+    if (!press.current.moved) row.current!.setPointerCapture(event.pointerId)
+    press.current.moved = true
+    setDragged(star)
+  }
+  function end(event: PointerEvent, save: boolean) {
+    if (save && press.current?.moved) change(starAt(event.clientX) || null)
+    setDragged(undefined)
+    // The click that can follow a drag comes before this, and is ignored.
+    const ended = press.current
+    setTimeout(() => { if (press.current === ended) press.current = undefined })
+  }
+
+  return <div className="grid justify-items-center gap-1">
+    {/* touch-none keeps the page from scrolling under a drag. */}
+    <div ref={row} role="group" aria-label="Rating" className="flex touch-none select-none"
+      onPointerDown={event => { if (event.button === 0) press.current = { from: starAt(event.clientX), moved: false } }}
+      onPointerMove={move} onPointerUp={event => end(event, true)} onPointerCancel={event => end(event, false)}
+      onClickCapture={event => { if (press.current?.moved) event.stopPropagation() }}>
+      {ratings.map(value => <Button key={value} variant="ghost" className="h-11 w-10 px-0 text-(--gold) hover:bg-transparent hover:text-(--gold) dark:hover:bg-transparent"
+        aria-label={stars(value)} aria-pressed={rating === value} onClick={() => change(rating === value ? null : value)}>
+        <Star className="size-8" strokeWidth={1.5} fill={value <= shown ? 'currentColor' : 'none'} aria-hidden="true" />
+      </Button>)}
+    </div>
+    <p className="h-5 text-sm text-muted-foreground" aria-hidden="true">{shown > 0 && stars(shown)}</p>
+  </div>
+}
+
 // When a Read book was finished, as precisely as the reader knows it, and its rating. Both are optional. `reading` is what
 // several books share, for bulk.
 export function ReadStep({ reading, change, back, close }: {
@@ -45,18 +91,13 @@ export function ReadStep({ reading, change, back, close }: {
   if (year != null && !years.includes(year)) years.push(year)
 
   return <div className={cn(step, 'flex flex-col justify-between')}>
-    <div className="grid grid-cols-[1fr_auto_1fr] items-center">
-      <Button variant="ghost" size="icon" className="-ml-2" aria-label="Change status" onClick={back}><ChevronLeft /></Button>
-      <p className="text-base font-medium" aria-hidden="true">{statuses.finished}</p>
-      <Button variant="ghost" className="-mr-2.5 justify-self-end" onClick={close}>Done</Button>
-    </div>
     <div role="group" aria-label="Finished" className="grid grid-cols-[1fr_1.25fr_1fr] gap-2">
       <Button size="lg" variant={day === today ? 'default' : 'outline'} className={pill} aria-pressed={day === today}
         onClick={() => change({ finished_at: today, finished_year: thisYear })}>Today</Button>
       <PickerPill chosen={Boolean(day) && day !== today}
-        label={day && day !== today ? format(parse(day, 'yyyy-MM-dd', new Date()), 'MMM d, yyyy') : 'Another day'}>
+        label={day && day !== today ? format(parse(day, 'yyyy-MM-dd', new Date()), 'MMM d, yyyy') : 'Date'}>
         {/* The picker's own clear button leaves the year. iOS lets a later day through, so it's checked here too. */}
-        <Input type="date" aria-label="Another day" max={today} value={day ?? ''} className={cn(picker, '[&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:size-full')}
+        <Input type="date" aria-label="Date" max={today} value={day ?? ''} className={cn(picker, '[&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:size-full')}
           onChange={event => {
             const next = event.target.value
             if (!next) change({ finished_at: null })
@@ -73,12 +114,11 @@ export function ReadStep({ reading, change, back, close }: {
         </NativeSelect>
       </PickerPill>
     </div>
-    <div role="group" aria-label="Rating" className="grid grid-cols-5">
-      {ratings.map(value => <Button key={value} variant="ghost" className="h-14 text-(--gold) hover:bg-transparent hover:text-(--gold) dark:hover:bg-transparent"
-        aria-label={value === 1 ? '1 star' : value + ' stars'} aria-pressed={rating === value}
-        onClick={() => change({ rating: rating === value ? null : value })}>
-        <Star className="size-8" strokeWidth={1.5} fill={rating != null && value <= rating ? 'currentColor' : 'none'} aria-hidden="true" />
-      </Button>)}
+    <RatingStars rating={rating} change={value => change({ rating: value })} />
+    {/* As in Import: Back, and the main action filling the rest. */}
+    <div className="flex gap-2">
+      <Button variant="outline" size="lg" aria-label="Back to status" onClick={back}>Back</Button>
+      <Button size="lg" className="flex-1" onClick={close}>Done</Button>
     </div>
   </div>
 }

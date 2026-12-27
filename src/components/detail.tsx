@@ -1,4 +1,4 @@
-import { ChevronLeft, Barcode, Calendar, FileText, Hash, MessageCircle, MoreHorizontal, PenLine, Tag, Trash2 } from 'lucide-react'
+import { ChevronLeft, Barcode, Calendar, FileText, Hash, MessageCircle, MoreHorizontal, PenLine, Star, Tag, Trash2 } from 'lucide-react'
 import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { markStatus, readingFields, statuses, type Entry, type Reading } from '../library'
@@ -30,6 +30,12 @@ const filledCard = tileCard + ' border-primary bg-primary text-primary-foregroun
 function TileContent({ icon, label, filled = false }: { icon: ReactNode; label: string; filled?: boolean }) {
   const card = <span className={filled ? filledCard : glassCard}>{icon}</span>
   return <>{filled ? <PopoverAnchor asChild>{card}</PopoverAnchor> : card}<span className="font-normal">{label}</span></>
+}
+
+function TileStars({ rating }: { rating: number }) {
+  return <span className="flex gap-0.5" aria-hidden="true">
+    {[1, 2, 3, 4, 5].map(star => <Star key={star} className="size-3.5" fill={star <= rating ? 'currentColor' : 'none'} />)}
+  </span>
 }
 
 // The Artist, Warrior and Philosopher percentages on a book's page are hidden for now; set to true to show them again.
@@ -108,6 +114,7 @@ export function BookDetail({ entry, back, backLabel = 'Library', remove, updateR
   }, [tint])
   const hasInfo = Boolean(info.description || info.publication_year || info.isbn || info.page_count || genres.length || subjects.length)
   const StatusIcon = statusIcons[reading.status]
+  const rated = reading.status === 'finished' ? reading.rating : null
   // The shared page layout (the same width, centring and phone inset as every page); the book page brings its own
   // header, so it uses the class rather than Page.
   return <div className="page detail-page">
@@ -134,8 +141,9 @@ export function BookDetail({ entry, back, backLabel = 'Library', remove, updateR
           <div className="flex justify-center gap-4 md:@xl/detail:justify-start md:@xl/detail:gap-6" role="group" aria-label="Status, notes and questions">
             <StatusPicker status={reading.status} reading={reading} change={changeReading}
               setStatus={status => changeReading(markStatus(reading, status))}
-              trigger={<Button variant="ghost" className={tile} aria-label={`Status: ${statuses[reading.status]}`}>
-                <TileContent filled icon={<StatusIcon className="size-5" aria-hidden="true" />} label={statuses[reading.status]} />
+              trigger={<Button variant="ghost" className={tile} aria-label={`Status: ${statuses[reading.status]}${rated ? `, ${rated} out of 5 stars` : ''}`}>
+                {/* A rated book shows its stars in place of the tick. */}
+                <TileContent filled icon={rated ? <TileStars rating={rated} /> : <StatusIcon className="size-5" aria-hidden="true" />} label={statuses[reading.status]} />
               </Button>} />
             <Button variant="ghost" className={tile} onClick={() => setAdding(true)}>
               <TileContent icon={<PenLine className="size-5" aria-hidden="true" />} label="Note" />
