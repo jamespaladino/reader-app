@@ -65,7 +65,7 @@ export function SuggestedBook({ candidate, status: current, canDecline, declined
     <div className="grid grid-cols-[6rem_minmax(0,1fr)] gap-4 @md:grid-rows-[auto_1fr] @3xl:grid-cols-[7rem_minmax(0,1fr)] @3xl:gap-x-8">
       <Cover key={workId} book={book} className={cn('self-start @md:row-span-2', faded)} />
       <div className={cn('min-w-0 self-center @md:self-start', faded)}>
-        <h2 className="text-lg leading-snug wrap-anywhere">{book.title}</h2>
+        <h2 className="font-sans text-sm leading-snug font-medium wrap-anywhere">{book.title}</h2>
         <p className="text-sm text-muted-foreground">{book.authors.join(', ') || 'Unknown author'}</p>
       </div>
       <div className="col-span-full grid content-start gap-3 @md:col-span-1 @md:col-start-2">

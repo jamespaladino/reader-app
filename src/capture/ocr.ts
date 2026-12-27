@@ -1,7 +1,8 @@
 // Local text recognition with Tesseract.js. Nothing here sends the photo anywhere: the engine and its
 // language model are downloaded once (from the jsDelivr CDN, cached by the browser) and run on the device.
 // One worker is shared and reused; it loads on first use and shuts down after a few idle minutes.
-import type { Block, LoggerMessage, Worker } from 'tesseract.js'
+import type { Bbox, Block, Line, LoggerMessage, PSM, Worker } from 'tesseract.js'
+import { fullCrop, renderForOcr } from './image'
 
 export const ocrLanguages = { eng: 'English' } as const
 export type OcrLanguage = keyof typeof ocrLanguages
@@ -45,9 +46,27 @@ export function joinLines(lines: string[]) {
   return text
 }
 
-export function paragraphsFrom(blocks: Block[] | null, fallbackText: string): OcrParagraph[] {
+const symbolsOnly = (text: string) => !/[\p{L}\p{N}]/u.test(text)
+
+// A line's words, without marks misread as symbols. A dash between words stays. Words the photo's edge cuts through are
+// guesses, so they become an ellipsis, which shows that something is missing.
+function wordsOf(line: Line, cut?: (box: Bbox) => boolean) {
+  if (!line.words?.length) return line.text
+  const kept: string[] = []
+  line.words.forEach((word, i) => {
+    if (word.confidence < 88 && cut?.(word.bbox)) { if (kept.at(-1) !== '…') kept.push('…') }
+    else if (!symbolsOnly(word.text) || word.confidence >= 60 || /^[—–-]+$/.test(word.text) && i > 0 && i < line.words.length - 1) kept.push(word.text)
+  })
+  return kept.join(' ') === '…' ? '' : kept.join(' ')
+}
+
+export function paragraphsFrom(blocks: Block[] | null, fallbackText: string, cut?: (box: Bbox) => boolean): OcrParagraph[] {
+  const all = (blocks ?? []).flatMap(block => block.paragraphs.flatMap(paragraph => paragraph.lines))
+  const typical = all.map(line => line.confidence).sort((a, b) => a - b)[all.length >> 1]
+  // On a page that mostly reads well, a line that doesn't is a stray mark or half a line, not the passage.
+  const stray = (line: Line) => typical > 75 && line.confidence < 50
   const found = (blocks ?? []).flatMap(block => block.paragraphs.map(paragraph => ({
-    text: joinLines(paragraph.lines.map(line => line.text)),
+    text: joinLines(paragraph.lines.filter(line => !stray(line)).map(line => wordsOf(line, cut))),
     confidence: Math.round(paragraph.confidence),
   }))).filter(paragraph => paragraph.text)
   if (found.length || !fallbackText.trim()) return found
@@ -101,8 +120,8 @@ async function ready(language: OcrLanguage) {
 }
 
 // Recognizes text in an image. Jobs run one at a time; aborting stops the engine.
-export function recognize(image: Blob, { language = 'eng', signal, onProgress }: {
-  language?: OcrLanguage; signal?: AbortSignal; onProgress?: (progress: OcrProgress) => void
+export function recognize(image: Blob, { language = 'eng', signal, onProgress, cut, columns = false }: {
+  columns?: boolean;   cut?: (box: Bbox) => boolean; language?: OcrLanguage; signal?: AbortSignal; onProgress?: (progress: OcrProgress) => void
 } = {}): Promise<OcrResult> {
   const job = queue.then(async () => {
     if (signal?.aborted) throw new OcrCancelledError()
@@ -122,8 +141,10 @@ export function recognize(image: Blob, { language = 'eng', signal, onProgress }:
       const { current, loaded } = await Promise.race([ready(language), aborted])
       const loadMs = loaded ? Math.round(performance.now() - loadStart) : undefined
       const readStart = performance.now()
+      // Looks for columns only when there are some, since it can also see them in an ordinary page.
+      await Promise.race([current.worker.setParameters({ tessedit_pageseg_mode: (columns ? '3' : '6') as PSM }), aborted])
       const { data } = await Promise.race([current.worker.recognize(image, {}, { text: true, blocks: true }), aborted])
-      const paragraphs = paragraphsFrom(data.blocks, data.text)
+      const paragraphs = paragraphsFrom(data.blocks, data.text, cut)
       return {
         text: combine(paragraphs), paragraphs, language, confidence: overallConfidence(paragraphs, data.confidence),
         durationMs: Math.round(performance.now() - readStart), ...(loadMs !== undefined && { loadMs }),
@@ -140,4 +161,12 @@ export function recognize(image: Blob, { language = 'eng', signal, onProgress }:
   })
   queue = job.catch(() => undefined)
   return job
+}
+
+// Photo to text: prepares the photo, reads it, and leaves out what isn't the passage.
+export async function readPhoto(photo: ImageBitmap, options: { signal?: AbortSignal; onProgress?: (progress: OcrProgress) => void } = {}): Promise<OcrResult> {
+  const { blob, cut, columns } = await renderForOcr(photo, 0, fullCrop)
+  const result = await recognize(blob, { ...options, cut, columns })
+  const paragraphs = result.paragraphs.filter(paragraph => !likelyNoise(paragraph))
+  return { ...result, paragraphs, text: combine(paragraphs), confidence: overallConfidence(paragraphs, result.confidence) }
 }

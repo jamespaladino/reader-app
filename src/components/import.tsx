@@ -557,7 +557,8 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
   const byStatus = (Object.keys(statuses) as Status[]).map(status => ({ status, count: candidates.filter(row => row.status === status).length }))
   const finishedImport = step === 'import' && !busy && !!result
 
-  // Buttons fixed to the bottom of a phone's screen are shadcn's large size.
+  // The bar at the bottom always uses shadcn's large size. Actions that move into the page on larger screens are large
+  // on phones only.
   const size = phone ? 'lg' : 'default'
   // Details still on their way keep coming after Import more. Closing the page would stop them, so until they're in,
   // View library leaves it open in the background.
@@ -577,17 +578,17 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
   // the file, and what to do once finished.
   const action = step === 'source' && !origin ? null
     : step === 'source' && origin !== 'list' ? phone && chooseFile
-    : step === 'source' ? <Button size={size} disabled={reading || (!source.trim() && !attachments.some(item => item.status === 'done'))} onClick={startReview}>Continue</Button>
+    : step === 'source' ? <Button size="lg" disabled={reading || (!source.trim() && !attachments.some(item => item.status === 'done'))} onClick={startReview}>Continue</Button>
     // Matches can only be changed on this step, so Continue waits until every book has been checked.
-    : step === 'match' ? <Button size={size} disabled={matching} onClick={() => setStep('review')}>
+    : step === 'match' ? <Button size="lg" disabled={matching} onClick={() => setStep('review')}>
       {matching && !paused ? <><Spinner role={undefined} aria-hidden="true" /> Matching <span className="tabular-nums">{checked} of {toMatch.length}</span></> : 'Continue'}
     </Button>
-    : step === 'review' ? <Button size={size} disabled={busy || !!reviewReason} onClick={() => setStep('confirm')}>Continue</Button>
-    : step === 'confirm' ? <Button size={size} disabled={!!reviewReason} onClick={() => void runImport()}>Start import</Button>
+    : step === 'review' ? <Button size="lg" disabled={busy || !!reviewReason} onClick={() => setStep('confirm')}>Continue</Button>
+    : step === 'confirm' ? <Button size="lg" disabled={!!reviewReason} onClick={() => void runImport()}>Start import</Button>
     : finishedImport ? phone && finishActions
-    : <Button size={size} variant={phone ? 'outline' : 'ghost'} className="md:-ml-2.5" asChild><a href="#all">Keep browsing</a></Button>
-  const leave = phone ? null : back ? <Button variant="outline" disabled={backDisabled} onClick={back}>Back</Button>
-    : step === 'source' && <Button variant="ghost" className="-ml-2.5" onClick={close}>Cancel</Button>
+    : <Button size="lg" variant={phone ? 'outline' : 'ghost'} className="md:-ml-2.5" asChild><a href="#all">Keep browsing</a></Button>
+  const leave = phone ? null : back ? <Button size="lg" variant="outline" disabled={backDisabled} onClick={back}>Back</Button>
+    : step === 'source' && <Button size="lg" variant="ghost" className="-ml-2.5" onClick={close}>Cancel</Button>
   const progress = { current: step, started: step !== 'source' || !!origin, complete: finishedImport }
 
   // On phones a fixed top bar carries the title, so the page's own header is for screen readers only. The page starts
@@ -599,7 +600,7 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
     {phone ? <div className="fixed inset-x-0 top-0 z-10 bg-background/95 px-7 pt-(--bar-top) pb-4 backdrop-blur">
       <div className="mb-4 grid h-8 grid-cols-[1fr_auto_1fr] items-center">
         {back ? <Button variant="ghost" size="icon" className="-ml-2" aria-label="Back" disabled={backDisabled} onClick={back}><ChevronLeft /></Button>
-          : !progress.started && <Button variant="ghost" className="-ml-2.5 justify-self-start" onClick={close}>Cancel</Button>}
+          : !progress.started && <Button variant="ghost" size="icon" className="-ml-2" aria-label="Close" onClick={close}><X /></Button>}
         <span aria-hidden="true" className="col-start-2 font-serif text-lg font-normal leading-tight">Import</span>
       </div>
       <StepProgress {...progress} />
@@ -669,10 +670,10 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
           <AlertTitle className="pr-24">Matching is paused</AlertTitle>
           <AlertAction className="top-0.5"><Button variant="ghost" onClick={togglePause}><Play /> Resume</Button></AlertAction>
         </Alert>}
-        {openLibraryDown && <Alert className="has-data-[slot=alert-action]:pr-2.5"><CircleAlert />
-          <AlertTitle className="pr-22">Open Library didn’t respond</AlertTitle>
+        {openLibraryDown && <Alert className="has-data-[slot=alert-action]:pr-24"><CircleAlert />
+          <AlertTitle>Open Library didn’t respond</AlertTitle>
           <AlertDescription>Retry, or continue and add unmatched books as you entered them.</AlertDescription>
-          <AlertAction className="top-0.5"><Button variant="ghost" onClick={retry}><RotateCw /> Retry</Button></AlertAction>
+          <AlertAction className="top-1/2 -translate-y-1/2"><Button variant="ghost" onClick={retry}><RotateCw /> Retry</Button></AlertAction>
         </Alert>}
         {duplicateIds.size > 0 && <Alert role="status"><Info />
           <AlertTitle>{plural(duplicateIds.size, 'book') + ' already in your library will be skipped'}</AlertTitle>
@@ -719,7 +720,7 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
         {reviewReason && !busy && <Alert><CircleAlert /><AlertDescription>{reviewReason}</AlertDescription></Alert>}
         {selectedRows.length > 0 && <div className="library-selection import-selection" role="group" aria-label="Bulk actions for selected books">
           <span role="status" className="muted mr-2">{selectedRows.length} selected</span>
-          <Button variant="outline" disabled={busy} aria-haspopup="dialog" onClick={() => setBulkActionsOpen(true)}>
+          <Button variant="outline" size={size} disabled={busy} aria-haspopup="dialog" onClick={() => setBulkActionsOpen(true)}>
             <CommandIcon /> Actions
           </Button>
           {bulkActionsOpen && <BulkActions title="Import actions" count={selectedRows.length} close={() => setBulkActionsOpen(false)}

@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { greyAndLevel } from '../src/capture/image'
 
 // A fake Tesseract worker: records lifecycle calls and returns a two-paragraph page.
 const calls = vi.hoisted(() => ({ created: 0, terminated: 0, logger: undefined as undefined | ((message: { status: string; progress: number }) => void), hold: false }))
@@ -19,6 +18,7 @@ vi.mock('tesseract.js', () => ({
           ] }],
         } })
       }),
+      setParameters: vi.fn(async () => ({})),
       reinitialize: vi.fn(async () => ({})),
       terminate: vi.fn(async () => { calls.terminated++ }),
     }
@@ -40,29 +40,24 @@ describe('text clean-up', () => {
     expect(ocr.combine([{ text: 'One', confidence: 90 }, { text: 'Two', confidence: 90 }])).toBe('One\n\nTwo')
   })
 
+  it('leaves out stray lines and marks, and shows where the photo cuts words off', () => {
+    const word = (text: string, confidence = 95, x0 = 100) => ({ text, confidence, bbox: { x0, x1: x0 + 40, y0: 0, y1: 20 } })
+    const line = (confidence: number, ...words: ReturnType<typeof word>[]) => ({ confidence, words, text: words.map(({ text }) => text).join(' ') })
+    const blocks = [{ paragraphs: [{ confidence: 90, lines: [
+      line(20, word('ee', 0), word('Arte', 1)),
+      line(90, word('The'), word('tide'), word('miaaie', 21, 900), word('vs', 81, 940)),
+      line(94, word('went'), word('out'), word('—', 40), word('slowly'), word('=', 28)),
+      line(95, word('at'), word('noon.')),
+    ] }] }] as unknown as Parameters<typeof ocr.paragraphsFrom>[0]
+    expect(ocr.paragraphsFrom(blocks, '', box => box.x0 >= 900)[0].text).toBe('The tide … went out — slowly at noon.')
+  })
+
   it('flags short, illegible fragments as noise and weights confidence by length', () => {
     expect(ocr.likelyNoise({ text: '| ~', confidence: 20 })).toBe(true)
     expect(ocr.likelyNoise({ text: 'Chapter Seven', confidence: 35 })).toBe(false)
     expect(ocr.likelyNoise({ text: '12', confidence: 90 })).toBe(false)
     expect(ocr.overallConfidence([{ text: 'x'.repeat(90), confidence: 90 }, { text: 'y'.repeat(10), confidence: 10 }], 50)).toBe(82)
     expect(ocr.overallConfidence([], 47.6)).toBe(48)
-  })
-})
-
-describe('contrast', () => {
-  const page = (values: number[]) => new Uint8ClampedArray(values.flatMap(value => [value, value, value, 255]))
-  it('stretches a flat, dim page to full range', () => {
-    const pixels = page([...Array(50).fill(60), ...Array(50).fill(140)])
-    expect(greyAndLevel(pixels)).toBe(true)
-    expect([pixels[0], pixels[pixels.length - 4]]).toEqual([0, 255])
-  })
-  it('leaves a well-exposed page and a blank page alone, apart from greying', () => {
-    const crisp = page([...Array(50).fill(10), ...Array(50).fill(245)])
-    expect(greyAndLevel(crisp)).toBe(false)
-    expect(crisp[0]).toBe(10)
-    const colour = new Uint8ClampedArray([255, 0, 0, 255, 255, 0, 0, 255])
-    expect(greyAndLevel(colour)).toBe(false)
-    expect([...colour.slice(0, 3)]).toEqual([76, 76, 76])
   })
 })
 

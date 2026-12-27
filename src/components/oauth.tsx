@@ -87,8 +87,8 @@ export function OAuthConsent({ authorizationId, brand }: { authorizationId: stri
         </>}
     </CardContent>
     {details && !error && <CardFooter className="justify-end gap-2">
-      <Button variant="outline" disabled={!!deciding} onClick={() => void decide('deny')}>{deciding === 'deny' ? 'Denying…' : 'Deny'}</Button>
-      <Button disabled={!!deciding} onClick={() => void decide('allow')}>{deciding === 'allow' ? 'Connecting…' : 'Allow'}</Button>
+      <Button size="lg" variant="outline" disabled={!!deciding} onClick={() => void decide('deny')}>{deciding === 'deny' ? 'Denying…' : 'Deny'}</Button>
+      <Button size="lg" disabled={!!deciding} onClick={() => void decide('allow')}>{deciding === 'allow' ? 'Connecting…' : 'Allow'}</Button>
     </CardFooter>}
   </Card>
 }

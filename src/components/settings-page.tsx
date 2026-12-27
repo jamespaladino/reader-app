@@ -2,7 +2,7 @@
 // opens its section in place, with a back arrow to the list.
 import { useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronLeft, LogOut, X, type LucideIcon } from 'lucide-react'
+import { ChevronLeft, LogOut, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ItemMedia } from '@/components/ui/item'
@@ -31,12 +31,10 @@ export function PhoneSettings({ name, email, avatar, account, groups, signOut, c
   const open = openId === 'account' ? { label: 'Account', content: account } : groups.flat().find(section => section.id === openId)
   if (!root) return null
 
-  return createPortal(<section className="flex min-h-[calc(100dvh-7rem)] flex-col gap-5" aria-labelledby="settings-title">
+  return createPortal(<section className="flex min-h-[calc(100dvh-7rem)] flex-col gap-5 px-3" aria-labelledby="settings-title">
     {/* The same top bar as Add to Notebook: equal side columns keep the title centred. */}
-    <div className="sticky top-0 z-10 -mx-4 -mt-(--bar-top) grid grid-cols-[5rem_minmax(0,1fr)_5rem] items-center gap-2 border-b bg-background px-4 pt-(--bar-top) pb-2">
-      {open
-        ? <Button variant="ghost" size="icon" className="-ml-2" aria-label="Back to settings" onClick={() => setOpenId(undefined)}><ChevronLeft /></Button>
-        : <Button variant="ghost" size="icon" className="-ml-2" aria-label="Close" onClick={close}><X /></Button>}
+    <div className="sticky top-0 z-10 -mx-7 -mt-(--bar-top) grid grid-cols-[5rem_minmax(0,1fr)_5rem] items-center gap-2 bg-background px-7 pt-(--bar-top) pb-2">
+      <Button variant="ghost" size="icon" className="-ml-2" aria-label={open ? 'Back to settings' : 'Back'} onClick={() => open ? setOpenId(undefined) : close()}><ChevronLeft /></Button>
       <h1 id="settings-title" className="truncate text-center font-serif text-lg font-normal leading-tight">{open?.label ?? 'Settings'}</h1>
     </div>
     {open

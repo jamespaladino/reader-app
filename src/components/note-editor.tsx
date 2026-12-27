@@ -8,6 +8,7 @@ import { Toggle } from '@/components/ui/toggle'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { fromEditor, markedOptions, noteExtensions, toEditor } from '@/notebook/note-schema'
+import { usePhone } from './common'
 import { noteStyles } from './note-styles'
 
 const looksLikeMarkdown = /^ {0,3}(#{1,6} |[-*+] |\d+[.)] |> )|\*\*\S|\[[^\]]+\]\(/m
@@ -49,6 +50,7 @@ export function NoteStyleButtons({ editor }: { editor: Editor }) {
     italic: editor.isActive('italic'), underline: editor.isActive('underline'), bullets: editor.isActive('bulletList'),
     numbers: editor.isActive('orderedList'), quote: editor.isActive('blockquote') }) })
   const run = () => editor.chain().focus()
+  const phone = usePhone()
   const styles = [
     ['Heading', Heading, on.heading, () => run().toggleHeading({ level: 2 }).run()],
     ['Bold', Bold, on.bold, () => run().toggleBold().run()],
@@ -63,7 +65,7 @@ export function NoteStyleButtons({ editor }: { editor: Editor }) {
     {styles.map(([name, Icon, pressed, change]) => <Tooltip key={name}>
       {/* The tooltip's own state would replace the toggle's pressed one, so it goes on a wrapper. */}
       <TooltipTrigger asChild><span className="flex max-md:max-w-11 max-md:flex-1">
-        <Toggle aria-label={name} pressed={pressed} onPressedChange={change} className="max-md:h-11 max-md:min-w-0 max-md:flex-1 max-md:px-0"><Icon /></Toggle>
+        <Toggle aria-label={name} pressed={pressed} onPressedChange={change} size={phone ? 'lg' : 'default'} className="max-md:min-w-0 max-md:flex-1 max-md:px-0"><Icon /></Toggle>
       </span></TooltipTrigger>
       <TooltipContent>{name}</TooltipContent>
     </Tooltip>)}

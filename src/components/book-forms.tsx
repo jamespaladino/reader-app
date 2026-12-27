@@ -79,9 +79,10 @@ export function SearchResults({ query, select, entries = [], fill = false }: { q
   if (state === 'idle') return blank(<Search />, 'Find a book', 'Search Open Library by title, author, or ISBN.')
   if (state === 'loading') return blank(<Spinner />, 'Searching Open Library…', 'Looking for editions that match "' + query.trim() + '".', { role: 'status' })
   if (state !== 'ready') return blank(<CircleAlert className="text-destructive" />, "Couldn't search Open Library", state,
-    { role: 'alert', action: <Button variant="outline" onClick={() => retry(attempt + 1)}><RotateCw /> Try again</Button> })
+    { role: 'alert', action: <Button size="lg" variant="outline" onClick={() => retry(attempt + 1)}><RotateCw /> Try again</Button> })
   if (!results.length) return blank(<SearchX />, 'No books found', 'Try another title, author, or ISBN.')
-  return <ItemGroup className={area + ' content-start gap-0 overflow-y-auto has-data-[size=sm]:gap-0'} aria-label="Open Library results">
+  // The rows' highlight reaches past the edges, so the covers line up with the search field.
+  return <ItemGroup className={area + ' -mx-3 w-auto content-start gap-0 overflow-y-auto has-data-[size=sm]:gap-0'} aria-label="Open Library results">
     {results.map((result, i) => {
       const exists = entries.some(entry => duplicate(entry.book, result.book))
       return <Fragment key={result.book.external_id ?? i}>

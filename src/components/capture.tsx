@@ -6,8 +6,8 @@ import type { Entry } from '@/library'
 import type { NotebookRepository } from '@/notebook'
 import { noteSaver } from '@/notebook/autosave'
 import { type CaptureMethod, type NotebookEntry, type Passage } from '@/notebook/types'
-import { decode, firstImage, fullCrop, renderForOcr } from '@/capture/image'
-import { combine, likelyNoise, OcrCancelledError, recognize, type OcrProgress, type OcrResult } from '@/capture/ocr'
+import { decode, firstImage } from '@/capture/image'
+import { OcrCancelledError, readPhoto, type OcrProgress, type OcrResult } from '@/capture/ocr'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Command, CommandEmpty, CommandInput } from '@/components/ui/command'
@@ -93,10 +93,8 @@ export function EntryDialog({ notebook, entries, chooseBook = false, initialBook
       bitmap = await decode(file)
       setOpening(false)
       setProgress({ stage: 'loading', progress: 0 })
-      const prepared = await renderForOcr(bitmap, 0, fullCrop)
-      const result = await recognize(prepared.blob, { signal: controller.signal, onProgress: setProgress })
-      // Stray marks from the page edge or gutter are left out of the passage.
-      const built = combine(result.paragraphs.filter(paragraph => !likelyNoise(paragraph)))
+      const result = await readPhoto(bitmap, { signal: controller.signal, onProgress: setProgress })
+      const built = result.text
       if (!built) { setError("Couldn't find text in this photo. Type the passage instead, or try another photo."); return }
       setText(previous => previous.trim() ? previous.trimEnd() + '\n\n' + built : built)
       setScanned({ result, method })
@@ -184,7 +182,7 @@ export function EntryDialog({ notebook, entries, chooseBook = false, initialBook
     try { await save() } catch {
       if (!warned.current) {
         warned.current = true
-        setError(bookId ? "This note isn't saved. Close again to leave without it." : 'Choose a book, or close again to leave without saving.')
+        setError(bookId ? "This note isn't saved. Leave again to discard it." : 'Choose a book, or leave again to discard the note.')
         return
       }
     }
@@ -290,10 +288,10 @@ export function EntryDialog({ notebook, entries, chooseBook = false, initialBook
       </div>}
       {details}
       {/* On phones the styles and Scan text sit in a bar at the bottom, above the keyboard. */}
-      {pageRoot && <div ref={barRef} className="fixed inset-x-0 z-10 flex justify-between bg-background px-2 py-1"
+      {pageRoot && <div ref={barRef} className="fixed inset-x-0 z-10 flex justify-between bg-background px-3.5 py-1"
         style={{ bottom: visible?.below ?? 0, paddingBottom: visible?.below ? undefined : 'max(.25rem, env(safe-area-inset-bottom))' }}>
         {editor && <NoteStyleButtons editor={editor} />}
-        <Button variant="ghost" size="icon" className="h-11 w-auto max-w-11 flex-1" aria-label="Scan text" disabled={scanning} onClick={scan}><ScanText /></Button>
+        <Button variant="ghost" size="icon-lg" className="min-w-0 shrink" aria-label="Scan text" disabled={scanning} onClick={scan}><ScanText /></Button>
       </div>}
     </div>
     {deleting && <ConfirmDelete title="Delete note?" description="This note will be deleted from the Notebook." action="Delete note"
