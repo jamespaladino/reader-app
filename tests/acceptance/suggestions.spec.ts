@@ -418,16 +418,16 @@ test.describe('actions', () => {
     await expect(book.getByRole('button', { name: 'Not right now, change reason' })).toBeVisible()
   })
 
-  test('Read asks for a rating and year, and saves with both left blank', async ({ page }) => {
+  test('Read asks for a date and rating, and saves with both left as they are', async ({ page }) => {
     await open(page, 'suggestions')
     await expect(books(readingSet(page))).toHaveCount(5)
     const before = await titles(readingSet(page))
     const book = books(readingSet(page)).nth(1)
     await act(page, book, 'Read')
     const dialog = page.getByRole('dialog')
-    await expect(dialog.getByText('Rating', { exact: true })).toBeVisible()
-    await expect(dialog.getByRole('spinbutton', { name: 'Completion year' })).toHaveValue('')
-    await dialog.getByRole('button', { name: 'Add to library' }).click()
+    await expect(dialog.getByRole('group', { name: 'Rating' }).getByRole('button', { pressed: true })).toHaveCount(0)
+    await expect(dialog.getByRole('combobox', { name: 'Year' })).toHaveValue(String(new Date().getFullYear()))
+    await dialog.getByRole('button', { name: 'Done' }).click()
     await expect(dialog).toHaveCount(0)
     await expect(book.getByRole('button', { name: 'Read, change status' })).toBeVisible()
     expect(await titles(readingSet(page))).toEqual(before)

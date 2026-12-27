@@ -1,67 +1,19 @@
-import { BookOpen, Calendar as CalendarIcon, ChevronDown, CircleAlert, RotateCw, Search, SearchX } from 'lucide-react'
-import { format, parse } from 'date-fns'
+import { CircleAlert, RotateCw, Search, SearchX } from 'lucide-react'
 import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { blankReading, changeStatus, duplicate, statuses, type Entry, type Metadata, type Reading, type Status } from '../library'
+import { blankReading, changeStatus, duplicate, markStatus, type Entry, type Metadata, type Reading, type Status } from '../library'
 import { splitAuthors } from '../markdown'
 import { bookDetails, searchBooks, type Result } from '../open-library'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Calendar } from '@/components/ui/calendar'
-import { DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem } from '@/components/ui/dropdown-menu'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Input } from '@/components/ui/input'
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
-import { cn } from '@/lib/utils'
-import { statusIcons } from './status-icons'
-import { BlankState, BookInfo, ChoicePicker, Cover, FormField, FormSheet, Menu, Modal, SearchField, usePhonePage } from './common'
+import { StatusPicker } from './mark-book'
+import { BlankState, BookInfo, Cover, FormField, FormSheet, SearchField, usePhonePage } from './common'
 
 export const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong. Try again.'
-
-// When a Read book was finished, as precisely as the reader knows it. The menu on the right picks the precision, and
-// the field on the left follows it: a year input, or shadcn's date picker (a Popover holding a Calendar) for the day.
-// A day sets its year too; going back to Year keeps the year and drops the day.
-const completionPrecisions = { year: 'Year', day: 'Date' } as const
-type CompletionPrecision = keyof typeof completionPrecisions
-
-export function Completion({ reading, change }: { reading: Reading; change: (patch: Partial<Reading>) => void }) {
-  const [precision, setPrecision] = useState<CompletionPrecision>(reading.finished_at ? 'day' : 'year')
-  const [open, setOpen] = useState(false)
-  if (reading.status !== 'finished') return null
-  const day = reading.finished_at ? parse(reading.finished_at, 'yyyy-MM-dd', new Date()) : undefined
-  return <div className="flex gap-2">
-    {precision === 'year'
-      ? <Input aria-label="Completion year" type="number" placeholder="Year" min="1" max="9999" value={reading.finished_year ?? ''}
-        onChange={e => change({ finished_year: e.target.valueAsNumber || null, finished_at: null })} />
-      : <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <Button variant="outline" className="min-w-0 flex-1 justify-start font-normal" aria-label={'Completion date: ' + (day ? format(day, 'MMM d, yyyy') : 'not chosen')}>
-            <CalendarIcon />{day ? format(day, 'MMM d, yyyy') : <span className="text-muted-foreground">Pick a date</span>}
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent align="start" className="w-auto p-0">
-          <Calendar mode="single" selected={day} defaultMonth={day} captionLayout="dropdown" endMonth={new Date()}
-            onSelect={next => {
-              change({ finished_at: next ? format(next, 'yyyy-MM-dd') : null, finished_year: next ? next.getFullYear() : reading.finished_year })
-              setOpen(false)
-            }} />
-        </PopoverContent>
-      </Popover>}
-    <Menu label={'Completion precision: ' + completionPrecisions[precision]} textTrigger
-      trigger={<>{completionPrecisions[precision]}<ChevronDown className="text-muted-foreground" aria-hidden="true" /></>}>
-      <DropdownMenuLabel>Completion</DropdownMenuLabel>
-      <DropdownMenuRadioGroup value={precision} onValueChange={next => {
-        setPrecision(next as CompletionPrecision)
-        if (next === 'year') change({ finished_at: null })
-      }}>
-        {(Object.entries(completionPrecisions) as [CompletionPrecision, string][]).map(([value, label]) =>
-          <DropdownMenuRadioItem key={value} value={value}>{label}</DropdownMenuRadioItem>)}
-      </DropdownMenuRadioGroup>
-    </Menu>
-  </div>
-}
 
 export function MetadataFields({ book, change, compact }: { book: Metadata; change: (book: Metadata) => void; compact?: boolean }) {
   const patch = (value: Partial<Metadata>) => change({ ...book, ...value })
@@ -215,9 +167,8 @@ export function AddBook({ close, add, entries, status, chosen }: {
           <p className="truncate text-muted-foreground">{book.authors.join(', ') || 'Unknown author'}</p>
         </div>
       </div>
-      {/* Where it goes: a status picker, with the completion dates under Read. */}
-      <ChoicePicker label="Status" value={reading.status} options={statuses} icons={statusIcons} change={status => setReading(changeStatus(reading, status))}
-        details={{ finished: <Completion reading={reading} change={patch => setReading({ ...reading, ...patch })} /> }} />
+      <StatusPicker status={reading.status} reading={reading} change={patch => setReading(current => ({ ...current, ...patch }))}
+        setStatus={status => setReading({ ...reading, ...markStatus(reading, status) })} />
       <p role="status" className="sr-only">{metadataLoading ? 'Retrieving book details…' : ''}</p>
       {metadataLoading ? <div className="grid gap-1.5"><Skeleton className="h-3.5 w-full" /><Skeleton className="h-3.5 w-11/12" /><Skeleton className="h-3.5 w-3/4" /></div>
         : notice ? <p className="text-sm text-muted-foreground">{notice}</p>

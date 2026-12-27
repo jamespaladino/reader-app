@@ -1,5 +1,5 @@
 // Holster compositions built from the shadcn/ui components in ./ui.
-import { Barcode, Calendar, ChevronDown, ChevronLeft, ChevronRight, FileText, Hash, Search, Star, Tag, XIcon, type LucideIcon } from 'lucide-react'
+import { Barcode, Calendar, ChevronLeft, ChevronRight, FileText, Hash, Search, Star, Tag, XIcon } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { Children, Fragment, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type FocusEventHandler, type ReactNode } from 'react'
 import type { Metadata } from '@/library'
@@ -19,7 +19,6 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Spinner } from '@/components/ui/spinner'
 import { Card } from '@/components/ui/card'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Item, ItemActions, ItemContent, ItemDescription, ItemSeparator, ItemTitle } from '@/components/ui/item'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { Popover as PopoverRoot, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -128,24 +127,30 @@ export function useHeight(fallback: number) {
   return [ref, height] as const
 }
 
+// A drawer slides away when `open` turns false, and vanishes if it's unmounted instead. Wait this long to unmount it.
+export const drawerSlide = 500
+
 // With `footer`, the header and footer stay fixed and only the content between them scrolls. Pass `footer={null}`
 // for a step without buttons that should keep the same layout, so switching steps doesn't shift the content.
-export function Modal({ title, description, children, close, wide = false, compact = false, open = true, className, footer, showCloseButton, drawer, hideHeader = false }: {
+export function Modal({ title, description, children, close, wide = false, compact = false, open = true, className, footer, showCloseButton, drawer, draggable = false, hideHeader = false }: {
   title: string; description?: string; children: ReactNode; close: () => void; wide?: boolean; open?: boolean; className?: string; footer?: ReactNode; showCloseButton?: boolean
   // A small body-text title and a narrow dialog, for a single quick field.
   compact?: boolean
   // A drawer instead of a centred dialog: 'mobile' slides up from the bottom on phone-sized screens; 'always' also
   // slides in from the right on larger screens.
   drawer?: 'mobile' | 'always'
+  // On phones, dragging the drawer down closes it. A control inside that takes its own drags needs `data-vaul-no-drag`.
+  draggable?: boolean
   // Keeps the title (and description) for screen readers only, when the content names itself, such as a chosen book.
   hideHeader?: boolean
 }) {
   const phone = usePhone()
   const asDrawer = drawer === 'always' || (drawer === 'mobile' && phone)
   const visible = useVisibleArea(asDrawer && phone && open)
-  // Drawers close with the ×, Cancel, Esc or a tap outside, not by dragging: `handleOnly` with no handle turns dragging off.
+  const drags = draggable && phone
+  // Other drawers close with the ×, Cancel, Esc or a tap outside, not by dragging: `handleOnly` with no handle turns dragging off.
   // Vaul's own keyboard handling is off too; on phones the drawer is kept within the area above the keyboard instead.
-  if (asDrawer) return <Drawer open={open} direction={phone ? 'bottom' : 'right'} handleOnly repositionInputs={false}
+  if (asDrawer) return <Drawer open={open} direction={phone ? 'bottom' : 'right'} handleOnly={!drags} repositionInputs={false}
     onOpenChange={next => { if (!next) close() }}>
     <DrawerContent {...(!description && { 'aria-describedby': undefined })}
       style={phone && visible ? { bottom: visible.below, maxHeight: `min(${visible.height * 0.92}px, ${visible.height}px - max(12px, var(--safe-top)))` } : undefined}
@@ -317,52 +322,6 @@ export function ListRow({ media, title, description, value, end, button = false,
   return button
     ? <Item asChild className={cn(classes, 'text-left hover:bg-muted')}><button type="button" {...props}>{body}</button></Item>
     : <Item className={classes}>{body}</Item>
-}
-
-// Picks one of a few options: a full-width button showing the choice, with a chevron, that opens a popover of
-// shadcn radio rows (the label on the left, the radio on the right). An option can carry more fields, shown under it
-// while it's chosen, such as Read's completion dates. With `icons`, each option shows its icon before its name, in
-// the button and in the rows.
-// `trigger` replaces the full-width button, such as the book page's status tile; the popover then takes its own width.
-// `align` lines the popover up with the trigger's start (the default) or end, such as a button at the end of a row.
-// An empty value chooses nothing yet, as for several books with different statuses.
-export function ChoicePicker<T extends string>({ label, value, options, icons, change, details, trigger, align = 'start' }: {
-  label: string; value: T | ''; options: Record<T, string>; icons?: Partial<Record<T, LucideIcon>>; change: (value: T) => void
-  details?: Partial<Record<T, ReactNode>>; trigger?: ReactNode; align?: 'start' | 'end'
-}) {
-  const Chosen: LucideIcon | undefined = value ? icons?.[value] : undefined
-  return <PopoverRoot modal>
-    <PopoverTrigger asChild>
-      {trigger ?? <Button variant="outline" size="lg" className="w-full justify-between" aria-label={label + ': ' + (value ? options[value] : 'none')}>
-        <span className="flex items-center gap-2">{Chosen && <Chosen aria-hidden="true" />}{value ? options[value] : label}</span>
-        <ChevronDown className="text-muted-foreground" aria-hidden="true" />
-      </Button>}
-    </PopoverTrigger>
-    <PopoverContent align={align} className={cn('p-1', trigger ? 'w-[min(20rem,calc(100vw-2rem))]' : 'w-(--radix-popover-trigger-width)')}>
-      <ChoiceList label={label} value={value} options={options} icons={icons} change={change} details={details} />
-    </PopoverContent>
-  </PopoverRoot>
-}
-
-// ChoicePicker's list on its own: radio rows, with the chosen option's details under it. The bulk Actions menu shows it
-// in place of its commands.
-export function ChoiceList<T extends string>({ label, value, options, icons, change, details }: {
-  label: string; value: T | ''; options: Record<T, string>; icons?: Partial<Record<T, LucideIcon>>; change: (value: T) => void
-  details?: Partial<Record<T, ReactNode>>
-}) {
-  const id = useId()
-  return <RadioGroup aria-label={label} value={value} onValueChange={next => change(next as T)} className="gap-0">
-    {(Object.entries(options) as [T, string][]).map(([option, text]) => {
-      const Icon: LucideIcon | undefined = icons?.[option]
-      return <Fragment key={option}>
-      <Field orientation="horizontal" className="rounded-md px-2 py-2 hover:bg-muted">
-        <FieldLabel htmlFor={id + option} className="items-center font-normal">{Icon && <Icon className="size-4" aria-hidden="true" />}{text}</FieldLabel>
-        <RadioGroupItem value={option} id={id + option} />
-      </Field>
-      {option === value && details?.[option] && <div className="px-2 pt-1 pb-2">{details[option]}</div>}
-    </Fragment>
-    })}
-  </RadioGroup>
 }
 
 // A search box outside a Command: shadcn's input group, styled exactly as shadcn's CommandInput (ui/command.tsx) so
@@ -660,8 +619,16 @@ function CoverImage({ url, failed }: { url: string; failed: () => void }) {
   </>
 }
 
+// A star filled from the left by `part`, from 0 to 1. `className` sets its size.
+export function PartStar({ part, className, strokeWidth = 2 }: { part: number; className: string; strokeWidth?: number }) {
+  return <span className={cn('relative inline-block shrink-0', className)} aria-hidden="true">
+    <Star className="size-full" strokeWidth={strokeWidth} />
+    {part > 0 && <Star className="absolute inset-0 size-full" strokeWidth={strokeWidth} fill="currentColor" style={{ clipPath: `inset(0 ${100 - Math.min(part, 1) * 100}% 0 0)` }} />}
+  </span>
+}
+
 export function Stars({ rating }: { rating: number | null }) {
-  return rating ? <span className="stars" aria-label={rating + ' out of 5 stars'}>{Array.from({ length: 5 }, (_, i) => <Star key={i} size={13} fill={i < rating ? 'currentColor' : 'none'} />)}</span> : null
+  return rating ? <span className="stars" aria-label={rating + ' out of 5 stars'}>{Array.from({ length: 5 }, (_, i) => <PartStar key={i} className="size-[13px]" part={rating - i} />)}</span> : null
 }
 
 // The Show more / Show less link under long text, such as a book's description or subjects.

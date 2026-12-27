@@ -53,8 +53,9 @@ const dateFrom = (value = '') => {
 }
 // 0 means unrated. Holster rates in whole stars, so StoryGraph's quarter stars are rounded.
 const ratingFrom = (value = '') => {
-  const rating = Math.round(Number(value))
-  return rating >= 1 ? Math.min(rating, 5) : null
+  // StoryGraph rates in quarter stars, as Holster does. Goodreads writes 0 for no rating.
+  const rating = Math.round(Number(value) * 4) / 4
+  return rating > 0 ? Math.min(rating, 5) : null
 }
 // Goodreads adds the series to the title, as in "The Hunger Games (The Hunger Games, #1)".
 const titleFrom = (value = '') => value.replace(/\s*\([^()]*#\d+(?:\.\d+)?\)\s*$/, '').trim()

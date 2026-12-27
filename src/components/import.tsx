@@ -16,7 +16,7 @@ import { importIssues, importValues, parseList, type ImportRow } from '../markdo
 import { csvSources, readLibraryCsv, type CsvSource } from '../library-csv'
 import { batchSize, bookDetails, findPastedMatch, pastedBatchMatch, searchMany, searchText, type Result } from '../open-library'
 import { goodreadsLogo, storyGraphLogo } from './app-logos'
-import { Completion, errorMessage, SearchResults } from './book-forms'
+import { errorMessage, SearchResults } from './book-forms'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Button } from '@/components/ui/button'
@@ -26,7 +26,8 @@ import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupTextarea } from '@/components/ui/input-group'
 import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { Choice, ChoicePicker, Choices, Cover, Modal, Page, SearchField, SelectionCheckbox, usePhone, useVisibleArea, WithTooltip } from './common'
+import { Choice, Choices, Cover, Modal, Page, SearchField, SelectionCheckbox, usePhone, useVisibleArea, WithTooltip } from './common'
+import { StatusPicker } from './mark-book'
 import { statusIcons } from './status-icons'
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemSeparator, ItemTitle } from '@/components/ui/item'
 import { Progress as ProgressBar } from '@/components/ui/progress'
@@ -93,23 +94,27 @@ function withStatus(row: ImportRow, status: Status): ImportRow {
   return status === 'finished' && !row.year ? { ...row, status, year: localToday().slice(0, 4), date: '' } : { ...row, status }
 }
 
-// A Review row's status: the book page's status picker, with the completion year or date under Read, as a small
-// outline button with the status's icon.
+// A row's date and rating as the library's reading fields, and changes to those as the row's.
+type RowDetails = Pick<ImportRow, 'year' | 'date' | 'rating'>
+const rowReading = ({ year, date, rating }: RowDetails): Reading =>
+  ({ ...blankReading, status: 'finished', rating, finished_year: Number(year) || null, finished_at: date || null })
+const rowChange = (update: Partial<Reading>): Partial<RowDetails> => ({
+  ...('finished_year' in update && { year: update.finished_year ? String(update.finished_year) : '' }),
+  ...('finished_at' in update && { date: update.finished_at ?? '' }),
+  ...('rating' in update && { rating: update.rating ?? null }),
+})
+
+// A Review row's status picker, as a small outline button with the status's icon.
 function RowStatus({ row, name, disabled, setStatus, change }: {
   row: ImportRow; name: string; disabled: boolean; setStatus: (status: Status) => void; change: (update: Partial<ImportRow>) => void
 }) {
   const status = row.status
   const Icon = status ? statusIcons[status] : undefined
-  const reading: Reading = { status: status || 'finished', rating: null, started_at: null, finished_year: Number(row.year) || null, finished_at: row.date || null }
-  return <ChoicePicker label={'Status for ' + name} value={status} options={statuses} icons={statusIcons} align="end"
-    change={setStatus}
+  return <StatusPicker label={'Status for ' + name} status={status} reading={rowReading(row)} align="end"
+    setStatus={setStatus} change={update => change(rowChange(update))}
     trigger={<Button variant="outline" size="sm" disabled={disabled} aria-label={'Status for ' + name + ': ' + (status ? statuses[status] : 'mixed')}>
       {Icon && <Icon aria-hidden="true" />}{status ? statuses[status] : 'Status'}<ChevronDown className="text-muted-foreground" aria-hidden="true" />
-    </Button>}
-    details={{ finished: <Completion reading={reading} change={update => change({
-      ...('finished_year' in update && { year: update.finished_year ? String(update.finished_year) : '' }),
-      ...('finished_at' in update && { date: update.finished_at ?? '' }),
-    })} /> }} />
+    </Button>} />
 }
 
 // How far along the import is. Every screen moves it on: the opening choices come first, then the five steps, and it's
@@ -446,9 +451,9 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
     })
   }
 
-  // The selected rows' status, and the completion year or date of those marked Read, from the Actions menu. It shows
+  // The selected rows' status, and the date and rating of those marked Read, from the Actions menu. It shows
   // each when the selected rows share it.
-  const shared = <K extends 'status' | 'year' | 'date'>(list: ImportRow[], key: K): ImportRow[K] | '' =>
+  const shared = <K extends 'status' | 'year' | 'date' | 'rating'>(list: ImportRow[], key: K): ImportRow[K] | '' =>
     list.length && list.every(row => row[key] === list[0][key]) ? list[0][key] : ''
   const selectedRead = selectedRows.filter(row => row.status === 'finished')
 
@@ -719,11 +724,8 @@ export function ImportBooks({ entries, addMany, fillDetails, close, report, done
           </Button>
           {bulkActionsOpen && <BulkActions title="Import actions" count={selectedRows.length} close={() => setBulkActionsOpen(false)}
             status={shared(selectedRows, 'status')} setStatus={setSelectedStatus}
-            completion={{ ...blankReading, status: 'finished', finished_year: Number(shared(selectedRead, 'year')) || null, finished_at: shared(selectedRead, 'date') || null }}
-            changeCompletion={update => setSelectedCompletion({
-              ...('finished_year' in update && { year: update.finished_year ? String(update.finished_year) : '' }),
-              ...('finished_at' in update && { date: update.finished_at ?? '' }),
-            })} />}
+            completion={rowReading({ year: shared(selectedRead, 'year'), date: shared(selectedRead, 'date'), rating: shared(selectedRead, 'rating') || null })}
+            changeCompletion={update => setSelectedCompletion(rowChange(update))} />}
           <Button size="icon" variant="ghost" aria-label="Clear selection" title="Clear selection" disabled={busy} onClick={() => setSelected(new Set())}><X size={19} /></Button>
         </div>}
         <div>

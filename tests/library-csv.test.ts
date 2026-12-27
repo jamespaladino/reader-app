@@ -35,7 +35,7 @@ it('reads a Goodreads export', () => {
 it('reads a StoryGraph export', () => {
   const { source, rows } = readLibraryCsv(storygraph)
   expect(source).toBe('StoryGraph')
-  expect(rows[0]).toMatchObject({ title: 'Middlemarch', authors: 'George Eliot', status: 'finished', date: '2024-03-09', isbn: '9780141439549', rating: 5 })
+  expect(rows[0]).toMatchObject({ title: 'Middlemarch', authors: 'George Eliot', status: 'finished', date: '2024-03-09', isbn: '9780141439549', rating: 4.5 })
   expect(rows[1]).toMatchObject({ title: 'Piranesi', status: 'reading', isbn: '', rating: null })
 })
 

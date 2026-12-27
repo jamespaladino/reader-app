@@ -63,6 +63,13 @@ export function changeStatus(entry: Reading, status: Status): Reading {
   return { ...entry, status, finished_at: null, finished_year: status === 'finished' ? Number(localToday().slice(0, 4)) : null }
 }
 
+// Marking one book on a phone, where the date is asked for next: a book being read was most likely finished today, and
+// any other may have been read long ago, so it keeps the year alone.
+export function markStatus(entry: Reading, status: Status): Partial<Reading> {
+  const { finished_at, finished_year } = changeStatus(entry, status)
+  return { status, finished_year, finished_at: entry.status === 'reading' && status === 'finished' ? localToday() : finished_at }
+}
+
 export function readingFields(entry: Reading): Reading {
   const { status, rating, started_at, finished_at, finished_year } = entry
   return { status, rating, started_at, finished_at, finished_year }
@@ -117,6 +124,13 @@ function matchesFacet<T extends string>(values: T | readonly T[], test: (option:
   return typeof values === 'string' ? !values || test(values) : !values.length || values.some(test)
 }
 
+// Ratings go in quarter stars, from 0.25 to 5: 4.0, 4.25, 4.5.
+export const ratingText = (rating: number) => rating.toFixed(Number.isInteger(rating * 2) ? 1 : 2)
+// The whole star a rating falls under, so filtering by 4 stars finds 4 to 4.75. Anything under 1 counts as 1.
+export const wholeStars = (rating: number) => Math.max(1, Math.floor(rating))
+// AI requests take whole ratings only.
+export const roundedRating = (rating: number) => Math.max(1, Math.round(rating))
+
 export function selectLibrary(entries: Entry[], filters: LibraryFilters = emptyFilters, sort: Sort = 'added') {
   const words = filters.query.trim().toLowerCase().split(/\s+/).map(normalize).filter(Boolean)
   const result = entries.filter(({ book, ...entry }) => {
@@ -126,7 +140,7 @@ export function selectLibrary(entries: Entry[], filters: LibraryFilters = emptyF
       matchesFacet(filters.author, author => book.authors.includes(author)) &&
       matchesFacet(filters.genre, genre => book.genres.includes(genre)) &&
       matchesFacet(filters.year, year => year === 'unknown' ? entry.status === 'finished' && !entry.finished_year : String(entry.finished_year) === year) &&
-      matchesFacet(filters.rating, rating => String(entry.rating) === rating)
+      matchesFacet(filters.rating, rating => entry.rating != null && String(wholeStars(entry.rating)) === rating)
   })
   const completion = (entry: Entry) => entry.finished_at ?? (entry.finished_year ? String(entry.finished_year).padStart(4, '0') : '')
   const compare: Record<Sort, (a: Entry, b: Entry) => number> = {

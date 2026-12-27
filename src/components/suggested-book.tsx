@@ -1,18 +1,17 @@
 // One suggested book on the Suggestions page, with its two buttons (see SPEC.md, "A suggested book").
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem } from '@/components/ui/dropdown-menu'
-import { Field, FieldTitle } from '@/components/ui/field'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { archetypes } from '@/insights/classification'
 import { cn } from '@/lib/utils'
-import { blankReading, statuses, type Reading, type Status } from '@/library'
+import { blankReading, markStatus, statuses, type Reading, type Status } from '@/library'
 import { whys, type Action, type Candidate, type SetId, type SuggestionsModel, type Weights, type Why } from '@/suggestions/types'
-import { Completion, errorMessage } from './book-forms'
-import { Cover, FormField, Menu, Modal } from './common'
+import { errorMessage } from './book-forms'
+import { drawerSlide, usePhone, Cover, Menu, Modal } from './common'
+import { markSheet, ReadStep } from './mark-book'
 import { statusIcons } from './status-icons'
 
 // The structure pass is greyscale: the weight bars take a neutral token. The style pass removes this.
@@ -35,7 +34,7 @@ export function Benefits({ benefits }: { benefits: string[] }) {
 
 type ReadingDetails = Parameters<SuggestionsModel['act']>[3]
 
-// The actions that need nothing more. Read asks for a rating and date first.
+// The actions that need nothing more. Read asks for a date and rating first.
 export type ButtonAction = Exclude<Action, 'read'>
 
 // The action that adds a book to each list.
@@ -105,31 +104,32 @@ export function SuggestedBook({ candidate, status: current, canDecline, declined
   </article>
 }
 
-// The rating and when it was finished, both optional.
-export function ReadDialog({ title, moved, close, save }: {
-  title: string; moved: boolean; close: () => void; save: (reading: ReadingDetails) => void
+// The date and rating, as when marking any book Read. Closing it any way but Back adds the book, as Read applies at once
+// elsewhere; it's saved once here because the book may not be in the library yet.
+export function ReadDialog({ status, close, save }: {
+  status?: Status; close: () => void; save: (reading: ReadingDetails) => void
 }) {
-  const [reading, setReading] = useState<Reading>({ ...blankReading, status: 'finished' })
+  const [reading, setReading] = useState<Reading>(() => ({ ...blankReading, ...markStatus({ ...blankReading, status: status ?? 'want' }, 'finished') }))
 
-  function submit(event: FormEvent) {
-    event.preventDefault()
-    const { rating, finished_at, finished_year } = reading
-    save({ rating, finished_at, finished_year })
-    close()
+  // On phones the sheet slides away before it's unmounted.
+  const phone = usePhone()
+  const [open, setOpen] = useState(true)
+  function leave() {
+    if (!phone) return close()
+    setOpen(false)
+    setTimeout(close, drawerSlide)
   }
 
-  return <Modal title={moved ? 'Move to Read' : 'Add as Read'} description={title} close={close}>
-    <form onSubmit={submit} className="grid gap-4 pt-2">
-      <FormField label="Rating">{id => <NativeSelect id={id} className="w-full" value={reading.rating ?? ''}
-        onChange={e => setReading({ ...reading, rating: Number(e.target.value) || null })}>
-        <NativeSelectOption value="">No rating</NativeSelectOption>
-        {[1, 2, 3, 4, 5].map(rating => <NativeSelectOption key={rating} value={rating}>{rating} {rating === 1 ? 'star' : 'stars'}</NativeSelectOption>)}
-      </NativeSelect>}</FormField>
-      <Field>
-        <FieldTitle>Finished</FieldTitle>
-        <Completion reading={reading} change={patch => setReading(current => ({ ...current, ...patch }))} />
-      </Field>
-      <Button type="submit" className="justify-self-end">{moved ? 'Save' : 'Add to library'}</Button>
-    </form>
+  function finish() {
+    if (!open) return
+    const { rating, finished_at, finished_year } = reading
+    save({ rating, finished_at, finished_year })
+    leave()
+  }
+
+  return <Modal open={open} drawer="mobile" draggable hideHeader showCloseButton={false} title={statuses.finished} className="sm:max-w-96" close={finish}>
+    <div className={markSheet}>
+      <ReadStep reading={reading} change={patch => setReading(current => ({ ...current, ...patch }))} back={leave} close={finish} />
+    </div>
   </Modal>
 }
