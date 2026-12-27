@@ -6,8 +6,8 @@ import type { Entry } from '@/library'
 import type { NotebookRepository } from '@/notebook'
 import { noteSaver } from '@/notebook/autosave'
 import { type CaptureMethod, type NotebookEntry, type Passage } from '@/notebook/types'
-import { decode, firstImage, fullCrop, renderForOcr } from '@/capture/image'
-import { combine, likelyNoise, OcrCancelledError, recognize, type OcrProgress, type OcrResult } from '@/capture/ocr'
+import { decode, firstImage } from '@/capture/image'
+import { OcrCancelledError, readPhoto, type OcrProgress, type OcrResult } from '@/capture/ocr'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Command, CommandEmpty, CommandInput } from '@/components/ui/command'
@@ -93,10 +93,8 @@ export function EntryDialog({ notebook, entries, chooseBook = false, initialBook
       bitmap = await decode(file)
       setOpening(false)
       setProgress({ stage: 'loading', progress: 0 })
-      const prepared = await renderForOcr(bitmap, 0, fullCrop)
-      const result = await recognize(prepared.blob, { signal: controller.signal, onProgress: setProgress })
-      // Stray marks from the page edge or gutter are left out of the passage.
-      const built = combine(result.paragraphs.filter(paragraph => !likelyNoise(paragraph)))
+      const result = await readPhoto(bitmap, { signal: controller.signal, onProgress: setProgress })
+      const built = result.text
       if (!built) { setError("Couldn't find text in this photo. Type the passage instead, or try another photo."); return }
       setText(previous => previous.trim() ? previous.trimEnd() + '\n\n' + built : built)
       setScanned({ result, method })

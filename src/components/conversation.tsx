@@ -5,8 +5,8 @@ import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react'
 // Streamdown's keyframes for words fading in as an answer streams.
 import 'streamdown/styles.css'
 import { toast } from 'sonner'
-import { decode, firstImage, fullCrop, render, renderForOcr, storedEdge } from '@/capture/image'
-import { combine, likelyNoise, OcrCancelledError, recognize, type OcrProgress, type OcrResult } from '@/capture/ocr'
+import { decode, firstImage, fullCrop, render, storedEdge } from '@/capture/image'
+import { OcrCancelledError, readPhoto, type OcrProgress, type OcrResult } from '@/capture/ocr'
 import { companionStatus, streamChat, unlockCompanion, CompanionError } from '@/ai/client'
 import type { ChatRequest, ChatTurn, CompanionStatus, ContextItem, LibraryBook, ModelTier } from '@/ai/types'
 import { roundedRating, type Entry } from '@/library'
@@ -186,11 +186,9 @@ export function ConversationView({ notebook, book, close, changed }: {
       const preview = await render(bitmap, { rotation: 0, crop: fullCrop, maxEdge: 400, quality: 0.8 })
       if (abort.signal.aborted) return
       setAttachment({ bitmap, method, thumbnail: URL.createObjectURL(preview.blob), text: '', progress: { stage: 'loading', progress: 0 } })
-      const prepared = await renderForOcr(bitmap, 0, fullCrop)
-      const result = await recognize(prepared.blob, { signal: abort.signal,
+      const result = await readPhoto(bitmap, { signal: abort.signal,
         onProgress: progress => setAttachment(current => current && { ...current, progress }) })
-      // Stray marks from the page edge or gutter are left out.
-      const text = combine(result.paragraphs.filter(paragraph => !likelyNoise(paragraph)))
+      const { text } = result
       setAttachment(current => current && { ...current, text, result, progress: null })
       // The read text goes into the question box, after anything already typed, for correcting there.
       if (text) setInput(current => current.trim() ? current.trimEnd() + '\n\n' + text : text)

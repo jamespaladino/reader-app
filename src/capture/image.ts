@@ -1,6 +1,8 @@
 // Image handling for passage capture: decode, rotate, crop and compress in one canvas pass.
 // Crop rectangles are normalized (0–1) in the rotated image's space, so they survive display scaling.
 
+import { preparePage } from './page'
+
 export type Rotation = 0 | 90 | 180 | 270
 export type Crop = { x: number; y: number; width: number; height: number }
 export type Rendered = { blob: Blob; width: number; height: number }
@@ -80,15 +82,8 @@ function surface(width: number, height: number): Surface {
 
 export type RenderOptions = { rotation: Rotation; crop: Crop; maxEdge: number; type?: string; quality?: number }
 
-function draw(image: ImageBitmap, rotation: Rotation, crop: Crop, maxEdge: number, minEdge = 0) {
+function draw(image: ImageBitmap, rotation: Rotation, crop: Crop, maxEdge: number) {
   const plan = cropPlan(image.width, image.height, rotation, crop, maxEdge)
-  // Small crops are enlarged so the text reaches a size the recognizer handles well.
-  const long = Math.max(plan.sw, plan.sh)
-  if (minEdge && long * plan.scale < minEdge) {
-    plan.scale = minEdge / long
-    plan.width = Math.max(1, Math.round(plan.sw * plan.scale))
-    plan.height = Math.max(1, Math.round(plan.sh * plan.scale))
-  }
   const target = surface(plan.width, plan.height)
   const { context } = target
   context.imageSmoothingQuality = 'high'
@@ -104,47 +99,24 @@ export async function render(image: ImageBitmap, { rotation, crop, maxEdge, type
   return { blob: await toBlob(type, quality), width: plan.width, height: plan.height }
 }
 
-// Long-edge range for recognition: about 300 dpi for a paperback page, without huge images on phones.
-export const ocrEdge = { min: 1600, max: 3000 } as const
+// Long edge the photo is read at: enough detail for small print, without huge images on phones.
+export const ocrEdge = 2600
 
-// Converts RGBA pixels to grey in place, stretching contrast only when the photo is flat
-// (a dim or washed-out page). Well-exposed photos keep their tones; no thresholding is applied,
-// since the recognizer binarizes better itself. Returns whether contrast was stretched.
-export function greyAndLevel(pixels: Uint8ClampedArray) {
-  const count = pixels.length / 4
-  const histogram = new Uint32Array(256)
-  for (let i = 0; i < pixels.length; i += 4) {
-    const grey = Math.round(0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2])
-    pixels[i] = pixels[i + 1] = pixels[i + 2] = grey
-    histogram[grey]++
-  }
-  const percentile = (fraction: number) => {
-    let seen = 0
-    for (let value = 0; value < 256; value++) {
-      seen += histogram[value]
-      if (seen >= count * fraction) return value
-    }
-    return 255
-  }
-  const low = percentile(0.01)
-  const high = percentile(0.99)
-  if (high - low >= 200 || high - low < 16) return false
-  const scale = 255 / (high - low)
-  for (let i = 0; i < pixels.length; i += 4) {
-    const value = Math.max(0, Math.min(255, Math.round((pixels[i] - low) * scale)))
-    pixels[i] = pixels[i + 1] = pixels[i + 2] = value
-  }
-  return true
-}
-
-// The cropped, rotated photo prepared for recognition as a lossless PNG.
+// The cropped, rotated photo prepared for recognition, as a lossless PNG: evenly lit, lines level, this page only.
 export async function renderForOcr(image: ImageBitmap, rotation: Rotation, crop: Crop) {
-  const { context, toBlob, plan } = draw(image, rotation, crop, ocrEdge.max, ocrEdge.min)
-  const pixels = context.getImageData(0, 0, plan.width, plan.height)
-  const levelled = greyAndLevel(pixels.data)
-  context.setTransform(1, 0, 0, 1, 0, 0)
-  context.putImageData(pixels, 0, 0)
-  return { blob: await toBlob('image/png', 1), width: plan.width, height: plan.height, levelled }
+  const { context, plan } = draw(image, rotation, crop, ocrEdge)
+  const { data } = context.getImageData(0, 0, plan.width, plan.height)
+  const pixels = new Uint8ClampedArray(plan.width * plan.height)
+  for (let i = 0; i < pixels.length; i++) pixels[i] = 0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2]
+  const page = await preparePage({ pixels, width: plan.width, height: plan.height })
+  const target = surface(page.width, page.height)
+  const out = target.context.createImageData(page.width, page.height)
+  for (let i = 0; i < page.pixels.length; i++) {
+    out.data[i * 4] = out.data[i * 4 + 1] = out.data[i * 4 + 2] = page.pixels[i]
+    out.data[i * 4 + 3] = 255
+  }
+  target.context.putImageData(out, 0, 0)
+  return { blob: await target.toBlob('image/png', 1), width: page.width, height: page.height, cut: page.cut, columns: page.columns }
 }
 
 // The first image in a list of files or clipboard items, if any.
