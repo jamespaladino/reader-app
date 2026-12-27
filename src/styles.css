@@ -298,8 +298,6 @@ body[data-entry-page] .mobile-bar { display: none !important; }
 .detail-top-bar { display: flex; align-items: center; justify-content: space-between; gap: .55rem; margin-bottom: 1.35rem; }
 .detail-top-bar .back-button { margin: 0 0 0 -.55rem; }
 .detail-title-actions { display: flex; flex: none; align-items: center; gap: .5rem; }
-.detail-rating-stars { color: var(--gold); }
-.detail-rating-stars { display: flex; gap: .14rem; }
 
 .book-description { width: 100%; min-width: 0; }
 .book-description-clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
@@ -432,8 +430,8 @@ body[data-entry-page] .mobile-bar { display: none !important; }
     max-width: calc(100% - 1.15rem);
   }
   .main-content:has(.library-selection) { padding-bottom: calc(12rem + env(safe-area-inset-bottom)); }
-  /* About 12px above the import's bar: a 36px button, 24px of padding and a border. */
-  .library-selection.import-selection { bottom: calc(4.55rem + env(safe-area-inset-bottom)); }
+  /* About 12px above the import's bar: a 44px button, 24px of padding and a border. */
+  .library-selection.import-selection { bottom: calc(5.05rem + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 460px) {
   .mobile-bar a, .mobile-bar button { padding-inline: 0; font-size: .6875rem; }

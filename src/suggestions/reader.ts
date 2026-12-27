@@ -1,5 +1,5 @@
 // The compact summary of a reader that a suggestion request sends, in place of the whole library.
-import type { Entry } from '../library.ts'
+import { roundedRating, type Entry } from '../library.ts'
 import { completionYear, type readingShift } from './nutrition.ts'
 import { wantedType, wantsNovelty } from './questions.ts'
 import { counts, likedRating, wantedOf } from './pool.ts'
@@ -19,7 +19,7 @@ function mostCommon(values: string[], count: number) {
 
 export function readerSummary(entries: Entry[], saved: Saved, target: Weights, answers?: Answers, prompt?: string,
   { need, shift }: { need?: Need; shift?: ReturnType<typeof readingShift> } = {}): SuggestRequest {
-  const title = ({ book, rating }: Entry) => ({ title: book.title, author: book.authors[0], ...(rating && { rating }) })
+  const title = ({ book, rating }: Entry) => ({ title: book.title, author: book.authors[0], ...(rating && { rating: roundedRating(rating) }) })
   const read = entries.filter(entry => entry.status === 'finished')
     .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || (completionYear(b) ?? 0) - (completionYear(a) ?? 0))
   // Taste comes from the books the reader rated well, or from everything read when few are rated.

@@ -123,7 +123,7 @@ book you've read where that helps. Its weights aren't shown. Two buttons:
 
 | Button | What happens |
 | --- | --- |
-| Add to library | A menu of To Read, Reading and Read. To Read and Reading add it there and count as interest. Read first asks for a rating and a year or date, both optional. The book stays in the list, and the button then shows its status and can change it |
+| Add to library | A menu of To Read, Reading and Read. To Read and Reading add it there and count as interest. Read first asks for a date or year and a rating, both optional, starting at today for a book being read and this year for any other. The book stays in the list, and the button then shows its status and can change it |
 | Not for me | The book stays where it is with its details faded, and isn't suggested again. Nothing replaces it: new books come only from Show more. Its buttons become **Why?**, a menu of reasons, and **Undo**. The button goes once the book has been added |
 
 The reasons are optional, and can be changed:
@@ -348,7 +348,7 @@ Actions
 - To Read and Reading keep the book in the list and show its new status, which can be changed.
 - Not for me fades the book where it is, and nothing replaces it or moves.
 - It asks why. Giving a reason is optional, and it can be changed.
-- Read asks for a rating and completion year, and saves with both left blank.
+- Read asks for a date and rating, and saves with both left as they are.
 - Show more at the end of the list adds five more, as often as you like.
 - Undo after Not for me brings the book back.
 - While a missing book is being found, the other four stay.

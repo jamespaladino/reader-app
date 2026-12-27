@@ -1,12 +1,12 @@
 import { ChevronLeft, Barcode, Calendar, FileText, Hash, MessageCircle, MoreHorizontal, PenLine, Star, Tag, Trash2 } from 'lucide-react'
 import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
-import { changeStatus, readingFields, statuses, type Entry, type Reading, type Status } from '../library'
+import { markStatus, ratingText, readingFields, statuses, type Entry, type Reading } from '../library'
 import { zeroWeights, type classification } from '../insights/classification'
 import { ArchetypeWeightRows } from './archetype-weights'
-import { Completion, errorMessage } from './book-forms'
+import { errorMessage } from './book-forms'
 import { Button } from '@/components/ui/button'
-import { DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { PopoverAnchor } from '@/components/ui/popover'
 import type { NotebookMatch } from '@/highlights'
@@ -14,10 +14,9 @@ import type { NotebookRepository } from '@/notebook'
 import { NotebookView } from './notebook'
 import { ConversationView } from './conversation-loader'
 import { EntryDialog } from './capture'
+import { StatusPicker } from './mark-book'
 import { statusIcons } from './status-icons'
-import { BookInfo, ChoicePicker, Cover, CoverBlur, backdropCover, FormField, Menu, MenuSub, useCoverTint } from './common'
-
-const ratings = [1, 2, 3, 4, 5] as const
+import { BookInfo, Cover, CoverBlur, backdropCover, FormField, Menu, useCoverTint } from './common'
 
 // The book page's main actions: the whole tile is the button, with the icon in a card and the label below it.
 const tile = 'h-auto w-24 flex-col gap-1.5 p-0 hover:bg-transparent aria-expanded:bg-transparent focus-visible:border-transparent dark:hover:bg-transparent'
@@ -26,11 +25,17 @@ const tileCard = 'flex h-14 w-24 items-center justify-center rounded-xl border t
 const glassCard = tileCard + ' border-primary/10 bg-primary/15 backdrop-blur-md group-hover/button:bg-primary/25 group-aria-expanded/button:bg-primary/25'
 const filledCard = tileCard + ' border-primary bg-primary text-primary-foreground group-hover/button:bg-primary/80'
 
-// A tile: its card, with the label under it. With `anchor`, a popover the tile opens is placed against the card, not
-// the whole tile with its label.
-function TileContent({ icon, label, filled = false, anchor = false }: { icon: ReactNode; label: string; filled?: boolean; anchor?: boolean }) {
+// A tile: its card, with the label under it. A popover that a filled tile opens is placed against the card, not the whole
+// tile with its label.
+function TileContent({ icon, label, filled = false }: { icon: ReactNode; label: string; filled?: boolean }) {
   const card = <span className={filled ? filledCard : glassCard}>{icon}</span>
-  return <>{anchor ? <PopoverAnchor asChild>{card}</PopoverAnchor> : card}<span className="font-normal">{label}</span></>
+  return <>{filled ? <PopoverAnchor asChild>{card}</PopoverAnchor> : card}<span className="font-normal">{label}</span></>
+}
+
+function TileRating({ rating }: { rating: number }) {
+  return <span className="flex items-center gap-1.5 text-base font-medium tabular-nums" aria-hidden="true">
+    <Star className="size-4" fill="currentColor" />{ratingText(rating)}
+  </span>
 }
 
 // The Artist, Warrior and Philosopher percentages on a book's page are hidden for now; set to true to show them again.
@@ -109,11 +114,7 @@ export function BookDetail({ entry, back, backLabel = 'Library', remove, updateR
   }, [tint])
   const hasInfo = Boolean(info.description || info.publication_year || info.isbn || info.page_count || genres.length || subjects.length)
   const StatusIcon = statusIcons[reading.status]
-  function selectStatus(status: Status) {
-    if (reading.status === status) return
-    const { finished_at, finished_year } = changeStatus(reading, status)
-    changeReading({ status, finished_at, finished_year })
-  }
+  const rated = reading.status === 'finished' ? reading.rating : null
   // The shared page layout (the same width, centring and phone inset as every page); the book page brings its own
   // header, so it uses the class rather than Page.
   return <div className="page detail-page">
@@ -128,20 +129,6 @@ export function BookDetail({ entry, back, backLabel = 'Library', remove, updateR
       <div className="detail-title-actions">
         {readingSave && !readingSave.startsWith('Could') && <p className="text-sm text-muted-foreground" role="status">{readingSave}</p>}
         <Menu trigger={<MoreHorizontal size={20} />} label="Book actions">
-          <MenuSub icon={<Star />} label={reading.rating ? `Rating · ${reading.rating}/5` : 'Rating'}>
-            <DropdownMenuRadioGroup value={String(reading.rating ?? 0)} onValueChange={value => changeReading({ rating: Number(value) || null })}>
-              {ratings.map(rating => <DropdownMenuRadioItem key={rating} value={String(rating)}
-                aria-label={rating + ' out of 5 stars'}>
-                <span className="detail-rating-stars" aria-hidden="true">
-                  {ratings.map(star => <Star key={star} size={14} fill={star <= rating ? 'currentColor' : 'none'} />)}
-                </span>
-                <span>{rating}</span>
-              </DropdownMenuRadioItem>)}
-              <DropdownMenuSeparator />
-              <DropdownMenuRadioItem value="0">Clear rating</DropdownMenuRadioItem>
-            </DropdownMenuRadioGroup>
-          </MenuSub>
-          <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onSelect={remove}><Trash2 /> Remove from library</DropdownMenuItem>
         </Menu>
       </div>
@@ -152,12 +139,12 @@ export function BookDetail({ entry, back, backLabel = 'Library', remove, updateR
         {info.authors.length > 0 && <p className="muted">{info.authors.join(', ')}</p>}
         <section ref={actions} className="detail-section detail-reading" aria-label="Reading details">
           <div className="flex justify-center gap-4 md:@xl/detail:justify-start md:@xl/detail:gap-6" role="group" aria-label="Status, notes and questions">
-            {/* The same status picker as Add book: radio rows, with the completion date under Read. */}
-            <ChoicePicker label="Status" value={reading.status} options={statuses} icons={statusIcons} change={selectStatus}
-              trigger={<Button variant="ghost" className={tile} aria-label={`Status: ${statuses[reading.status]}`}>
-                <TileContent filled anchor icon={<StatusIcon className="size-5" aria-hidden="true" />} label={statuses[reading.status]} />
-              </Button>}
-              details={{ finished: <Completion reading={reading} change={changeReading} /> }} />
+            <StatusPicker status={reading.status} reading={reading} change={changeReading}
+              setStatus={status => changeReading(markStatus(reading, status))}
+              trigger={<Button variant="ghost" className={tile} aria-label={`Status: ${statuses[reading.status]}${rated ? `, ${rated} out of 5 stars` : ''}`}>
+                {/* A rated book shows its rating in place of the tick. */}
+                <TileContent filled icon={rated ? <TileRating rating={rated} /> : <StatusIcon className="size-5" aria-hidden="true" />} label={statuses[reading.status]} />
+              </Button>} />
             <Button variant="ghost" className={tile} onClick={() => setAdding(true)}>
               <TileContent icon={<PenLine className="size-5" aria-hidden="true" />} label="Note" />
             </Button>
