@@ -11,9 +11,9 @@ import { Input } from '@/components/ui/input'
 import { PopoverAnchor } from '@/components/ui/popover'
 import type { NotebookMatch } from '@/highlights'
 import type { NotebookRepository } from '@/notebook'
-import { NotebookView } from './notebook'
+import { BookNotes } from './notebook'
 import { ConversationView } from './conversation-loader'
-import { EntryDialog } from './capture'
+import { EntryDialog } from './note-dialog'
 import { StatusPicker } from './mark-book'
 import { statusIcons } from './status-icons'
 import { BookInfo, Cover, CoverBlur, backdropCover, FormField, Menu, useCoverTint } from './common'
@@ -167,7 +167,7 @@ export function BookDetail({ entry, back, backLabel = 'Library', remove, updateR
           </div>
         </section>}
         {/* The book's notes, if it has any, then its details. */}
-        <NotebookView collapsible revision={notebookRevision + notebookVersion} entry={entry} notebook={notebook} match={notebookMatch} />
+        <BookNotes revision={notebookRevision + notebookVersion} entry={entry} notebook={notebook} match={notebookMatch} />
         {hasInfo && <section className="flex flex-col gap-4" aria-labelledby={aboutId}>
           <h3 id={aboutId}>About</h3>
           <BookInfo book={info} genres={genres} subjects={subjects} />
@@ -175,10 +175,7 @@ export function BookDetail({ entry, back, backLabel = 'Library', remove, updateR
       </div>
     </div>
     {adding && <EntryDialog notebook={notebook} entries={[entry]} close={() => setAdding(false)}
-      saved={item => {
-        setNotebookVersion(version => version + 1)
-        toast.success('Note saved')
-      }} />}
+      saved={() => setNotebookVersion(version => version + 1)} />}
     {asking && <ConversationView notebook={notebook} book={entry} close={() => setAsking(false)}
       changed={() => setNotebookVersion(version => version + 1)} />}
   </div>

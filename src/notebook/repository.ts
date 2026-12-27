@@ -5,6 +5,8 @@ import {
   type Passage, type ReadingAngle, type UsageRecord,
 } from './types.ts'
 
+import { plainText } from './markdown.ts'
+
 export type AssetInfo = Omit<Asset, 'blob'>
 
 export type NewPassage = { bookId: string; correctedText: string; captureMethod: CaptureMethod } &
@@ -68,13 +70,25 @@ export const newestFirst = (a: { createdAt: string; id: string }, b: { createdAt
   b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id)
 export const oldestFirst = (a: { createdAt: string; id: string }, b: { createdAt: string; id: string }) => -newestFirst(a, b)
 
+// A note that starts with a heading is titled by it; any other by its opening words, without their Markdown.
 export function deriveTitle(text: string, max = 80) {
+  const heading = /^\s*#{1,6}[ \t]+(\S.*)/.exec(text)?.[1]
+  return shorten(plainText(heading ?? text) || text, max)
+}
+
+export function shorten(text: string, max = 80) {
   const line = text.replace(/\s+/g, ' ').trim()
   if (line.length <= max) return line
   const cut = line.slice(0, max)
   // Cut at the last space, unless the text already breaks between words right at the limit.
   const space = line[max] === ' ' ? max : cut.lastIndexOf(' ')
   return (space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:.–—-]+$/u, '') + '…'
+}
+
+// Whether a note's title was generated from its text rather than set by the reader; a generated one isn't shown.
+export function isDerivedTitle(item: NotebookEntry, passage?: Passage) {
+  // Titles made before notes had styles kept their Markdown.
+  return Boolean(passage) && [deriveTitle(passage!.correctedText), shorten(passage!.correctedText)].includes(item.title)
 }
 
 function checkPage(page: number | undefined) {

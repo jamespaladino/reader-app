@@ -7,8 +7,8 @@ import { enrichMetadata, openLibrarySources } from './google-books'
 import { createStore, supabase } from './store'
 import { highlightStoreFrom, type NotebookMatch } from './highlights'
 import { createNotebook } from './notebook'
-import { NotebookView } from './components/notebook'
-import { EntryDialog } from './components/capture'
+import { NotebookPage } from './components/notebook'
+import { EntryDialog } from './components/note-dialog'
 import { AddBook, errorMessage } from './components/book-forms'
 import { statusIcons } from './components/status-icons'
 import { BulkActions } from './components/bulk-actions'
@@ -42,7 +42,7 @@ import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { toast } from 'sonner'
 import { Textarea } from '@/components/ui/textarea'
-import { BlankState, ConfirmDelete, Cover, FormField, Menu, MenuSub, Modal, Page, PageLoader, Popover, SelectionCheckbox, Stars, usePhone, WithTooltip } from './components/common'
+import { BookListRow, BlankState, ConfirmDelete, Cover, FormField, Menu, MenuSub, Modal, Page, PageLoader, Popover, SelectionCheckbox, Stars, usePhone, WithTooltip } from './components/common'
 import { PhoneSettings, SettingsHeader } from './components/settings-page'
 import { DeleteAccountRow } from './components/delete-account'
 import { authorizationIdFrom, ConnectedAppsSettings, consentRoute, OAuthConsent } from './components/oauth'
@@ -80,19 +80,20 @@ function AccountAvatar({ label, size, className, fallbackClassName }: { label: s
 function useRoute() {
   const get = () => window.location.hash.slice(1) || 'home'
   const [route, setRoute] = useState(get)
-  // Where Search was scrolled to when it was left. Read here because the new page is drawn straight after.
-  const searchScroll = useRef(0)
+  // Where Search and the Notebook's books were scrolled to when they were left. Read here because the new page is drawn
+  // straight after.
+  const scrolls = useRef<Record<string, number>>({})
   useEffect(() => {
     let last = get()
     const update = () => {
-      if (last === 'search') searchScroll.current = window.scrollY
+      if (last === 'search' || last === 'notebook') scrolls.current[last] = window.scrollY
       last = get()
       setRoute(last)
     }
     addEventListener('hashchange', update)
     return () => removeEventListener('hashchange', update)
   }, [])
-  return { route, searchScroll }
+  return { route, scrolls }
 }
 
 // `remember` keeps the account's theme on this device, so index.html can paint the next start in it before Holster loads.
@@ -396,10 +397,12 @@ function Workspace({ session }: { session: Session | null }) {
   const [filters, setFilters] = useState(emptyLibraryFilters)
   const [selected, setSelected] = useState(() => new Set<string>())
   const selectionAnchor = useRef<string | null>(null)
-  const { route, searchScroll } = useRoute()
+  const { route, scrolls } = useRoute()
   const isInsights = route === 'insights'
   const isHome = route === 'home'
-  const isNotebook = route === 'notebook'
+  // The Notebook, or one book's notes in it: notebook/<id>.
+  const isNotebook = route === 'notebook' || route.startsWith('notebook/')
+  const notebookBook = route.startsWith('notebook/') ? route.slice(9) : undefined
   const isImport = route === 'import'
   const isProfile = route === 'profile'
   const searchFound = route === 'search/recommendations'
@@ -425,6 +428,7 @@ function Workspace({ session }: { session: Session | null }) {
   const [bookOrigin, setBookOrigin] = useState('all')
   const originLabels: Record<string, string> = { home: 'Home', all: 'Library', notebook: 'Notebook', insights: 'Insights', search: 'Search', recommendations: 'Recommendations',
     ...Object.fromEntries(libraryStatusViews.map(item => [item.page, item.label])) }
+  const originLabel = bookOrigin.startsWith('notebook/') ? originLabels.notebook : originLabels[bookOrigin]
   const entry = route.startsWith('book/') ? entries.find(item => item.id === route.slice(5)) : undefined
   // Opening a book's page makes it the most recent, for Search.
   useEffect(() => { if (entry) recentBooks.add(entry.id) }, [entry?.id, recentBooks])
@@ -523,7 +527,7 @@ function Workspace({ session }: { session: Session | null }) {
     if (applyingDrill.current && libraryView) applyingDrill.current = false
     else if (!(route.startsWith('book/') || prior.startsWith('book/') && libraryView)) clearLibraryFilters()
     setError('')
-    window.scrollTo(0, route === 'search' && prior.startsWith('book/') ? searchScroll.current : 0)
+    window.scrollTo(0, route === 'search' && prior.startsWith('book/') || route === 'notebook' && prior.startsWith('notebook/') ? scrolls.current[route] ?? 0 : 0)
   }, [route])
   useEffect(() => { setSelected(new Set()); selectionAnchor.current = null }, [route, filters])
   // On phones, the checkboxes show only while selecting, chosen from the Library's ⋯ menu.
@@ -785,7 +789,6 @@ function Workspace({ session }: { session: Session | null }) {
     // While selecting on a phone, tapping a book selects it rather than opening it.
     const open = selectMode ? (event: React.MouseEvent) => { event.preventDefault(); selectBook(item.id, false) } : undefined
     const StatusIcon = statusIcons[item.status]
-    const cover = <Cover book={item.book} size={isGridView ? 'default' : 'sm'} />
     const authors = item.book.authors.join(', ')
     const selection = <div className="book-selection" data-selected={selected.has(item.id)}>
       <SelectionCheckbox label={'Select ' + item.book.title} ids={[item.id]} selected={selected} disabled={busy} toggle={([id], extend) => selectBook(id, extend)} />
@@ -797,7 +800,7 @@ function Workspace({ session }: { session: Session | null }) {
         className="h-full min-h-[115cqw] bg-transparent pt-[clamp(1rem,15cqw,2.5rem)] pb-[clamp(1rem,11cqw,2rem)] text-center transition-colors hover:bg-card active:bg-card">
         <CardContent>
           <a href={href} onClick={open} className="grid justify-items-center gap-[clamp(0.75rem,9cqw,1.75rem)] after:absolute after:inset-0 after:rounded-xl focus-visible:outline-hidden focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring">
-            <div className="w-[min(40cqw,9rem,calc(100cqw-4.5rem))]">{cover}</div>
+            <div className="w-[min(40cqw,9rem,calc(100cqw-4.5rem))]"><Cover book={item.book} /></div>
             <div className="min-w-0">
               <CardTitle className="book-title">{item.book.title}</CardTitle>
               {authors && <div className="mt-2 text-[0.81rem] break-words text-muted-foreground">{authors}</div>}
@@ -805,13 +808,11 @@ function Workspace({ session }: { session: Session | null }) {
           </a>
         </CardContent>
         {item.rating != null && <CardContent className="mt-auto"><Stars rating={item.rating} /></CardContent>}
-      </Card> : <>
-        <a className="book-cover-link" href={href} onClick={open} aria-label={'Open ' + item.book.title}>{cover}</a>
-        <div className="book-text"><a className="book-title" href={href} onClick={open}>{item.book.title}</a>{authors && <div className="book-author">{authors}</div>}</div>
+      </Card> : <BookListRow book={item.book} href={href} open={open}>
         <span className="book-status text-muted-foreground/50" title={statuses[item.status]}>
           <StatusIcon className="size-4" aria-hidden="true" /><span className="sr-only">{statuses[item.status]}</span>
         </span>
-      </>}
+      </BookListRow>}
     </article>
   })}</div>
 
@@ -999,14 +1000,11 @@ function Workspace({ session }: { session: Session | null }) {
         isImport ? null :
         isHome ? <Home entries={entries} matching={Boolean(importStatus?.running)} addBook={() => setDialog('add')} importLibrary={startImport}
           opened={homeOpened} open={() => setHomeOpened(true)} /> :
-        // A column, so the Notebook's loading and empty states centre in the space below the header.
-        isNotebook ? <Page title="Notebook" width="narrow" className="flex flex-1 flex-col" actions={
+        isNotebook ? <NotebookPage revision={notebookRevision} library={entries} notebook={notebook} bookId={notebookBook} actions={
           // As in the Library, Add is just its icon on phones.
           <Button className="max-md:w-8 max-md:px-0" aria-label="Add" disabled={!entries.length} onClick={() => setDialog('highlight')}>
             <Plus /><span className="max-md:hidden">Add</span>
-          </Button>}>
-          <NotebookView revision={notebookRevision} library={entries} notebook={notebook} />
-        </Page> :
+          </Button>} /> :
         isSearch ? <Suspense fallback={<Page title="Search" width="narrow"><PageLoader label="Loading search…" /></Page>}>
           <SearchPage key={account} found={searchFound} account={account} userId={session?.user.id} entries={entries} add={add} update={updateReading} search={searchProps} />
         </Suspense> :
@@ -1034,8 +1032,8 @@ function Workspace({ session }: { session: Session | null }) {
           {activitySettings}
         </Page> : entry ? <BookDetail key={entry.id} entry={entry} notebook={notebook} notebookRevision={notebookRevision}
           notebookMatch={notebookSearch?.entryId === entry.id ? notebookSearch.match : undefined}
-          back={() => { window.location.hash = originLabels[bookOrigin] ? bookOrigin : 'all' }}
-          backLabel={originLabels[bookOrigin] ?? 'Library'} classifiedMetadata={classes.get(entry.id)}
+          back={() => { window.location.hash = originLabel ? bookOrigin : 'all' }}
+          backLabel={originLabel ?? 'Library'} classifiedMetadata={classes.get(entry.id)}
           remove={() => askDelete([entry])} updateReading={reading => updateReading(entry, reading)} /> :
         route.startsWith('book/') ? <BlankState icon={<BookOpen />} title="Book not found">
           <Button variant="outline" asChild><a href="#all">Back to library</a></Button>
@@ -1143,11 +1141,12 @@ function Workspace({ session }: { session: Session | null }) {
     </div>
     <Toaster theme={theme} position="bottom-right" duration={3500}
       mobileOffset={{ bottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }} />
-    {dialog === 'highlight' && <EntryDialog entries={entries} chooseBook initialBookId={entry?.id}
+    {dialog === 'highlight' && <EntryDialog entries={entries} chooseBook initialBookId={entry?.id ?? notebookBook}
       notebook={notebook} close={() => setDialog(null)}
       saved={item => {
         setNotebookRevision(value => value + 1)
-        toast.success('Note saved')
+        // A note added while a book's notes are open shows there, even if it went to another book.
+        if (notebookBook && notebookBook !== item.bookId) window.location.hash = 'notebook/' + item.bookId
       }} />}
     {dialog === 'add' && <AddBook entries={entries} status={view?.page} add={addBook} close={() => setDialog(null)} />}
     {deleting && <ConfirmDelete

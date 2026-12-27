@@ -485,7 +485,7 @@ export function ConversationView({ notebook, book, close, changed }: {
     </div>
     {contextSheet}
     {noting !== undefined && <EntryDialog notebook={notebook} entries={[book]} initialText={noting} close={() => setNoting(undefined)}
-      saved={() => { toast.success('Note saved'); changed?.() }} />}
+      saved={() => changed?.()} />}
   </AskSheet>
 }
 
@@ -504,10 +504,9 @@ function Quote({ passage }: { passage: Passage }) {
 
 function Reply({ message, last, busy, retry, add }: {
   message: ChatMessage; last: boolean; busy: boolean; retry: () => void
-  // Adds the answer to the Notebook: its text as shown, since the Notebook keeps plain text rather than Markdown.
+  // Adds the answer to the Notebook, with its styles.
   add: (text: string) => void
 }) {
-  const body = useRef<HTMLDivElement>(null)
   async function copy() {
     try { await navigator.clipboard.writeText(message.content); toast.success('Copied') }
     catch { toast.error('Could not copy to the clipboard.') }
@@ -515,13 +514,13 @@ function Reply({ message, last, busy, retry, add }: {
   const usage = message.usage
   return <Message from="assistant">
     <MessageContent>
-      {message.content && <div ref={body} className="min-w-0"><MessageResponse skipHtml className={answerType}>{message.content}</MessageResponse></div>}
+      {message.content && <MessageResponse skipHtml className={answerType}>{message.content}</MessageResponse>}
       {message.error && <p role="alert" className="text-destructive">{message.error}</p>}
       {message.stopped && <p className="text-xs text-muted-foreground">Stopped</p>}
     </MessageContent>
     <MessageActions className="-ml-2 text-xs text-muted-foreground">
       {message.content && <MessageAction tooltip="Copy" onClick={() => void copy()}><Copy /></MessageAction>}
-      {message.content && <MessageAction tooltip="Add note" onClick={() => add(body.current?.innerText.trim() || message.content)}><PenLine /></MessageAction>}
+      {message.content && <MessageAction tooltip="Add note" onClick={() => add(message.content)}><PenLine /></MessageAction>}
       {(last || message.model) && <DropdownMenu>
         <Tooltip>
           <TooltipTrigger asChild><DropdownMenuTrigger asChild>

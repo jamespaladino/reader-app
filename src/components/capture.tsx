@@ -1,11 +1,11 @@
 // The one dialog for adding and editing Notebook highlights. A highlight saves a passage, typed, pasted or read from
 // a photo (taken, chosen, dropped or pasted; read on the device and then let go, so only the text is kept).
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Entry } from '@/library'
 import type { NotebookRepository } from '@/notebook'
-import { deriveTitle } from '@/notebook/repository'
-import { notebookLimits, type CaptureMethod, type NotebookEntry, type Passage } from '@/notebook/types'
+import { noteSaver } from '@/notebook/autosave'
+import { type CaptureMethod, type NotebookEntry, type Passage } from '@/notebook/types'
 import { decode, firstImage, fullCrop, renderForOcr } from '@/capture/image'
 import { combine, likelyNoise, OcrCancelledError, recognize, type OcrProgress, type OcrResult } from '@/capture/ocr'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -14,17 +14,14 @@ import { Command, CommandEmpty, CommandInput } from '@/components/ui/command'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Progress } from '@/components/ui/progress'
-import { Spinner } from '@/components/ui/spinner'
-import { Textarea } from '@/components/ui/textarea'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { CommandResults, CommandRow, CommandSection } from './command'
-import { Cover, FormSheet, Modal, useHeight, usePhone, usePhonePage } from './common'
+import { ConfirmDelete, Cover, FormSheet, Menu, Modal, useHeight, usePhone, usePhonePage } from './common'
 import { cn } from '@/lib/utils'
-import { BookOpen, ChevronDown, File, ScanText, XIcon } from 'lucide-react'
+import { NoteBody, NoteStyleButtons, useNoteEditor } from './note-editor'
+import { BookOpen, ChevronDown, File, MoreHorizontal, ScanText, Trash2, XIcon } from 'lucide-react'
 
 export type PhotoSource = { file: File; method: Extract<CaptureMethod, 'camera' | 'upload' | 'drop' | 'paste-image'> }
-
-// A note's text, the same while writing it and in the Notebook. Its 24px line is the Notebook's rhythm (see EntryCard).
-export const noteText = 'text-base leading-6'
 
 const errorText = (cause: unknown, fallback: string) => cause instanceof Error ? cause.message : fallback
 
@@ -44,19 +41,17 @@ type Detail = 'page' | 'chapter'
 // Page and chapter take whole numbers only; anything else typed or pasted is dropped.
 const digitsOnly = (value: string) => value.replace(/\D/g, '')
 
-// Whether a highlight's title was generated from its passage rather than set by the reader; a generated one isn't shown on its card.
-export function isDerivedTitle(item: NotebookEntry, passage?: Passage) {
-  return Boolean(passage) && item.title === deriveTitle(passage!.correctedText)
-}
+// How long after typing stops a note is saved.
+const saveDelay = 600
 
-// Adds a highlight to `entries[0]`, or to a book the reader chooses with `chooseBook`. With `editing`, changes that
-// entry instead. `initialText` starts it with that text, such as words selected in a conversation.
-export function EntryDialog({ notebook, entries, chooseBook = false, initialBookId, initial, initialText, editing, passage, close, saved }: {
+// Writes a note for `entries[0]`, or for a book the reader chooses with `chooseBook`. With `editing`, changes that entry
+// instead. `initialText` starts it with that text, such as words selected in a conversation. There's no Save: a note is
+// created when it first has text and saved as it changes. `saved` and `removed` are called as it closes.
+export function EntryDialog({ notebook, entries, chooseBook = false, initialBookId, initial, initialText, editing, passage, close: leave, saved, removed }: {
   notebook: NotebookRepository; entries: Entry[]; chooseBook?: boolean; initialBookId?: string
   initial?: PhotoSource; initialText?: string; editing?: NotebookEntry; passage?: Passage; close: () => void
-  saved: (entry: NotebookEntry, passage?: Passage) => void
+  saved: (entry: NotebookEntry, passage?: Passage) => void; removed?: (id: string) => void
 }) {
-  const formId = useId()
   const reader = useRef<AbortController | null>(null)
   const pickerRef = useRef<HTMLInputElement>(null)
   const [bookId, setBookId] = useState(() => editing?.bookId ?? initialBookId
@@ -73,14 +68,18 @@ export function EntryDialog({ notebook, entries, chooseBook = false, initialBook
   // Page and chapter are set in a small drawer (a dialog on larger screens) from the floating button bar.
   const [openDetail, setOpenDetail] = useState<Detail>()
   const [busy, setBusy] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
   const [dragging, setDragging] = useState(false)
   const [error, setError] = useState('')
+  // Whether a failed save has been shown, so closing again leaves without it.
+  const warned = useRef(false)
   const reading = progress !== null
   const locked = busy || opening
 
   // On phones the form is a page in the main content rather than a drawer, with its button bar floating above it.
   const phone = usePhone()
-  const { root: pageRoot, visible } = usePhonePage(close)
+  const { root: pageRoot, visible } = usePhonePage(() => void close())
   const [barRef, barHeight] = useHeight(128)
 
   // A photo is read on the device and its text added to the end of the passage; the photo itself isn't kept.
@@ -124,7 +123,7 @@ export function EntryDialog({ notebook, entries, chooseBook = false, initialBook
       }
       const target = event.target as HTMLElement | null
       const pasted = event.clipboardData?.getData('text/plain')?.trim()
-      if (pasted && !target?.closest('input, textarea')) {
+      if (pasted && !target?.closest('input, textarea, [contenteditable]')) {
         event.preventDefault()
         const add = (current: string) => current.trim() ? current.trimEnd() + '\n\n' + pasted : pasted
         setText(add)
@@ -135,41 +134,84 @@ export function EntryDialog({ notebook, entries, chooseBook = false, initialBook
     return () => window.removeEventListener('paste', paste)
   }, [])
 
-  async function submit(event: FormEvent) {
-    event.preventDefault()
-    if (locked || !bookId || reading) return
-    setError(''); setBusy(true)
-    const place = { pageNumber: page.trim() ? Number(page) : undefined, chapter: chapter.trim() || undefined }
-    // A title the reader set is kept; a generated one follows the text.
-    const title = (content: string) => editing && !isDerivedTitle(editing, passage) ? editing.title : deriveTitle(content)
-    try {
-      const recognition = scanned && { originalOcrText: scanned.result.text || undefined, recognition: { engine: 'tesseract' as const,
-        language: scanned.result.language, confidence: scanned.result.confidence, durationMs: scanned.result.durationMs } }
-      if (editing && passage) {
-        const nextPassage = await notebook.updatePassage(passage.id, { correctedText: text, ...place, ...recognition })
-        saved(await notebook.updateEntry(editing.id, { title: title(text) }), nextPassage)
-      } else {
-        const created = await notebook.createPassage({ bookId, correctedText: text, captureMethod: scanned ? scanned.method : textMethod,
-          ...place, ...recognition })
-        saved(editing ? await notebook.updateEntry(editing.id, { passageIds: [created.id], title: title(text) })
-          : await notebook.createEntry({ bookId, passageIds: [created.id] }), created)
-      }
-      close()
-    } catch (cause) {
-      setError(errorText(cause, 'Could not save the note.'))
-      setBusy(false)
+  const [saver] = useState(() => noteSaver(notebook, editing && { entry: editing, passage }))
+  const [exists, setExists] = useState(Boolean(editing))
+  const recognition = scanned && { originalOcrText: scanned.result.text || undefined, recognition: { engine: 'tesseract' as const,
+    language: scanned.result.language, confidence: scanned.result.confidence, durationMs: scanned.result.durationMs } }
+  const draft = { bookId, correctedText: text, captureMethod: scanned ? scanned.method : textMethod,
+    pageNumber: page.trim() ? Number(page) : undefined, chapter: chapter.trim() || undefined, ...recognition }
+  const version = JSON.stringify([bookId, text, page, chapter])
+  // The version last saved. Text the note starts with, such as an answer from Ask, isn't saved yet.
+  const savedVersion = useRef(initialText?.trim() ? '' : version)
+  const touched = useRef(false)
+  const left = useRef(false)
+
+  async function save() {
+    if (left.current || version === savedVersion.current) return
+    if (!bookId) { if (text.trim()) throw new Error('Choose a book to save this note.'); return }
+    await saver.save(draft)
+    savedVersion.current = version
+    touched.current = true
+    warned.current = false
+    setExists(Boolean(saver.current()))
+    setError('')
+  }
+  const saveRef = useRef(save)
+  saveRef.current = save
+  const tried = () => saveRef.current().catch(cause => setError(errorText(cause, 'Could not save the note.')))
+
+  useEffect(() => {
+    if (version === savedVersion.current || !bookId) return
+    const timer = setTimeout(() => void tried(), saveDelay)
+    return () => clearTimeout(timer)
+  }, [version])
+  // Saves at once when the app goes to the background, or the form is taken away without closing.
+  useEffect(() => {
+    const hidden = () => { if (document.visibilityState === 'hidden') void tried() }
+    document.addEventListener('visibilitychange', hidden)
+    window.addEventListener('pagehide', tried)
+    return () => {
+      document.removeEventListener('visibilitychange', hidden)
+      window.removeEventListener('pagehide', tried)
+      void saveRef.current().catch(() => undefined)
     }
+  }, [])
+
+  // Closes once the note is saved. If it can't be, the form stays open with why, and closing again leaves without it.
+  async function close() {
+    if (left.current || busy) return
+    reader.current?.abort()
+    try { await save() } catch {
+      if (!warned.current) {
+        warned.current = true
+        setError(bookId ? "This note isn't saved. Close again to leave without it." : 'Choose a book, or close again to leave without saving.')
+        return
+      }
+    }
+    left.current = true
+    const current = saver.current()
+    if (touched.current && current) saved(current.entry, current.passage)
+    leave()
+  }
+
+  async function remove() {
+    setBusy(true); setDeleteError('')
+    try {
+      await saver.remove()
+      left.current = true
+      if (editing) removed?.(editing.id)
+      leave()
+    } catch (cause) { setDeleteError(errorText(cause, 'Could not delete the note.')); setBusy(false) }
   }
 
   const status = opening ? 'Opening photo…'
     : reading ? (progress.stage === 'loading' ? 'Preparing the text reader…' : 'Reading text…') + ' ' + Math.round(progress.progress * 100) + '%'
     : ''
-  const canSave = Boolean(bookId) && !reading && Boolean(text.trim())
-  // Adding is headed by the book alone; editing says what is being edited, with the book below.
-  const title = editing ? 'Edit note' : book?.book.title ?? 'Choose a book'
-  const description = editing ? book?.book.title : undefined
-  const cancel = () => { if (!busy) close() }
-  const save = <Button type="submit" form={formId} disabled={locked || !canSave} aria-busy={busy}>{busy ? <Spinner /> : null} Save</Button>
+  const title = book?.book.title ?? 'Choose a book'
+  const menu = exists && <Menu label="Note actions" trigger={<MoreHorizontal />}>
+    <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(true)}><Trash2 /> Delete</DropdownMenuItem>
+  </Menu>
+  const editor = useNoteEditor(text, setText, 'Note', 'Your thoughts, or the author\'s words')
   const detailValue = (detail: Detail) => detail === 'page' ? page : chapter
   const setDetailValue = (detail: Detail) => detail === 'page' ? setPage : setChapter
   // Both are numbers, so phones show the number pad. The x clears the value; on phones Done closes the drawer.
@@ -212,17 +254,14 @@ export function EntryDialog({ notebook, entries, chooseBook = false, initialBook
   </div>
   const scanning = busy || opening || reading
   const scan = () => pickerRef.current?.click()
-  // On larger screens Scan text is an icon button in the footer's row, beside Cancel and Save.
+  // On larger screens Scan text ends the footer's row of styles.
   const scanButton = <Tooltip>
-    <TooltipTrigger asChild><Button variant="outline" size="icon" aria-label="Scan text" disabled={scanning} onClick={scan}><ScanText /></Button></TooltipTrigger>
+    <TooltipTrigger asChild><Button variant="ghost" size="icon" className="ml-auto" aria-label="Scan text" disabled={scanning} onClick={scan}><ScanText /></Button></TooltipTrigger>
     <TooltipContent>Scan text</TooltipContent>
   </Tooltip>
-  // The text fills the form without a border; on phones Scan text floats at the bottom right, above the keyboard.
-  const writing = cn(noteText, 'min-h-[40dvh] flex-1 resize-none rounded-none border-0 bg-transparent px-0 py-1 shadow-none focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent')
   const form = <>
-    <form id={formId} style={pageRoot ? { paddingBottom: barHeight + 16 } : undefined}
+    <div style={pageRoot ? { paddingBottom: barHeight + 16 } : undefined}
       className={cn('flex flex-1 flex-col gap-4 rounded-lg', dragging && 'outline-2 outline-offset-4 outline-primary outline-dashed')}
-      onSubmit={event => void submit(event)}
       onDragOver={event => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDragging(true) } }}
       onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false) }}
       onDrop={event => {
@@ -234,12 +273,9 @@ export function EntryDialog({ notebook, entries, chooseBook = false, initialBook
       }}>
       {chooseBook && !editing && <BookPicker entries={entries} value={bookId} disabled={locked} change={setBookId} />}
       <PhotoInput inputRef={pickerRef} choose={source => void openPhoto(source)} />
-      {/* The placeholders say what each box is for; the labels stay for screen readers. */}
       {/* While a photo is read, its progress sits in the middle of the passage area. */}
       <div className="relative flex flex-1 flex-col">
-        <Textarea aria-label="Passage" className={cn(writing, (opening || reading) && 'invisible')} value={text}
-          readOnly={opening || reading} maxLength={notebookLimits.text} placeholder="The author's words. Read from a photo, pasted, or typed."
-          onChange={event => setText(event.target.value)} />
+        {editor && <NoteBody editor={editor} hidden={opening || reading} />}
         {(opening || reading) && <div className="absolute inset-0 flex items-center justify-center">
           <div className="grid w-full max-w-64 justify-items-center gap-3 text-center" role="status" aria-live="polite">
             <p className="text-sm text-muted-foreground">{status}</p>
@@ -248,18 +284,24 @@ export function EntryDialog({ notebook, entries, chooseBook = false, initialBook
           </div>
         </div>}
       </div>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      {details}
-      {pageRoot && <div ref={barRef} className="fixed right-4 z-10"
-        style={{ bottom: visible?.below ? visible.below + 16 : 'calc(16px + env(safe-area-inset-bottom))' }}>
-        <Button size="icon-lg" className="size-12 rounded-full shadow-lg [&_svg:not([class*='size-'])]:size-5" aria-label="Scan text"
-          disabled={scanning} onClick={scan}><ScanText /></Button>
+      {error && <div className="flex items-center gap-3">
+        <p role="alert" className="text-sm text-destructive">{error}</p>
+        {bookId && <Button variant="outline" className="ml-auto" onClick={() => void tried()}>Retry</Button>}
       </div>}
-    </form>
+      {details}
+      {/* On phones the styles and Scan text sit in a bar at the bottom, above the keyboard. */}
+      {pageRoot && <div ref={barRef} className="fixed inset-x-0 z-10 flex justify-between bg-background px-2 py-1"
+        style={{ bottom: visible?.below ?? 0, paddingBottom: visible?.below ? undefined : 'max(.25rem, env(safe-area-inset-bottom))' }}>
+        {editor && <NoteStyleButtons editor={editor} />}
+        <Button variant="ghost" size="icon" className="h-11 w-auto max-w-11 flex-1" aria-label="Scan text" disabled={scanning} onClick={scan}><ScanText /></Button>
+      </div>}
+    </div>
+    {deleting && <ConfirmDelete title="Delete note?" description="This note will be deleted from the Notebook." action="Delete note"
+      busy={busy} error={deleteError} close={() => setDeleting(false)} confirm={() => void remove()} />}
     {detailEditor}
   </>
-  return <FormSheet page={{ root: pageRoot, visible }} title={title} description={description} close={close} busy={busy} action={save}
-    secondary={scanButton}>
+  return <FormSheet page={{ root: pageRoot, visible }} title={title} close={() => void close()} busy={busy} menu={menu}
+    secondary={<>{editor && <NoteStyleButtons editor={editor} />}{scanButton}</>}>
     {form}
   </FormSheet>
 }
