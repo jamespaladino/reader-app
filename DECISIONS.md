@@ -6,7 +6,8 @@ reverts and anything that was rejected, since git records what changed but not w
 - 2026-12-27: A book is marked the same way everywhere, at James's request: To Read and Reading apply and close; Read then shows
   the date and rating together. A book being read starts at today, any other at this year. Rating left the book's menu
   and bulk Actions, so there's one place to rate. James approved changing the locked Recommendations test to match.
-  Done sits at the bottom, with Back and the title at the top. On the book page a rated book shows a star and its rating
+  Done sits at the bottom, with Back and the title at the top, and the rating is written large above the stars, as in
+  Goodreads, so a finger does not cover it. On the book page a rated book shows a star and its rating
   in the Status button, in place of the tick. Ratings go in quarter stars, by dragging, and need migration 010. AI
   requests get them rounded to whole stars.
 - 2026-12-26: On Search, the library and the results use the rows of Library's list, at James's request, but in

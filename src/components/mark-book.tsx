@@ -17,7 +17,10 @@ const ratings = [1, 2, 3, 4, 5] as const
 const inRange = (rating: number) => Math.max(0, Math.min(ratings.length, rating))
 
 // The same height for both steps, so the sheet doesn't resize between them: a title over three Choices.
-const step = 'h-58'
+const step = 'h-80'
+
+// The sheet's content. Its title is part of each step, so it moves up into the space a sheet without a header leaves.
+export const markSheet = 'shrink-0 pb-[env(safe-area-inset-bottom)] max-md:-mt-5'
 
 // The chosen date is quieter than Done. The others have no fill, so it still stands out from them.
 const pill = (chosen: boolean) => ({
@@ -39,8 +42,8 @@ const picker = 'absolute inset-0 size-full cursor-pointer opacity-0'
 const stars = (count: number) => count === 1 ? '1 star' : count + ' stars'
 
 // Tap a star for a whole rating, or drag across them for quarters, left past the first for none. Tapping the current
-// rating clears it, and the left and right arrow keys move by a quarter. The rating is written below, in space that's
-// always there.
+// rating clears it, and the left and right arrow keys move by a quarter. The rating is written above, where a
+// finger doesn't cover it, and the star under a drag grows.
 function RatingStars({ rating, change }: { rating: number | null; change: (rating: number | null) => void }) {
   const row = useRef<HTMLDivElement>(null)
   // Where a press began, and whether it has since moved far enough to be a drag.
@@ -75,18 +78,18 @@ function RatingStars({ rating, change }: { rating: number | null; change: (ratin
     change(inRange((rating ?? 0) + by) || null)
   }
 
-  return <div className="grid justify-items-center gap-1">
+  return <div className="grid justify-items-center gap-3">
+    <p className={cn('text-5xl leading-none tabular-nums', !shown && 'text-muted-foreground')} aria-live="polite">{ratingText(shown)}</p>
     {/* touch-none keeps the page from scrolling under a drag. */}
     <div ref={row} role="group" aria-label="Rating" className="flex touch-none select-none" onKeyDown={nudge}
       onPointerDown={event => { if (event.button === 0) press.current = { x: event.clientX, dragging: false } }}
       onPointerMove={move} onPointerUp={event => end(event, true)} onPointerCancel={event => end(event, false)}
       onClickCapture={event => { if (press.current?.dragging) event.stopPropagation() }}>
-      {ratings.map(value => <Button key={value} variant="ghost" className="h-11 w-10 px-0 text-(--gold) hover:bg-transparent hover:text-(--gold) dark:hover:bg-transparent"
+      {ratings.map(value => <Button key={value} variant="ghost" className="h-12 w-12 px-0 text-(--gold) hover:bg-transparent hover:text-(--gold) dark:hover:bg-transparent"
         aria-label={stars(value)} aria-pressed={rating === value} onClick={() => change(rating === value ? null : value)}>
-        <PartStar className="size-8" strokeWidth={1.5} part={shown - value + 1} />
+        <PartStar className={cn('size-10 transition-transform motion-reduce:transition-none', dragged && Math.ceil(dragged) === value && 'z-10 scale-140')} strokeWidth={1.5} part={shown - value + 1} />
       </Button>)}
     </div>
-    <p className="h-5 text-sm text-muted-foreground tabular-nums" aria-live="polite">{shown > 0 && ratingText(shown)}</p>
   </div>
 }
 
@@ -142,12 +145,12 @@ function StepTitle({ title, back }: { title: string; back?: () => void }) {
 }
 
 function StatusStep({ label, status, choose }: { label: string; status: Status | ''; choose: (status: Status) => void }) {
-  return <div className={cn(step, 'flex flex-col justify-between')}>
+  return <div className={cn(step, 'flex flex-col gap-3')}>
     <StepTitle title="Status" />
-    <Choices className="md:grid-cols-1" role="group" aria-label={label}>
+    <Choices className="flex-1 md:grid-cols-1" role="group" aria-label={label}>
     {(Object.entries(statuses) as [Status, string][]).map(([value, text]) => {
       const Icon = statusIcons[value]
-      return <Choice key={value} className="relative" aria-pressed={value === status} onClick={() => choose(value)}>
+      return <Choice key={value} className="relative h-full text-base [&_svg:not([class*='size-'])]:size-5" aria-pressed={value === status} onClick={() => choose(value)}>
         <Icon aria-hidden="true" />{text}
         {value === status && <Check className="absolute right-4" aria-hidden="true" />}
       </Choice>
@@ -193,7 +196,7 @@ export function StatusPicker({ label = 'Status', status, reading, setStatus, cha
     </PopoverTrigger>
     {phone
       ? open && <Modal drawer="mobile" hideHeader showCloseButton={false} title={finishing ? statuses.finished : label} close={close}>
-        <div className="shrink-0 pb-[env(safe-area-inset-bottom)]">{content}</div>
+        <div className={markSheet}>{content}</div>
       </Modal>
       : <PopoverContent align={align} aria-label={finishing ? statuses.finished : label} className={cn('p-4', trigger ? 'w-84' : 'w-(--radix-popover-trigger-width)')}>{content}</PopoverContent>}
   </Popover>

@@ -11,7 +11,7 @@ import { blankReading, markStatus, statuses, type Reading, type Status } from '@
 import { whys, type Action, type Candidate, type SetId, type SuggestionsModel, type Weights, type Why } from '@/suggestions/types'
 import { errorMessage } from './book-forms'
 import { Cover, Menu, Modal } from './common'
-import { ReadStep } from './mark-book'
+import { markSheet, ReadStep } from './mark-book'
 import { statusIcons } from './status-icons'
 
 // The structure pass is greyscale: the weight bars take a neutral token. The style pass removes this.
@@ -118,7 +118,7 @@ export function ReadDialog({ status, close, save }: {
   }
 
   return <Modal drawer="mobile" hideHeader showCloseButton={false} title={statuses.finished} className="sm:max-w-96" close={finish}>
-    <div className="shrink-0 pb-[env(safe-area-inset-bottom)]">
+    <div className={markSheet}>
       <ReadStep reading={reading} change={patch => setReading(current => ({ ...current, ...patch }))} back={close} close={finish} />
     </div>
   </Modal>
