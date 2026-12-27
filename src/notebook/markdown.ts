@@ -2,14 +2,32 @@
 // Markdown that would change ordinary prose are off.
 import type { Plugin } from 'unified'
 
-type Node = { type: string; value?: string; children?: Node[]; tagName?: string; properties?: Record<string, unknown> }
+type Node = { type: string; data?: Record<string, unknown>; value?: string; children?: Node[]; tagName?: string; properties?: Record<string, unknown> }
+
+// Markdown has no underline, so notes keep it as <u>. <br> is a line break, as in the tables assistants write. Any other
+// HTML shows as the text it is.
+function readHtml(node: Node) {
+  const children: Node[] = []
+  for (let index = 0; index < (node.children?.length ?? 0); index++) {
+    const child = node.children![index]
+    const tag = child.type === 'html' ? child.value?.trim().toLowerCase() : undefined
+    const end = tag === '<u>' ? node.children!.findIndex((item, at) => at > index && item.type === 'html' && item.value?.toLowerCase() === '</u>') : -1
+    if (end > 0) {
+      children.push({ type: 'emphasis', data: { hName: 'u' }, children: node.children!.slice(index + 1, end) })
+      index = end
+    } else if (/^<br\s*\/?>$/.test(tag ?? '')) children.push({ type: 'break' })
+    else children.push(child)
+  }
+  if (node.children) node.children = children
+  node.children?.forEach(readHtml)
+}
 
 // Turns off code by indenting and headings by underlining, which pasted or scanned text can set off by accident, and
 // keeps every line break.
 export const noteSyntax: Plugin = function () {
   const data = this.data() as { micromarkExtensions?: unknown[] }
   ;(data.micromarkExtensions ??= []).push({ disable: { null: ['codeIndented', 'setextUnderline'] } })
-  return tree => breakLines(tree as Node)
+  return tree => { readHtml(tree as Node); breakLines(tree as Node) }
 }
 
 function breakLines(node: Node) {
@@ -45,7 +63,9 @@ export function plainText(markdown: string) {
     .replace(/(\*\*|__)(?=\S)(.+?)(?<=\S)\1/g, '$2')
     .replace(/(?<![\w*])\*(?=[^\s*])(.+?)(?<=[^\s*])\*(?![\w*])/g, '$1')
     .replace(/(?<![\w_])_(?=[^\s_])(.+?)(?<=[^\s_])_(?![\w_])/g, '$1')
+    .replace(/<\/?u>/gi, '').replace(/<br\s*\/?>/gi, ' ')
     .replace(/`([^`\n]+)`/g, '$1')
     .replace(/\\([\\`*_{}[\]()#+\-.!>~|])/g, '$1')
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
     .replace(/\n{3,}/g, '\n\n').trim()
 }

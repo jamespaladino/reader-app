@@ -2,9 +2,8 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { NoteText } from '../src/components/note-text'
-import { isDerivedTitle } from '../src/components/capture'
 import { plainText } from '../src/notebook/markdown'
-import { deriveTitle, shorten } from '../src/notebook/repository'
+import { deriveTitle, isDerivedTitle, shorten } from '../src/notebook/repository'
 
 const html = (text: string, term?: string) => renderToStaticMarkup(createElement(NoteText, { text, term })).replace(/ (class|data-streamdown)="[^"]*"/g, '')
 
@@ -12,12 +11,12 @@ describe('note styles', () => {
   it('shows Markdown as styles', () => {
     const out = html('# Title\n\nSome **bold** and *italic*.\n\n- one\n- two\n\n> Quoted\n\n[site](https://example.com)')
     expect(out).not.toMatch(/[*#]/)
-    for (const tag of ['<h4>Title', '<strong>bold', '<em>italic', '<ul>', '<blockquote>', 'href="https://example.com']) expect(out).toContain(tag)
+    for (const tag of ['<h4 data-title="">Title', '<strong>bold', '<em>italic', '<ul>', '<blockquote>', 'href="https://example.com']) expect(out).toContain(tag)
   })
   it('leaves plain notes as they were written', () => {
     expect(html('First line\nSecond line').match(/<br/g)).toHaveLength(1)
     expect(html('    indented by the scan')).not.toContain('<code')
-    expect(html('A line\n---')).not.toContain('<h')
+    expect(html('A line\n---')).not.toMatch(/<h\d/)
     expect(html('5 * 3 * 2, snake_case_name, a < b & c')).toContain('5 * 3 * 2, snake_case_name, a &lt; b &amp; c')
   })
   it('never runs or loads anything from a note', () => {

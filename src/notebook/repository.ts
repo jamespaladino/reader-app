@@ -85,6 +85,12 @@ export function shorten(text: string, max = 80) {
   return (space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:.–—-]+$/u, '') + '…'
 }
 
+// Whether a note's title was generated from its text rather than set by the reader; a generated one isn't shown.
+export function isDerivedTitle(item: NotebookEntry, passage?: Passage) {
+  // Titles made before notes had styles kept their Markdown.
+  return Boolean(passage) && [deriveTitle(passage!.correctedText), shorten(passage!.correctedText)].includes(item.title)
+}
+
 function checkPage(page: number | undefined) {
   if (page !== undefined && (!Number.isInteger(page) || page < 1 || page > notebookLimits.page))
     throw new Error('Enter a page number from 1 to ' + notebookLimits.page.toLocaleString() + '.')

@@ -10,9 +10,11 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import { plainText } from '@/notebook/markdown'
-import { EntryDialog, isDerivedTitle } from './capture'
+import { isDerivedTitle } from '@/notebook/repository'
+import { EntryDialog } from './note-dialog'
 import { BlankState, ConfirmDelete, Cover, Menu, PageLoader } from './common'
-import { NoteText, noteText } from './note-text'
+import { noteText } from './note-styles'
+import { NoteText, loadNoteText } from './note-text-loader'
 
 const errorText = (cause: unknown, fallback: string) => cause instanceof Error ? cause.message : fallback
 
@@ -51,7 +53,7 @@ export function NotebookView({ notebook, entry, library, match, revision = 0, co
     try {
       // A book's conversation keeps a Notebook entry, but the Notebook doesn't list it.
       const entries = (await (bookId ? notebook.listEntries(bookId) : notebook.listAllEntries())).filter(item => item.type !== 'conversation')
-      const found = await notebook.getPassages([...new Set(entries.flatMap(item => item.passageIds))])
+      const [found] = await Promise.all([notebook.getPassages([...new Set(entries.flatMap(item => item.passageIds))]), entries.length ? loadNoteText() : undefined])
       setPassages(new Map(found.map(passage => [passage.id, passage])))
       setItems(entries)
     } catch (cause) { setLoadError(errorText(cause, 'Could not load the Notebook.')) }
@@ -104,7 +106,8 @@ export function NotebookView({ notebook, entry, library, match, revision = 0, co
 
     {editing && <EntryDialog notebook={notebook} entries={library ?? (entry ? [entry] : [])} editing={editing}
       passage={editing.passageIds[0] ? passages.get(editing.passageIds[0]) : undefined}
-      close={() => setEditing(null)} saved={replace} />}
+      close={() => setEditing(null)} saved={replace}
+      removed={id => setItems(current => current?.filter(item => item.id !== id) ?? null)} />}
     {deleting && <ConfirmDelete title="Delete note?"
       description="This note will be deleted from the Notebook."
       action="Delete note" busy={busy} error={deleteError} close={() => setDeleting(null)} confirm={() => void remove()} />}
@@ -194,7 +197,7 @@ function NoteCard({ item, passage, bookTitle, term, edit, remove }: {
         </Menu>
       </div>
     </div>
-    {!isDerivedTitle(item, passage) && <h3 className="mb-3 font-serif text-lg leading-6 wrap-anywhere">{item.title}</h3>}
+    {!isDerivedTitle(item, passage) && <h3 className="mb-3 font-sans text-lg leading-6 font-semibold tracking-tight wrap-anywhere">{item.title}</h3>}
     {passage && <div ref={body} id={textId} inert={cut} className={cn('min-w-0', cut && 'overflow-hidden mask-b-from-60%')} style={cut ? { maxHeight: cutHeight } : undefined}>
       <NoteText text={passage.correctedText} term={term} />
     </div>}

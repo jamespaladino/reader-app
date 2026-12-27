@@ -60,11 +60,13 @@ Set `VITE_GOOGLE_BOOKS_API_KEY` in `.env.local` (and as a repository variable fo
 
 ## Notebook
 
-Each book's page has a Notebook tab, and **Notebook** in the navigation shows every book's entries, newest first. An entry is either a **highlight** (a passage, with an optional page, chapter and note) or a **conversation** with the reading companion. Notes written before highlights and notes were combined still appear, and can still be edited.
+A book's page lists its notes, newest first. **Notebook** in the navigation shows every note, grouped by book, with the book noted most recently first. Notes are stored as Markdown and shown with their styles, whether written in Holster or saved by ChatGPT or Claude. Underline, which Markdown lacks, is stored as `<u>`.
+
+There's no Save button. A note is created when you start typing and saved as you write, when you close it and when the app goes to the background (`src/notebook/autosave.ts`). The editor is Tiptap, loaded when a note is first opened.
 
 **Add** opens the highlight form: a page of its own on phones (the back gesture or **×** closes it), and a drawer from the right on larger screens. The passage can be typed or pasted, or read from a photo with **Scan text**, which opens the system photo picker (on a phone: the camera, the photo library or files; on a computer: a file chooser). On a computer, photos can also be dropped or pasted into the form. A progress bar shows while the text is read, then the text is added to the passage for correcting. The photo itself is not kept. **Page** and **Chapter** are optional.
 
-A highlight's **⋯** menu has **Ask about this**, **Edit**, **Copy** (the passage, its reference and note) and **Delete**. Selecting a conversation's title reopens it.
+A note's **⋯** menu has **Edit**, **Copy** (with its styles) and **Delete**. Delete is also in the ⋯ menu while writing.
 
 Text is read on the device with [Tesseract.js](https://github.com/naptha/tesseract.js); photos are never sent anywhere to be read. On first use the browser downloads the recognition engine and the English model (about 10 MB) from the jsDelivr CDN and caches them. One reader is shared across captures and shuts down after three idle minutes to free memory. Before reading, the photo is converted to grey, its contrast is stretched only when the page is dim or washed out, and small photos are enlarged so the text reaches a readable size. Paragraph breaks are kept, words hyphenated across lines are rejoined, and stray marks from the page edge or gutter are left out. The recognized text is stored with the passage, so it is never read twice.
 

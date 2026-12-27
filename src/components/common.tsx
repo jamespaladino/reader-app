@@ -132,7 +132,7 @@ export const drawerSlide = 500
 
 // With `footer`, the header and footer stay fixed and only the content between them scrolls. Pass `footer={null}`
 // for a step without buttons that should keep the same layout, so switching steps doesn't shift the content.
-export function Modal({ title, description, children, close, wide = false, compact = false, open = true, className, footer, showCloseButton, drawer, draggable = false, hideHeader = false }: {
+export function Modal({ title, description, children, close, wide = false, compact = false, open = true, className, footer, showCloseButton, drawer, draggable = false, hideHeader = false, menu }: {
   title: string; description?: string; children: ReactNode; close: () => void; wide?: boolean; open?: boolean; className?: string; footer?: ReactNode; showCloseButton?: boolean
   // A small body-text title and a narrow dialog, for a single quick field.
   compact?: boolean
@@ -143,6 +143,8 @@ export function Modal({ title, description, children, close, wide = false, compa
   draggable?: boolean
   // Keeps the title (and description) for screen readers only, when the content names itself, such as a chosen book.
   hideHeader?: boolean
+  // A drawer's menu, beside its close button.
+  menu?: ReactNode
 }) {
   const phone = usePhone()
   const asDrawer = drawer === 'always' || (drawer === 'mobile' && phone)
@@ -161,7 +163,8 @@ export function Modal({ title, description, children, close, wide = false, compa
           <XIcon /><span className="sr-only">Close</span>
         </Button>
       </DrawerClose>}
-      <DrawerHeader className={cn('shrink-0 px-6 text-left', !phone && 'pt-6', showCloseButton !== false && 'pr-12', hideHeader && 'sr-only')}>
+      {menu && <div className="absolute top-2 right-10 z-10 [&_button]:size-7">{menu}</div>}
+      <DrawerHeader className={cn('shrink-0 px-6 text-left', !phone && 'pt-6', showCloseButton !== false && (menu ? 'pr-20' : 'pr-12'), hideHeader && 'sr-only')}>
         <DrawerTitle className={compact ? 'text-base font-medium' : headingTitle}>{title}</DrawerTitle>
         {description && <DrawerDescription>{description}</DrawerDescription>}
       </DrawerHeader>
@@ -214,7 +217,7 @@ export function Page({ title, description, media, actions, back, width = 'wide',
 // A form that takes over, such as Add note and Add book. On phones it's a full-screen page with a top bar: close (or
 // back, for a later step), the title, and the main action. On larger screens it's a drawer from the right, with Cancel
 // (or Back) and the main action in its footer. `page` is the caller's usePhonePage, which also gives it the visible area.
-export function FormSheet({ page, title, description, hideTitle = false, search, close, back, busy = false, action, actionAtBottom = false, secondary, children }: {
+export function FormSheet({ page, title, description, hideTitle = false, search, close, back, busy = false, action, actionAtBottom = false, secondary, menu, children }: {
   page: ReturnType<typeof usePhonePage>; title: string; description?: string
   // The content names itself, such as a chosen book, so the title is for screen readers only.
   hideTitle?: boolean
@@ -227,6 +230,8 @@ export function FormSheet({ page, title, description, hideTitle = false, search,
   actionAtBottom?: boolean
   // On larger screens, a control at the start of the footer's row, such as an icon button.
   secondary?: ReactNode
+  // For a form that saves as it goes, so it has no action or Cancel: its menu, at the top right.
+  menu?: ReactNode
   children: ReactNode
 }) {
   const titleId = useId()
@@ -245,7 +250,7 @@ export function FormSheet({ page, title, description, hideTitle = false, search,
         ? <Button variant="ghost" size="icon" className="-ml-2" aria-label="Back" disabled={busy} onClick={back}><ChevronLeft /></Button>
         : <Button variant="ghost" size="icon" className="-ml-2" aria-label="Close" disabled={busy} onClick={close}><XIcon /></Button>}
       <h1 id={titleId} className={cn('truncate text-center font-serif text-lg font-normal leading-tight', hideTitle && 'sr-only')}>{title}</h1>
-      <span className="col-start-3 justify-self-end">{!actionAtBottom && action}</span>
+      <span className="col-start-3 justify-self-end">{menu ?? (!actionAtBottom && action)}</span>
     </div>}
     {description && <p className="-mt-2 text-center text-sm text-muted-foreground">{description}</p>}
     {children}
@@ -253,10 +258,10 @@ export function FormSheet({ page, title, description, hideTitle = false, search,
       <div className="grid py-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">{action}</div>
     </div>}
   </section>, page.root)
-  return <Modal drawer="always" title={title} description={description} hideHeader={hideTitle} close={() => { if (!busy) close() }}
+  return <Modal drawer="always" title={title} description={description} hideHeader={hideTitle} close={() => { if (!busy) close() }} menu={menu}
     footer={<div className="flex w-full items-center gap-2">
       {secondary}
-      <Button variant="outline" className="ml-auto" disabled={busy} onClick={back ?? close}>{back ? 'Back' : 'Cancel'}</Button>
+      {menu === undefined && <Button variant="outline" className="ml-auto" disabled={busy} onClick={back ?? close}>{back ? 'Back' : 'Cancel'}</Button>}
       {action}
     </div>}>
     {search}

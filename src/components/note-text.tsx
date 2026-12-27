@@ -1,50 +1,34 @@
-// A note's text. Notes are stored as Markdown, which is also what ChatGPT and Claude send, and shown with its styles:
-// headings, bold, italic, lists, quotes and links. Anything else reads as plain text or is left out.
-import { isValidElement, memo, type ComponentProps } from 'react'
-import { Streamdown, defaultRemarkPlugins } from 'streamdown'
-import { cn } from '@/lib/utils'
-import { noteSyntax, markTerm } from '@/notebook/markdown'
+// A note's text with its styles. Notes are stored as Markdown, which is also what ChatGPT and Claude send. Loaded by
+// note-text-loader.tsx, because the renderer is large.
+import { isValidElement, memo, type ComponentProps, type JSX } from 'react'
+import { Streamdown, defaultRemarkPlugins, type Components } from 'streamdown'
+import { markTerm, noteSyntax } from '@/notebook/markdown'
+import { noteStyles } from './note-styles'
 
-// The same while writing a note and reading it. Every line is 24px, so spacing is counted in lines.
-export const noteText = 'text-base leading-6'
+type Props<Tag extends keyof JSX.IntrinsicElements> = ComponentProps<Tag> & { node?: unknown }
+// Plain elements in place of Streamdown's, so only a note's own styles apply. Headings sit below the page's (h3).
+const plain = (Tag: 'h5' | 'p' | 'strong' | 'em' | 'ul' | 'ol' | 'li' | 'blockquote' | 'code' | 'hr' | 'thead' | 'tbody' | 'tr' | 'th' | 'td') =>
+  ({ children, start }: Props<'ol'>) => Tag === 'hr' ? <hr /> : Tag === 'ol' ? <ol start={start}>{children}</ol> : <Tag>{children}</Tag>
+const heading = plain('h5')
 
-type Props<Tag extends keyof React.JSX.IntrinsicElements> = ComponentProps<Tag> & { node?: unknown }
-const title = ({ node: _, className: _class, ...props }: Props<'h4'>) => <h4 className="mt-9 mb-3 font-serif text-lg leading-6" {...props} />
-const heading = ({ node: _, className: _class, ...props }: Props<'h5'>) => <h5 className="mt-6 mb-0 font-semibold [&+p]:mt-0" {...props} />
-
-// Two sizes of heading, no larger than the page's own (h3): the note's title, and the sections in it.
 const components = {
-  h1: title, h2: heading, h3: heading, h4: heading, h5: heading, h6: heading,
-  p: ({ node: _, ...props }: Props<'p'>) => <p className="my-3" {...props} />,
-  strong: ({ node: _, ...props }: Props<'strong'>) => <strong className="font-semibold" {...props} />,
-  em: ({ node: _, ...props }: Props<'em'>) => <em {...props} />,
-  ul: ({ node: _, className: _class, ...props }: Props<'ul'>) => <ul className="my-3 list-disc pl-5 marker:text-muted-foreground [&_ol]:my-1.5 [&_ul]:my-1.5" {...props} />,
-  ol: ({ node: _, className: _class, ...props }: Props<'ol'>) => <ol className="my-3 list-decimal pl-6 marker:text-muted-foreground marker:tabular-nums [&_ol]:my-1.5 [&_ul]:my-1.5" {...props} />,
-  li: ({ node: _, className: _class, ...props }: Props<'li'>) => <li className="my-1.5 pl-1 [&>p]:my-1.5" {...props} />,
-  // The author's words, in the book face and set in, so they stand apart from the reader's own.
-  blockquote: ({ node: _, ...props }: Props<'blockquote'>) => <blockquote className="my-6 pl-6 font-serif [&>p]:my-3" {...props} />,
+  h1: ({ children }: Props<'h1'>) => <h4 data-title="">{children}</h4>,
+  h2: heading, h3: heading, h4: heading, h5: heading, h6: heading,
+  p: plain('p'), strong: plain('strong'), em: plain('em'), ul: plain('ul'), ol: plain('ol'), li: plain('li'), blockquote: plain('blockquote'),
+  code: plain('code'), hr: plain('hr'), thead: plain('thead'), tbody: plain('tbody'), tr: plain('tr'), th: plain('th'), td: plain('td'),
   // Only web and mail links open; any other address is shown as its text.
-  a: ({ node: _, className: _class, href, children }: Props<'a'>) => /^(https?:|mailto:)/i.test(href ?? '')
-    ? <a className="underline underline-offset-4" href={href} target="_blank" rel="noreferrer">{children}</a> : <>{children}</>,
-  // A divider is space.
-  hr: () => <div className="h-6" />,
+  a: ({ href, children }: Props<'a'>) => /^(https?:|mailto:)/i.test(href ?? '')
+    ? <a href={href} target="_blank" rel="noreferrer">{children}</a> : <>{children}</>,
   // Pictures would load from other sites, so only their description shows.
   img: ({ alt }: Props<'img'>) => alt ? <span>{alt}</span> : null,
-  code: ({ node: _, className: _class, children }: Props<'code'>) => <code className="font-mono text-[.9em]">{children}</code>,
-  pre: ({ children }: Props<'pre'>) => <pre className="my-3 overflow-x-auto font-mono text-sm leading-6">
-    {isValidElement<{ children?: React.ReactNode }>(children) ? children.props.children : children}</pre>,
-  table: ({ node: _, className: _class, ...props }: Props<'table'>) => <div className="my-3 overflow-x-auto" tabIndex={0} role="group" aria-label="Table">
-    <table className="text-left text-sm leading-6" {...props} /></div>,
-  thead: ({ node: _, className: _class, ...props }: Props<'thead'>) => <thead {...props} />,
-  tbody: ({ node: _, className: _class, ...props }: Props<'tbody'>) => <tbody {...props} />,
-  tr: ({ node: _, className: _class, ...props }: Props<'tr'>) => <tr {...props} />,
-  th: ({ node: _, className: _class, ...props }: Props<'th'>) => <th className="min-w-28 py-1.5 pr-6 align-top font-medium" {...props} />,
-  td: ({ node: _, className: _class, ...props }: Props<'td'>) => <td className="min-w-28 py-1.5 pr-6 align-top" {...props} />,
-}
+  input: ({ checked }: Props<'input'>) => <span>{checked ? '☑' : '☐'} </span>,
+  pre: ({ children }: Props<'pre'>) => <pre><code>{isValidElement<{ children?: React.ReactNode }>(children) ? children.props.children : children}</code></pre>,
+  table: ({ children }: Props<'table'>) => <div className="my-3 overflow-x-auto" tabIndex={0} role="group" aria-label="Table"><table>{children}</table></div>,
+} as Components
 
 const remarkPlugins = [...Object.values(defaultRemarkPlugins), noteSyntax]
 
-export const NoteText = memo(function NoteText({ text, term, className }: { text: string; term?: string; className?: string }) {
-  return <Streamdown mode="static" className={cn(noteText, 'min-w-0 space-y-0 wrap-anywhere [&>*:first-child]:mt-0 [&>*:last-child]:mb-0', className)}
-    components={components} remarkPlugins={remarkPlugins} rehypePlugins={term ? [[markTerm, term]] : []}>{text}</Streamdown>
+export const NoteText = memo(function NoteText({ text, term }: { text: string; term?: string }) {
+  return <Streamdown mode="static" className={noteStyles + ' min-w-0 space-y-0'} components={components}
+    remarkPlugins={remarkPlugins} rehypePlugins={term ? [[markTerm, term]] : []}>{text}</Streamdown>
 })

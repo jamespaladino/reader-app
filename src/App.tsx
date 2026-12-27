@@ -8,7 +8,7 @@ import { createStore, supabase } from './store'
 import { highlightStoreFrom, type NotebookMatch } from './highlights'
 import { createNotebook } from './notebook'
 import { NotebookView } from './components/notebook'
-import { EntryDialog } from './components/capture'
+import { EntryDialog } from './components/note-dialog'
 import { AddBook, errorMessage } from './components/book-forms'
 import { statusIcons } from './components/status-icons'
 import { BulkActions } from './components/bulk-actions'
@@ -1145,10 +1145,7 @@ function Workspace({ session }: { session: Session | null }) {
       mobileOffset={{ bottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }} />
     {dialog === 'highlight' && <EntryDialog entries={entries} chooseBook initialBookId={entry?.id}
       notebook={notebook} close={() => setDialog(null)}
-      saved={item => {
-        setNotebookRevision(value => value + 1)
-        toast.success('Note saved')
-      }} />}
+      saved={() => setNotebookRevision(value => value + 1)} />}
     {dialog === 'add' && <AddBook entries={entries} status={view?.page} add={addBook} close={() => setDialog(null)} />}
     {deleting && <ConfirmDelete
       title={deleting.length === 1 ? 'Remove from library?' : 'Remove ' + deleting.length + ' books from library?'}

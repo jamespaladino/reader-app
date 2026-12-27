@@ -3,6 +3,7 @@ import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type Com
 import { words } from '../insights/classification'
 import { duplicate, statuses, type Entry, type Metadata, type Reading, type Status } from '../library'
 import { type Highlight, type HighlightStore, type NotebookMatch } from '../highlights'
+import { plainText } from '../notebook/markdown'
 import { searchBooks, type Result } from '../open-library'
 import type { Way } from '../suggestions/types'
 import { CommandInput } from '@/components/ui/command'
@@ -154,7 +155,7 @@ export default function BookSearch({ entries, recent, classifications, store, op
           {highlights.map(item => {
             const { id, book } = booksById.get(item.entry_id)!
             return <ResultRow key={item.id} value={'annotation:' + item.id} book={book} note
-              context={(item.page ? 'Page ' + item.page + ' · ' : '') + excerpt(item.text, term)} onSelect={() => openBook(id, { id: item.id, term })} />
+              context={(item.page ? 'Page ' + item.page + ' · ' : '') + excerpt(plainText(item.text), term)} onSelect={() => openBook(id, { id: item.id, term })} />
           })}
         </CommandSection>}
         {reply?.term === term && reply.failed && <p role="alert" className="px-3 py-3 text-sm">Couldn’t search your notes.</p>}

@@ -13,7 +13,7 @@ import type { NotebookMatch } from '@/highlights'
 import type { NotebookRepository } from '@/notebook'
 import { NotebookView } from './notebook'
 import { ConversationView } from './conversation-loader'
-import { EntryDialog } from './capture'
+import { EntryDialog } from './note-dialog'
 import { StatusPicker } from './mark-book'
 import { statusIcons } from './status-icons'
 import { BookInfo, Cover, CoverBlur, backdropCover, FormField, Menu, useCoverTint } from './common'
@@ -175,10 +175,7 @@ export function BookDetail({ entry, back, backLabel = 'Library', remove, updateR
       </div>
     </div>
     {adding && <EntryDialog notebook={notebook} entries={[entry]} close={() => setAdding(false)}
-      saved={item => {
-        setNotebookVersion(version => version + 1)
-        toast.success('Note saved')
-      }} />}
+      saved={() => setNotebookVersion(version => version + 1)} />}
     {asking && <ConversationView notebook={notebook} book={entry} close={() => setAsking(false)}
       changed={() => setNotebookVersion(version => version + 1)} />}
   </div>
