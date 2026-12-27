@@ -298,8 +298,6 @@ body[data-entry-page] .mobile-bar { display: none !important; }
 .detail-top-bar { display: flex; align-items: center; justify-content: space-between; gap: .55rem; margin-bottom: 1.35rem; }
 .detail-top-bar .back-button { margin: 0 0 0 -.55rem; }
 .detail-title-actions { display: flex; flex: none; align-items: center; gap: .5rem; }
-.detail-rating-stars { color: var(--gold); }
-.detail-rating-stars { display: flex; gap: .14rem; }
 
 .book-description { width: 100%; min-width: 0; }
 .book-description-clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }

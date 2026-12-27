@@ -1,7 +1,7 @@
 import { BookOpen, Calendar as CalendarIcon, ChevronDown, CircleAlert, RotateCw, Search, SearchX } from 'lucide-react'
 import { format, parse } from 'date-fns'
 import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { blankReading, changeStatus, duplicate, statuses, type Entry, type Metadata, type Reading, type Status } from '../library'
+import { blankReading, changeStatus, duplicate, markStatus, type Entry, type Metadata, type Reading, type Status } from '../library'
 import { splitAuthors } from '../markdown'
 import { bookDetails, searchBooks, type Result } from '../open-library'
 import { Badge } from '@/components/ui/badge'
@@ -15,8 +15,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
-import { statusIcons } from './status-icons'
-import { BlankState, BookInfo, ChoicePicker, Cover, FormField, FormSheet, Menu, Modal, SearchField, usePhonePage } from './common'
+import { StatusPicker } from './mark-book'
+import { BlankState, BookInfo, Cover, FormField, FormSheet, Menu, Modal, SearchField, usePhonePage } from './common'
 
 export const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong. Try again.'
 
@@ -215,9 +215,8 @@ export function AddBook({ close, add, entries, status, chosen }: {
           <p className="truncate text-muted-foreground">{book.authors.join(', ') || 'Unknown author'}</p>
         </div>
       </div>
-      {/* Where it goes: a status picker, with the completion dates under Read. */}
-      <ChoicePicker label="Status" value={reading.status} options={statuses} icons={statusIcons} change={status => setReading(changeStatus(reading, status))}
-        details={{ finished: <Completion reading={reading} change={patch => setReading({ ...reading, ...patch })} /> }} />
+      <StatusPicker status={reading.status} reading={reading} change={patch => setReading(current => ({ ...current, ...patch }))}
+        setStatus={status => setReading({ ...reading, ...markStatus(reading, status) })} />
       <p role="status" className="sr-only">{metadataLoading ? 'Retrieving book details…' : ''}</p>
       {metadataLoading ? <div className="grid gap-1.5"><Skeleton className="h-3.5 w-full" /><Skeleton className="h-3.5 w-11/12" /><Skeleton className="h-3.5 w-3/4" /></div>
         : notice ? <p className="text-sm text-muted-foreground">{notice}</p>

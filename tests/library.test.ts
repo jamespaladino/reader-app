@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blankBook, blankReading, changeStatus, duplicate, emptyFilters, localToday, selectLibrary, type Entry, type Status } from '../src/library'
+import { blankBook, blankReading, changeStatus, duplicate, emptyFilters, localToday, markStatus, selectLibrary, type Entry, type Status } from '../src/library'
 import { exportCsv, exportJson, exportMarkdown, importIssues, importValues, parseList, splitAuthors } from '../src/markdown'
 import { bestMatch } from '../src/open-library'
 import excerpt from './fixtures/reading-list.md?raw'
@@ -103,6 +103,13 @@ describe('library selection and completion', () => {
   })
   it('defaults newly finished books to the local year, with no day', () => {
     expect(changeStatus(blankReading, 'finished')).toMatchObject({ finished_at: null, finished_year: Number(localToday().slice(0, 4)) })
+  })
+  it('marks a book being read as finished today, and any other as finished this year', () => {
+    const finished_year = Number(localToday().slice(0, 4))
+    expect(markStatus({ ...blankReading, status: 'reading' }, 'finished')).toEqual({ status: 'finished', finished_at: localToday(), finished_year })
+    expect(markStatus(blankReading, 'finished')).toEqual({ status: 'finished', finished_at: null, finished_year })
+    expect(markStatus({ ...blankReading, status: 'finished', finished_at: '2025-03-14', finished_year: 2025 }, 'reading'))
+      .toEqual({ status: 'reading', finished_at: null, finished_year: null })
   })
 })
 

@@ -63,6 +63,13 @@ export function changeStatus(entry: Reading, status: Status): Reading {
   return { ...entry, status, finished_at: null, finished_year: status === 'finished' ? Number(localToday().slice(0, 4)) : null }
 }
 
+// Marking one book on a phone, where the date is asked for next: a book being read was most likely finished today, and
+// any other may have been read long ago, so it keeps the year alone.
+export function markStatus(entry: Reading, status: Status): Partial<Reading> {
+  const { finished_at, finished_year } = changeStatus(entry, status)
+  return { status, finished_year, finished_at: entry.status === 'reading' && status === 'finished' ? localToday() : finished_at }
+}
+
 export function readingFields(entry: Reading): Reading {
   const { status, rating, started_at, finished_at, finished_year } = entry
   return { status, rating, started_at, finished_at, finished_year }
