@@ -117,7 +117,7 @@ export function ReadDialog({ status, close, save }: {
     close()
   }
 
-  return <Modal drawer="mobile" hideHeader showCloseButton={false} title={statuses.finished} className="sm:max-w-96" close={finish}>
+  return <Modal drawer="mobile" draggable hideHeader showCloseButton={false} title={statuses.finished} className="sm:max-w-96" close={finish}>
     <div className={markSheet}>
       <ReadStep reading={reading} change={patch => setReading(current => ({ ...current, ...patch }))} back={close} close={finish} />
     </div>

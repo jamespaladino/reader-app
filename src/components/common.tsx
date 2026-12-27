@@ -129,26 +129,33 @@ export function useHeight(fallback: number) {
 
 // With `footer`, the header and footer stay fixed and only the content between them scrolls. Pass `footer={null}`
 // for a step without buttons that should keep the same layout, so switching steps doesn't shift the content.
-export function Modal({ title, description, children, close, wide = false, compact = false, open = true, className, footer, showCloseButton, drawer, hideHeader = false }: {
+export function Modal({ title, description, children, close, wide = false, compact = false, open = true, className, footer, showCloseButton, drawer, draggable = false, hideHeader = false }: {
   title: string; description?: string; children: ReactNode; close: () => void; wide?: boolean; open?: boolean; className?: string; footer?: ReactNode; showCloseButton?: boolean
   // A small body-text title and a narrow dialog, for a single quick field.
   compact?: boolean
   // A drawer instead of a centred dialog: 'mobile' slides up from the bottom on phone-sized screens; 'always' also
   // slides in from the right on larger screens.
   drawer?: 'mobile' | 'always'
+  // On phones, dragging the drawer down closes it, and a handle at the top says so. A control inside that takes its own
+  // drags needs `data-vaul-no-drag`.
+  draggable?: boolean
   // Keeps the title (and description) for screen readers only, when the content names itself, such as a chosen book.
   hideHeader?: boolean
 }) {
   const phone = usePhone()
   const asDrawer = drawer === 'always' || (drawer === 'mobile' && phone)
   const visible = useVisibleArea(asDrawer && phone && open)
-  // Drawers close with the ×, Cancel, Esc or a tap outside, not by dragging: `handleOnly` with no handle turns dragging off.
+  const drags = draggable && phone
+  // A draggable drawer finishes sliding away before `close`, which usually unmounts it.
+  const [leaving, setLeaving] = useState(false)
+  // Other drawers close with the ×, Cancel, Esc or a tap outside, not by dragging: `handleOnly` with no handle turns dragging off.
   // Vaul's own keyboard handling is off too; on phones the drawer is kept within the area above the keyboard instead.
-  if (asDrawer) return <Drawer open={open} direction={phone ? 'bottom' : 'right'} handleOnly repositionInputs={false}
-    onOpenChange={next => { if (!next) close() }}>
+  if (asDrawer) return <Drawer open={open && !leaving} direction={phone ? 'bottom' : 'right'} handleOnly={!drags} repositionInputs={false}
+    onOpenChange={next => { if (!next) { if (drags) setLeaving(true); else close() } }}
+    onAnimationEnd={shown => { if (drags && !shown) close() }}>
     <DrawerContent {...(!description && { 'aria-describedby': undefined })}
       style={phone && visible ? { bottom: visible.below, maxHeight: `min(${visible.height * 0.92}px, ${visible.height}px - max(12px, var(--safe-top)))` } : undefined}
-      className={cn('[&>div:first-child]:hidden', phone ? 'max-h-[92dvh] pt-2' : 'w-full data-[vaul-drawer-direction=right]:sm:max-w-lg')}>
+      className={cn(drags ? '[&>div:first-child]:mt-0 [&>div:first-child]:w-9 [&>div:first-child]:bg-border' : '[&>div:first-child]:hidden', phone ? 'max-h-[92dvh] pt-2' : 'w-full data-[vaul-drawer-direction=right]:sm:max-w-lg')}>
       {/* The same close button as the dialog's. */}
       {showCloseButton !== false && <DrawerClose asChild>
         <Button variant="ghost" size="icon-sm" className={cn('absolute right-2 z-10', phone ? 'top-3' : 'top-2')}>

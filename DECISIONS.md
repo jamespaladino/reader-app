@@ -10,6 +10,8 @@ reverts and anything that was rejected, since git records what changed but not w
   Goodreads, so a finger does not cover it. On the book page a rated book shows a star and its rating
   in the Status button, in place of the tick. Ratings go in quarter stars, by dragging, and need migration 010. AI
   requests get them rounded to whole stars.
+  Date opens Holster's own calendar in the same place: the browser's hidden date picker didn't open for James. On phones
+  the drawer can be dragged down to close.
 - 2026-12-26: On Search, the library and the results use the rows of Library's list, at James's request, but in
   regular text sizes. This replaces the cover grid. Compact result rows and Library's grid cards were rejected.
 - 2026-12-26: On phones, Guide me's Search for books and Add book's Add to library are in a bar fixed to the bottom, as in Import, at James's request.
