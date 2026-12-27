@@ -139,8 +139,7 @@ export function Modal({ title, description, children, close, wide = false, compa
   // A drawer instead of a centred dialog: 'mobile' slides up from the bottom on phone-sized screens; 'always' also
   // slides in from the right on larger screens.
   drawer?: 'mobile' | 'always'
-  // On phones, dragging the drawer down closes it, and a handle at the top says so. A control inside that takes its own
-  // drags needs `data-vaul-no-drag`.
+  // On phones, dragging the drawer down closes it. A control inside that takes its own drags needs `data-vaul-no-drag`.
   draggable?: boolean
   // Keeps the title (and description) for screen readers only, when the content names itself, such as a chosen book.
   hideHeader?: boolean
@@ -155,7 +154,7 @@ export function Modal({ title, description, children, close, wide = false, compa
     onOpenChange={next => { if (!next) close() }}>
     <DrawerContent {...(!description && { 'aria-describedby': undefined })}
       style={phone && visible ? { bottom: visible.below, maxHeight: `min(${visible.height * 0.92}px, ${visible.height}px - max(12px, var(--safe-top)))` } : undefined}
-      className={cn(drags ? '[&>div:first-child]:mt-0 [&>div:first-child]:w-9 [&>div:first-child]:bg-border' : '[&>div:first-child]:hidden', phone ? 'max-h-[92dvh] pt-2' : 'w-full data-[vaul-drawer-direction=right]:sm:max-w-lg')}>
+      className={cn('[&>div:first-child]:hidden', phone ? 'max-h-[92dvh] pt-2' : 'w-full data-[vaul-drawer-direction=right]:sm:max-w-lg')}>
       {/* The same close button as the dialog's. */}
       {showCloseButton !== false && <DrawerClose asChild>
         <Button variant="ghost" size="icon-sm" className={cn('absolute right-2 z-10', phone ? 'top-3' : 'top-2')}>
