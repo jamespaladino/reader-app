@@ -172,3 +172,5 @@ reverts and anything that was rejected, since git records what changed but not w
 - 2026-12-27: Added Tiptap as the note editor, in place of a plain text box. James approved it.
   Notes stay Markdown, so what's already saved doesn't change.
 - 2026-12-27: Notes save as they're written, with no Save button, and Delete is in a ⋯ menu.
+- 2026-12-27: The Notebook lists books with their note counts, and a book's notes open from there:
+  beside the list on computers, as a page with Back on phones. James asked for it.

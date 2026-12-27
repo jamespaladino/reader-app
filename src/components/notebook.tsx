@@ -1,6 +1,6 @@
-// The Notebook: a book's notes, newest first, set in the body face. A book's AI conversation opens from Ask instead.
-import { BookOpen, Copy, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+// Notes: a book's, on its page, and every book's in the Notebook. A book's AI conversation opens from Ask instead.
+import { BookOpen, ChevronLeft, Copy, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import type { Entry } from '@/library'
 import type { NotebookMatch } from '@/highlights'
@@ -12,7 +12,7 @@ import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdow
 import { plainText } from '@/notebook/markdown'
 import { isDerivedTitle } from '@/notebook/repository'
 import { EntryDialog } from './note-dialog'
-import { BlankState, ConfirmDelete, Cover, Menu, PageLoader } from './common'
+import { BlankState, ConfirmDelete, Cover, Menu, Page, PageLoader, useMediaQuery } from './common'
 import { noteText } from './note-styles'
 import { NoteText, loadNoteText } from './note-text-loader'
 
@@ -27,14 +27,8 @@ export function passageQuote(passage: Passage, title?: string) {
   return passage.correctedText + (title || ref ? '\n— ' + [title, ref].filter(Boolean).join(', ') : '')
 }
 
-// On a book's page (`collapsible`), nothing shows while the notes load or when there are none. The Notebook page groups
-// every book's notes under the book, the one with the newest note first.
-export function NotebookView({ notebook, entry, library, match, revision = 0, collapsible = false }: {
-  notebook: NotebookRepository; match?: NotebookMatch; revision?: number; collapsible?: boolean
-} & ({ entry: Entry; library?: never } | { library: Entry[]; entry?: never })) {
-  const bookId = entry?.id
-  const books = useMemo(() => new Map((library ?? [entry]).map(item => [item.id, item])), [library, entry])
-  const panel = useRef<HTMLDivElement>(null)
+// The notes for one book, or for all of `library`, with the dialogs that edit and delete them.
+function useNotes({ notebook, library, bookId, revision }: { notebook: NotebookRepository; library: Entry[]; bookId?: string; revision: number }) {
   const [items, setItems] = useState<NotebookEntry[] | null>(null)
   const [passages, setPassages] = useState(new Map<string, Passage>())
   const [loadError, setLoadError] = useState('')
@@ -42,11 +36,6 @@ export function NotebookView({ notebook, entry, library, match, revision = 0, co
   const [deleting, setDeleting] = useState<NotebookEntry | null>(null)
   const [busy, setBusy] = useState(false)
   const [deleteError, setDeleteError] = useState('')
-
-  function added(next: NotebookEntry, passage?: Passage) {
-    if (passage) setPassages(current => new Map(current).set(passage.id, passage))
-    setItems(current => current && [next, ...current])
-  }
 
   async function load() {
     setLoadError('')
@@ -62,65 +51,135 @@ export function NotebookView({ notebook, entry, library, match, revision = 0, co
   useEffect(() => { setItems(null) }, [bookId, notebook])
   useEffect(() => { void load() }, [bookId, notebook, revision])
 
+  const removed = (id: string) => setItems(current => current?.filter(item => item.id !== id) ?? null)
+  function replace(next: NotebookEntry, passage?: Passage) {
+    setItems(current => current?.map(item => item.id === next.id ? next : item) ?? null)
+    if (passage) setPassages(current => new Map(current).set(passage.id, passage))
+  }
+  async function remove() {
+    if (!deleting) return
+    setBusy(true); setDeleteError('')
+    try {
+      await notebook.deleteEntry(deleting.id)
+      removed(deleting.id)
+      setDeleting(null)
+    } catch (cause) { setDeleteError(errorText(cause, 'Could not delete the entry.')) }
+    finally { setBusy(false) }
+  }
+
+  const dialogs = <>
+    {editing && <EntryDialog notebook={notebook} entries={library} editing={editing}
+      passage={editing.passageIds[0] ? passages.get(editing.passageIds[0]) : undefined}
+      close={() => setEditing(null)} saved={replace} removed={removed} />}
+    {deleting && <ConfirmDelete title="Delete note?"
+      description="This note will be deleted from the Notebook."
+      action="Delete note" busy={busy} error={deleteError} close={() => setDeleting(null)} confirm={() => void remove()} />}
+  </>
+  const failed = loadError && <BlankState role="alert" title="Couldn't load the Notebook" description={loadError}>
+    <Button variant="outline" onClick={() => void load()}>Retry</Button>
+  </BlankState>
+  return { items, failed, dialogs, list: { passages, edit: setEditing, remove: (item: NotebookEntry) => { setDeleteError(''); setDeleting(item) } } }
+}
+
+// A book's notes on its page: the newest three, then Show all. Nothing shows while they load or when there are none.
+export function BookNotes({ notebook, entry, match, revision }: { notebook: NotebookRepository; entry: Entry; match?: NotebookMatch; revision: number }) {
+  const panel = useRef<HTMLDivElement>(null)
+  const { items, failed, dialogs, list } = useNotes({ notebook, library: [entry], bookId: entry.id, revision })
+  const [all, setAll] = useState(false)
+  // A search match in an older note shows them all.
+  const showAll = all || (items ?? []).findIndex(item => item.id === match?.id) >= newestShown
+
   useEffect(() => {
     if (!match) return
     const frame = requestAnimationFrame(() => panel.current?.querySelector('[data-notebook-match]')?.scrollIntoView({ block: 'center' }))
     return () => cancelAnimationFrame(frame)
   }, [match, items])
 
-  function replace(next: NotebookEntry, passage?: Passage) {
-    setItems(current => current?.map(item => item.id === next.id ? next : item) ?? null)
-    if (passage) setPassages(current => new Map(current).set(passage.id, passage))
-  }
-
-  async function remove() {
-    if (!deleting) return
-    setBusy(true); setDeleteError('')
-    try {
-      await notebook.deleteEntry(deleting.id)
-      setItems(current => current?.filter(item => item.id !== deleting.id) ?? null)
-      setDeleting(null)
-    } catch (cause) { setDeleteError(errorText(cause, 'Could not delete the entry.')) }
-    finally { setBusy(false) }
-  }
-
-  const visible = items?.filter(item => !library || books.has(item.bookId))
-  const groups = new Map<string, NotebookEntry[]>()
-  for (const item of visible ?? []) groups.set(item.bookId, [...groups.get(item.bookId) ?? [], item])
-  const notes = (id: string, found: NotebookEntry[]) => <NoteList key={id} items={found} passages={passages} book={books.get(id)!}
-    match={match} edit={setEditing} remove={item => { setDeleteError(''); setDeleting(item) }} />
-
-  if (collapsible && !loadError && !visible?.length) return null
+  if (!failed && !items?.length) return null
   return <div ref={panel} className="flex flex-1 flex-col gap-4">
-    {collapsible && <h3>Notes</h3>}
-    {loadError ? <BlankState role="alert" title="Couldn't load the Notebook" description={loadError}>
-      <Button variant="outline" onClick={() => void load()}>Retry</Button>
-    </BlankState> : !visible ? <PageLoader label="Loading Notebook…" />
-    : visible.length ? collapsible ? notes(entry!.id, visible) : <div className="grid gap-16">
-      {[...groups].map(([id, found]) => <section key={id} className="grid gap-6" aria-label={books.get(id)!.book.title}>
-        <BookHeading entry={books.get(id)!} />
-        {notes(id, found)}
-      </section>)}
-    </div> : <BlankState icon={<BookOpen />} title="Nothing in the Notebook yet"
-      description="Save passages and your thoughts as notes." />}
-
-    {editing && <EntryDialog notebook={notebook} entries={library ?? (entry ? [entry] : [])} editing={editing}
-      passage={editing.passageIds[0] ? passages.get(editing.passageIds[0]) : undefined}
-      close={() => setEditing(null)} saved={replace}
-      removed={id => setItems(current => current?.filter(item => item.id !== id) ?? null)} />}
-    {deleting && <ConfirmDelete title="Delete note?"
-      description="This note will be deleted from the Notebook."
-      action="Delete note" busy={busy} error={deleteError} close={() => setDeleting(null)} confirm={() => void remove()} />}
+    <h3>Notes</h3>
+    {failed || <div className="grid gap-8">
+      <NoteList {...list} items={showAll ? items! : items!.slice(0, newestShown)} book={entry} match={match} />
+      {!showAll && items!.length > newestShown && <Button variant="outline" className="justify-self-start" onClick={() => setAll(true)}>
+        Show all {items!.length}</Button>}
+    </div>}
+    {dialogs}
   </div>
 }
 
+// The Notebook page: the books that have notes, the one with the newest note first, and the notes of `bookId`. Side by
+// side on wide screens, each scrolling by itself, where a book is always open. Otherwise the books are one page and a
+// book's notes the next.
+export function NotebookPage({ notebook, library, bookId, revision, actions }: {
+  notebook: NotebookRepository; library: Entry[]; bookId?: string; revision: number; actions: ReactNode
+}) {
+  const wide = useMediaQuery('(min-width: 1024px)')
+  const { items, failed, dialogs, list } = useNotes({ notebook, library, revision })
+  const books = new Map(library.map(item => [item.id, item]))
+  const groups = new Map<string, NotebookEntry[]>()
+  for (const item of items ?? []) if (books.has(item.bookId)) groups.set(item.bookId, [...groups.get(item.bookId) ?? [], item])
+  const openId = bookId && groups.has(bookId) ? bookId : wide ? groups.keys().next().value : undefined
+  const open = openId ? books.get(openId) : undefined
 
-// The book a group of notes belongs to. All of it opens the book.
-function BookHeading({ entry }: { entry: Entry }) {
+  // Keeps the address on the book that's open, including after its last note is deleted.
+  const address = 'notebook' + (openId ? '/' + openId : '')
+  useEffect(() => {
+    if (items && address !== 'notebook' + (bookId ? '/' + bookId : '')) window.location.replace('#' + address)
+  }, [items, address, bookId])
+
+  const pane = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => { pane.current?.scrollTo(0, 0) }, [openId])
+
+  if (open && !wide) return <div className="page" data-width="narrow">
+    <div className="mb-4 flex items-center justify-between">
+      <Button variant="ghost" size="icon" className="-ml-2" aria-label="Back to Notebook" asChild><a href="#notebook"><ChevronLeft /></a></Button>
+      {actions}
+    </div>
+    <div className="grid gap-8">
+      <BookHeading entry={open} level="h1" />
+      <NoteList {...list} items={groups.get(open.id)!} book={open} />
+    </div>
+    {dialogs}
+  </div>
+
+  const bookList = <ul aria-label="Books" className="grid content-start gap-1">
+    {[...groups].map(([id, notes]) => <BookRow key={id} entry={books.get(id)!} count={notes.length} current={id === openId} />)}
+  </ul>
+  // On wide screens the page is exactly the height of the window, less .main-content's top padding, and covers its bottom one.
+  return <Page title="Notebook" width={wide ? 'wide' : 'narrow'} actions={actions}
+    className={cn('flex flex-1 flex-col', wide && open && '-mb-16 h-[calc(100svh-3.55rem)] flex-none')}>
+    {failed || (!items ? <PageLoader label="Loading Notebook…" />
+    : !groups.size ? <BlankState icon={<BookOpen />} title="Nothing in the Notebook yet" description="Save passages and your thoughts as notes." />
+    : !wide || !open ? <div className="-mx-3">{bookList}</div>
+    : <div className="-ml-3 grid min-h-0 flex-1 grid-cols-[17rem_minmax(0,1fr)] gap-10">
+      <nav aria-label="Books with notes" className="overflow-y-auto pb-16">{bookList}</nav>
+      {/* The left and top insets leave room for the cover's shadow and line it up with the first book's. */}
+      <div ref={pane} className="-ml-6 overflow-y-auto pt-2 pr-4 pb-16 pl-6">
+        <div className="grid max-w-2xl gap-8">
+          <BookHeading entry={open} level="h2" />
+          <NoteList key={open.id} {...list} items={groups.get(open.id)!} book={open} />
+        </div>
+      </div>
+    </div>)}
+    {dialogs}
+  </Page>
+}
+
+function BookRow({ entry, count, current }: { entry: Entry; count: number; current: boolean }) {
+  return <li><a href={'#notebook/' + entry.id} aria-current={current ? 'page' : undefined}
+    className={cn('flex min-w-0 items-center gap-3 rounded-lg px-3 py-2 outline-none hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset', current && 'bg-muted')}>
+    <Cover book={entry.book} size="sm" className="shrink-0" />
+    <span className="line-clamp-2 min-w-0 flex-1 text-sm font-medium">{entry.book.title}</span>
+    <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{count}<span className="sr-only">{count === 1 ? ' note' : ' notes'}</span></span>
+  </a></li>
+}
+
+// The book whose notes are open. All of it opens the book's page.
+function BookHeading({ entry, level: Heading }: { entry: Entry; level: 'h1' | 'h2' }) {
   return <a href={'#book/' + entry.id} className="group flex min-w-0 items-center gap-4">
     <Cover book={entry.book} size="sm" className="shrink-0" />
     <span className="grid min-w-0">
-      <h2 className="truncate text-xl leading-7 group-hover:underline">{entry.book.title}</h2>
+      <Heading className="truncate text-xl leading-7 group-hover:underline">{entry.book.title}</Heading>
       {entry.book.authors.length > 0 && <span className="truncate text-sm text-muted-foreground">{entry.book.authors.join(', ')}</span>}
     </span>
   </a>
@@ -128,22 +187,15 @@ function BookHeading({ entry }: { entry: Entry }) {
 
 const newestShown = 3
 
-// A book's notes, newest first: three, then all of them with Show all. A search match in an older note shows them all.
 function NoteList({ items, passages, book, match, edit, remove }: {
   items: NotebookEntry[]; passages: Map<string, Passage>; book: Entry; match?: NotebookMatch
   edit: (item: NotebookEntry) => void; remove: (item: NotebookEntry) => void
 }) {
-  const [all, setAll] = useState(false)
-  const showAll = all || items.findIndex(item => item.id === match?.id) >= newestShown
-  return <div className="grid gap-8">
-    <ul aria-label={'Notes for ' + book.book.title} className="grid min-w-0 gap-12">
-      {(showAll ? items : items.slice(0, newestShown)).map(item => <NoteCard key={item.id} item={item}
-        passage={passages.get(item.passageIds[0])} bookTitle={book.book.title} term={match?.id === item.id ? match.term : undefined}
-        edit={() => edit(item)} remove={() => remove(item)} />)}
-    </ul>
-    {!showAll && items.length > newestShown && <Button variant="outline" className="justify-self-start" onClick={() => setAll(true)}>
-      Show all {items.length}</Button>}
-  </div>
+  return <ul aria-label={'Notes for ' + book.book.title} className="grid min-w-0 gap-12">
+    {items.map(item => <NoteCard key={item.id} item={item}
+      passage={passages.get(item.passageIds[0])} bookTitle={book.book.title} term={match?.id === item.id ? match.term : undefined}
+      edit={() => edit(item)} remove={() => remove(item)} />)}
+  </ul>
 }
 
 // A long note is cut to ten lines with a fade. One only a little longer is shown whole, since Show more would save nothing.

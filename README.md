@@ -60,7 +60,7 @@ Set `VITE_GOOGLE_BOOKS_API_KEY` in `.env.local` (and as a repository variable fo
 
 ## Notebook
 
-A book's page lists its notes, newest first. **Notebook** in the navigation shows every note, grouped by book, with the book noted most recently first. Notes are stored as Markdown and shown with their styles, whether written in Holster or saved by ChatGPT or Claude. Underline, which Markdown lacks, is stored as `<u>`.
+A book's page lists its notes, newest first. **Notebook** in the navigation lists the books that have notes, with a count, the book noted most recently first. On wide screens a book's notes open beside the list; on phones and tablets they open as their own page (`#notebook/<id>`). Notes are stored as Markdown and shown with their styles, whether written in Holster or saved by ChatGPT or Claude. Underline, which Markdown lacks, is stored as `<u>`.
 
 There's no Save button. A note is created when you start typing and saved as you write, when you close it and when the app goes to the background (`src/notebook/autosave.ts`). The editor is Tiptap, loaded when a note is first opened.
 

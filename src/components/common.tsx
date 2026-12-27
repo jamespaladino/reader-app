@@ -40,15 +40,16 @@ export function Choice({ className, ...props }: Omit<ComponentProps<typeof Butto
 
 // Whether the screen is phone-sized. Read synchronously on first render so a drawer doesn't start as a dialog.
 const phoneQuery = '(max-width: 767px)'
-export function usePhone() {
-  const [phone, setPhone] = useState(() => typeof window !== 'undefined' && window.matchMedia(phoneQuery).matches)
+export const usePhone = () => useMediaQuery(phoneQuery)
+export function useMediaQuery(media: string) {
+  const [matches, setMatches] = useState(() => typeof window !== 'undefined' && window.matchMedia(media).matches)
   useEffect(() => {
-    const query = window.matchMedia(phoneQuery)
-    const update = () => setPhone(query.matches)
+    const query = window.matchMedia(media)
+    const update = () => setMatches(query.matches)
     query.addEventListener('change', update)
     return () => query.removeEventListener('change', update)
-  }, [])
-  return phone
+  }, [media])
+  return matches
 }
 
 // The part of the layout viewport hidden below the visible area, mostly by the on-screen keyboard, the visible
