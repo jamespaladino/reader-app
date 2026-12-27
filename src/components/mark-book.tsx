@@ -17,7 +17,7 @@ const ratings = [1, 2, 3, 4, 5] as const
 const inRange = (rating: number) => Math.max(0, Math.min(ratings.length, rating))
 
 // The sheet's content. Its title is part of each step, so it moves up into the space a sheet without a header leaves.
-export const markSheet = 'shrink-0 pb-[env(safe-area-inset-bottom)] max-md:-mt-5'
+export const markSheet = 'shrink-0 pb-[env(safe-area-inset-bottom)] max-md:-mt-2'
 
 // The chosen date is quieter than Done. The others have no fill, so it still stands out from them.
 const pill = (chosen: boolean) => ({
@@ -86,13 +86,13 @@ function RatingStars({ rating, change }: { rating: number | null; change: (ratin
     change(inRange((rating ?? 0) + by) || null)
   }
 
-  return <div className="mt-6 grid justify-items-center gap-1.5">
+  return <div className="grid justify-items-center gap-2">
     <p className="grid justify-items-center" aria-live="polite">
-      <span className={cn('text-2xl leading-none tabular-nums', !shown && 'text-muted-foreground')}>{ratingText(shown)}</span>
-      <span className="text-xs text-muted-foreground">out of 5.0</span>
+      <span className={cn('text-base font-medium tabular-nums', !shown && 'text-muted-foreground')}>{ratingText(shown)}</span>
+      <span className="text-sm text-muted-foreground">out of 5.0</span>
     </p>
-    {/* touch-none keeps the page from scrolling under a drag, and data-vaul-no-drag keeps the sheet still. */}
-    <div ref={row} data-vaul-no-drag role="group" aria-label="Rating" className="flex touch-none select-none" onKeyDown={nudge}
+    {/* The buttons are 48px to tap, and -my-1 spaces them by the 40px star. touch-none keeps the page from scrolling under a drag, and data-vaul-no-drag keeps the sheet still. */}
+    <div ref={row} data-vaul-no-drag role="group" aria-label="Rating" className="-my-1 flex touch-none select-none" onKeyDown={nudge}
       onPointerDown={event => { if (event.button === 0) press.current = { x: event.clientX, dragging: false } }}
       onPointerMove={move} onPointerUp={event => end(event, true)} onPointerCancel={event => end(event, false)}
       onClickCapture={event => { if (press.current?.dragging) event.stopPropagation() }}>
@@ -118,10 +118,9 @@ export function ReadStep({ reading, change, back, close }: {
   // A year outside the list, such as one typed on a computer, still shows.
   if (year != null && !years.includes(year)) years.push(year)
 
-  // The margins differ because the title, number and stars carry their own space. Each gap looks 40px.
-  return <div className="flex flex-col">
+  return <div className={step}>
     <StepTitle title={statuses.finished} back={back} />
-    <div role="group" aria-label="Finished" className="mt-3 grid grid-cols-[1fr_1.25fr_1fr] gap-2">
+    <div role="group" aria-label="Finished" className="grid grid-cols-[1fr_1.25fr_1fr] gap-2">
       <Button {...pill(day === today)} aria-pressed={day === today}
         onClick={() => change({ finished_at: today, finished_year: thisYear })}>Today</Button>
       <PickerPill chosen={onDay} label={onDay ? format(parse(day!, 'yyyy-MM-dd', new Date()), 'MMM d, yyyy') : 'Date'}>
@@ -145,12 +144,16 @@ export function ReadStep({ reading, change, back, close }: {
       </PickerPill>
     </div>
     <RatingStars rating={rating} change={value => change({ rating: value })} />
-    <Button size="lg" className="mt-8 w-full" onClick={close}>Done</Button>
+    <Button size="lg" className="w-full" onClick={close}>Done</Button>
   </div>
 }
 
+// Both steps follow one rhythm: 24px between groups, as around the sheet, and 8px inside one. Text is 16px for the title
+// and rating, and 14px for the rest.
+const step = 'flex flex-col gap-6'
+
 function StepTitle({ title, back }: { title: string; back?: () => void }) {
-  return <div className="relative flex h-9 items-center justify-center">
+  return <div className="relative flex h-6 items-center justify-center">
     {back && <Button variant="ghost" size="icon" className="absolute left-0 -ml-2" aria-label="Back to status" onClick={back}><ChevronLeft /></Button>}
     <p className="text-base font-medium" aria-hidden="true">{title}</p>
   </div>
@@ -158,7 +161,7 @@ function StepTitle({ title, back }: { title: string; back?: () => void }) {
 
 function StatusStep({ label, status, choose }: { label: string; status: Status | ''; choose: (status: Status) => void }) {
   // As tall as the Read step on phones, so the sheet doesn't resize between them.
-  return <div className="flex flex-col gap-3 max-md:h-71.5">
+  return <div className={cn(step, 'max-md:h-69 max-md:gap-0')}>
     <StepTitle title="Status" />
     <div className="my-auto grid gap-2" role="group" aria-label={label}>
       {(Object.entries(statuses) as [Status, string][]).map(([value, text]) => {
