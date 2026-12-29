@@ -423,8 +423,8 @@ function Workspace({ session }: { session: Session | null }) {
   const SuggestionsRoute = isAdmin ? Admin : Recommendations
   const view = libraryStatusViews.find(item => item.page === route)
   const previousRoute = useRef(route)
-  // Home's fan of books stays open while looking at one of them, and closes after going anywhere else.
-  const [homeOpened, setHomeOpened] = useState(false)
+  // The book raised from Home's fan stays raised while looking at it, and goes back after going anywhere else.
+  const [homeRaised, setHomeRaised] = useState('')
   // The page a book was opened from, where the book page's Back returns. A book opened directly goes back to the Library.
   const [bookOrigin, setBookOrigin] = useState('all')
   const originLabels: Record<string, string> = { home: 'Home', all: 'Library', notebook: 'Notebook', insights: 'Insights', search: 'Search', recommendations: 'Recommendations',
@@ -525,7 +525,7 @@ function Workspace({ session }: { session: Session | null }) {
     if (route.startsWith('book/') && !prior.startsWith('book/')) setBookOrigin(prior)
     // The search is kept while looking at a book it found, and starts empty after going anywhere else.
     if (!route.startsWith('search') && !route.startsWith('book/')) pageQuery.current = ''
-    if (route !== 'home' && !route.startsWith('book/')) setHomeOpened(false)
+    if (route !== 'home' && !route.startsWith('book/')) setHomeRaised('')
     const libraryView = route === 'all' || libraryStatusViews.some(item => item.page === route)
     if (applyingDrill.current && libraryView) applyingDrill.current = false
     else if (!(route.startsWith('book/') || prior.startsWith('book/') && libraryView)) clearLibraryFilters()
@@ -1002,7 +1002,7 @@ function Workspace({ session }: { session: Session | null }) {
         </BlankState> :
         isImport ? null :
         isHome ? <Home entries={entries} matching={Boolean(importStatus?.running)} addBook={() => setDialog('add')} importLibrary={startImport}
-          opened={homeOpened} open={() => setHomeOpened(true)} /> :
+          raised={homeRaised} raise={setHomeRaised} /> :
         isNotebook ? <NotebookPage revision={notebookRevision} library={entries} notebook={notebook} bookId={notebookBook} actions={
           // As in the Library, Add is just its icon on phones.
           <Button className="max-md:w-8 max-md:px-0" aria-label="Add" disabled={!entries.length} onClick={() => setDialog('note')}>
