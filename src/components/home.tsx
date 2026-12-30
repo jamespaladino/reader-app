@@ -1,6 +1,6 @@
 // Home: a quiet welcome that puts the books you're reading front and centre.
 import { ArrowDownToLine, Plus } from 'lucide-react'
-import { type CSSProperties, type PointerEvent, type ReactNode, useRef, useState } from 'react'
+import { type CSSProperties, type PointerEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { selectLibrary, emptyFilters, type Entry } from '@/library'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -53,9 +53,9 @@ function HomePage({ title, subtitle, children }: { title: string; subtitle: stri
   </section>
 }
 
-// The books, held in a fan like a hand of cards. Picking one raises it, and any other goes back to its place. Picking the
-// raised one opens it. Dragging across the fan raises each in turn. From the keyboard, moving to a book raises it and Enter
-// opens it. One book has nothing to fan, so it opens straight away.
+// The books, held in a fan like a hand of cards. Picking one raises it, and picking it again opens it. It goes back to its
+// place when another is picked, or on a press anywhere outside the books. Dragging across the fan raises each in turn. From
+// the keyboard, moving to a book raises it and Enter opens it. One book has nothing to fan, so it opens straight away.
 function Shelf({ books, label, raised, raise }: { books: Entry[]; label: string; raised: string; raise: (id: string) => void }) {
   const last = books.length - 1
   const step = Math.min(last < 3 ? 11 : 8, fanSpread / last)
@@ -63,6 +63,16 @@ function Shelf({ books, label, raised, raise }: { books: Entry[]; label: string;
   // Where a press started, and once it's a drag, the middle of the fan and how far it reaches to either side.
   const press = useRef<{ x: number; middle?: number; reach?: number } | null>(null)
   const dragged = useRef(false)
+
+  // A press rather than a click, because Safari on iPhone sends no click from an empty part of the page.
+  useEffect(() => {
+    if (!raised) return
+    const lower = (event: globalThis.PointerEvent) => {
+      if (event.isPrimary && event.button === 0 && !(event.target as Element).closest('.home-book')) raise('')
+    }
+    document.addEventListener('pointerdown', lower)
+    return () => document.removeEventListener('pointerdown', lower)
+  }, [raised, raise])
 
   function drag(event: PointerEvent) {
     const from = press.current
