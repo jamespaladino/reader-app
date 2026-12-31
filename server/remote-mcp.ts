@@ -6,6 +6,7 @@ import { createMcpHandler } from '@modelcontextprotocol/server'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { supabaseVerifier } from './auth.ts'
 import { createLibraryServer } from './library-mcp.ts'
+import type { Method } from './recommend-mcp.ts'
 import { supabaseSource, type LibrarySource } from './library-source.ts'
 
 export interface RemoteOptions {
@@ -14,6 +15,8 @@ export interface RemoteOptions {
   supabaseKey: string
   // The URL clients connect to: the Edge Function's public address.
   resource: string
+  // How recommendations are chosen. Defaults to the method in use.
+  method?: Method
   // Returns the reader's user id for a valid Holster access token, or null. Defaults to Supabase's own verification.
   verify?: (token: string) => Promise<string | null>
   // The library the token's reader can read and add notes to. Defaults to Supabase, queried with the token so
@@ -54,6 +57,6 @@ export function createRemoteHandler(options: RemoteOptions) {
     if (!userId) return unauthorized('The access token is invalid or has expired.')
     // A fresh, stateless server for each request, working with the library as this reader.
     const source = sourceFor(token, userId)
-    return createMcpHandler(() => createLibraryServer(source), { onerror: error => console.error(error) }).fetch(request)
+    return createMcpHandler(() => createLibraryServer(source, { method: options.method }), { onerror: error => console.error(error) }).fetch(request)
   }
 }

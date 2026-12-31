@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { normalize, selectLibrary, sorts, statuses, wholeStars, type Entry, type Sort, type Status } from '../src/library.ts'
 import { notebookLimits } from '../src/notebook/types.ts'
 import type { Highlight, LibraryData, LibrarySource } from './library-source.ts'
-import { briefInput, rankInput, rankRecommendations, recommendationBrief } from './recommend-mcp.ts'
+import { briefInput, guidedBriefInput, rankInput, rankRecommendations, recommendationBrief, stepBriefInput, stepRankInput, type Method } from './recommend-mcp.ts'
 
 const statusNames = Object.keys(statuses) as [Status, ...Status[]]
 const sortNames = Object.keys(sorts) as [Sort, ...Sort[]]
@@ -180,7 +180,8 @@ Holster's own method instead of recommending from memory: get_recommendation_bri
 to a book's Notebook, where it shows under Notes on the book's page; use it only when the user asks to save something,
 and save what they asked for. Every other tool is read-only.`.replace(/\n/g, ' ')
 
-export function createLibraryServer(source: LibrarySource) {
+// `method` is how recommendations are chosen: the one in use, or one of the two being tried beside it (see recommend-mcp.ts).
+export function createLibraryServer(source: LibrarySource, { method = 'current' }: { method?: Method } = {}) {
   const server = new McpServer({ name: 'holster', title: 'Holster reading library', version: '0.1.0' }, { instructions })
 
   // Runs a tool against fresh (or briefly cached) data and turns errors into tool errors the model can read.
@@ -257,17 +258,18 @@ export function createLibraryServer(source: LibrarySource) {
 
   server.registerTool('get_recommendation_brief', {
     title: 'Start recommendations',
-    description: 'Start here whenever the user wants book recommendations or asks what to read next. Returns Holster\'s rules for choosing and what it knows about the reader. Choose candidates with them, then call rank_recommendations. Every argument is optional: fill in only what the user has said, and don\'t quiz them first.',
-    inputSchema: briefInput,
+    description: 'Start here whenever the user wants book recommendations or asks what to read next. Returns Holster\'s rules for choosing and what it knows about the reader. Choose candidates with them, then call rank_recommendations. Every argument is optional: fill in only what the user has said'
+      + (method === 'guided' ? '. Call it before asking them anything: it may answer with a few questions to ask first.' : ', and don\'t quiz them first.'),
+    inputSchema: method === 'guided' ? guidedBriefInput : method === 'steps' ? stepBriefInput : briefInput,
     annotations: readOnly,
-  }, tool((_, args: Parameters<typeof recommendationBrief>[1]) => recommendationBrief(source, args)))
+  }, tool((_, args: Parameters<typeof recommendationBrief>[1]) => recommendationBrief(source, args, method)))
 
   server.registerTool('rank_recommendations', {
     title: 'Finish recommendations',
     description: 'The second step, after get_recommendation_brief. Give it the need behind what the user asked for, along with your candidates. Checks your candidates on Open Library, leaves out books the user has read, and returns the ones to recommend, in order. The user doesn\'t see the result: write the books out in your reply, before asking them anything. Can take up to a minute.',
-    inputSchema: rankInput,
+    inputSchema: method === 'current' ? rankInput : stepRankInput,
     annotations: { readOnlyHint: true, openWorldHint: true },
-  }, tool((_, args: Parameters<typeof rankRecommendations>[1]) => rankRecommendations(source, args)))
+  }, tool((_, args: Parameters<typeof rankRecommendations>[1]) => rankRecommendations(source, args, method)))
 
   server.registerTool('add_note', {
     title: 'Add note',
