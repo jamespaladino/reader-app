@@ -116,6 +116,8 @@ Holster has an [MCP](https://modelcontextprotocol.io) server, so Claude or anoth
 
 **Recommendations** use the same method as the Recommendations page, except that your AI proposes the books instead of Holster's. `get_recommendation_brief` gives it the rules, your target mix and your taste; `rank_recommendations` checks its proposals on Open Library, drops what you've read, and ranks the rest. It costs nothing in Holster's AI budget. It can't see Not for me or anything else you've done on the page, because that stays in the browser. The code is `server/recommend-mcp.ts`.
 
+Two other ways of choosing are being tried, and are off unless `HOLSTER_RECOMMENDATIONS` is set where the MCP server runs (a function secret when hosted). `steps` starts from the mix you read now and goes one step at a time, and `guided` first asks up to three short questions. `scripts/recommendation-test/` compares them with the current way, and with an AI on its own, on made-up readers.
+
 ### Hosted server
 
 Set up once (the Supabase CLI is needed: `brew install supabase/tap/supabase`, then `supabase login`):

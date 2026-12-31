@@ -137,6 +137,36 @@ describe('recommendations', () => {
     expect(JSON.parse(brief.split('# The reader\n\n')[1]).avoid).not.toContain('One')
   })
 
+  it('starts from where the reader is, when trying the step method', async () => {
+    const read = entries.filter(entry => entry.status === 'finished')
+    const ids = new Map(read.map((entry, index) => [entry, `OL90${index}W`]))
+    const linked = { ...data, entries: entries.map(entry => ids.has(entry) ? { ...entry, rating: 5, book: { ...entry.book, page_count: 200, external_source: 'open_library', external_id: ids.get(entry)! } } : entry) }
+    const artist = { weights: { Artist: 80, Warrior: 5, Philosopher: 15 }, benefits: ['empathy', 'beauty', 'play'], rationale: 'r', model: 'm' }
+    const reader: LibrarySource = { ...source, load: async () => linked, classifications: async wanted => Object.fromEntries(wanted.filter(id => id.startsWith('OL90')).map(id => [id, artist])) }
+    const about = async (method: 'current' | 'steps') => JSON.parse((await recommendationBrief(reader, {}, method)).split('# The reader\n\n')[1])
+    const [now, step] = [await about('current'), await about('steps')]
+    expect(now.target.Artist).toBe(10)
+    expect(step.target.Artist).toBeGreaterThan(40)
+    expect(step).toMatchObject({ standing: { Artist: 80 }, light: 'courage, discipline and action', pages: { usual: 200 } })
+    openLibrary(['Leap', 'Bridge', 'Second', 'Third', 'Fourth', 'Fifth'])
+    const candidates = [candidate('Leap', 5, 85), ...['Bridge', 'Second', 'Third', 'Fourth', 'Fifth'].map(title => candidate(title, 50, 35, { keeps: 'The voice' }))]
+    expect(await rankRecommendations(reader, { candidates })).toMatch(/1\. Leap/)
+    const steps = await rankRecommendations(reader, { candidates }, 'steps')
+    expect(steps).toMatch(/1\. Bridge[\s\S]*use these next[\s\S]*6\. Leap/)
+    expect(steps).toContain('Keeps: The voice')
+  })
+
+  it('asks a few questions first when guided, once, and not what was already said', async () => {
+    const first = await recommendationBrief(source, {}, 'guided')
+    expect(first).toContain('What do you want from your next book?')
+    expect(first).not.toContain('# Rules')
+    const said = await recommendationBrief(source, { prompt: 'Something brave', distance: 'Somewhere new' }, 'guided')
+    expect(said).not.toContain('What do you want from your next book?')
+    expect(said).not.toContain('How far from your usual?')
+    expect(await recommendationBrief(source, { asked: true, puts_off: ['Too slow'] }, 'guided')).toContain('"putsOff":["Too slow"]')
+    expect(await recommendationBrief(source, { already_suggested: ['Wild'] }, 'guided')).toContain('# Rules')
+  })
+
   it('trusts a saved classification over the one it’s given', async () => {
     openLibrary(['Brave', 'Calm'])
     const saved = { weights: { Artist: 5, Warrior: 90, Philosopher: 5 }, benefits: ['resolve', 'grit', 'nerve'], rationale: 'Saved.', model: 'test' }

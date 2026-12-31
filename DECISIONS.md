@@ -3,6 +3,12 @@
 One line per decision, newest first: the date, what was decided and why. Include
 reverts and anything that was rejected, since git records what changed but not why.
 
+- 2026-12-31: Two other ways to recommend over MCP were built beside the current one and are off by default: `steps`, which goes part of
+  the way from what the reader reads now, and `guided`, which also asks up to three questions first. On 12 made-up readers, scored
+  blind by two AI judges, books the reader would both start and be served by came to 2.7 of 5 for `guided`, 2.0 for the current way,
+  1.8 for `steps` and 2.2 for an AI with only the reading list. The questions do most of the work: the same AI with the list and the
+  answers, and none of Holster's rules, scored about the same as `guided`. Afterwards, and not scored again, translated books
+  that Open Library lists under the author's own alphabet were found, and Somewhere new stopped following the light capacity.
 - 2026-12-27: A book is marked the same way everywhere, at James's request: To Read and Reading apply and close; Read then shows
   the date and rating together. A book being read starts at today, any other at this year. Rating left the book's menu
   and bulk Actions, so there's one place to rate. James approved changing the locked Recommendations test to match.

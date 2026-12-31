@@ -8,6 +8,7 @@ import { createInterface } from 'node:readline/promises'
 import { serveStdio } from '@modelcontextprotocol/server/stdio'
 import { createClientWithSession, localSource, sessionFile, signIn } from './library-data.ts'
 import { createLibraryServer } from './library-mcp.ts'
+import { methodNamed } from './recommend-mcp.ts'
 
 async function ask(question: string) {
   const prompt = createInterface({ input: process.stdin, output: process.stdout })
@@ -52,7 +53,7 @@ async function login() {
 
 async function serve() {
   const source = localSource(await createClientWithSession())
-  const handle = serveStdio(() => createLibraryServer(source), { onerror: error => console.error(error) })
+  const handle = serveStdio(() => createLibraryServer(source, { method: methodNamed(process.env.HOLSTER_RECOMMENDATIONS) }), { onerror: error => console.error(error) })
   process.stdin.on('end', () => void handle.close().finally(() => process.exit(0)))
 }
 
